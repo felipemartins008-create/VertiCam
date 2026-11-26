@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,40 +6,125 @@ import {
   ScrollView,
   TouchableOpacity,
   Dimensions,
+  Modal,
+  Pressable,
 } from 'react-native';
 import {
   Camera,
   TrendingUp,
   Calendar,
-  Sparkles,
-  Flame,
-  Activity,
-  ShieldCheck,
-  Check,
-  ArrowRight,
-  ChevronRight,
+  Award,
+  Lock,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
-import { VertiCamLogo } from '../components/VertiCamLogo';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
-import { t } from '../services/i18n';
+import { getAppCopy, t } from '../services/i18n';
+import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
 
 export const EvaluationScreen: React.FC = () => {
-  const { jumpHistory, latestJumpResult, userProfile, athleteBaseline, navigate, language } = useApp();
+  const {
+    jumpHistory,
+    latestJumpResult,
+    userProfile,
+    athleteBaseline,
+    navigate,
+    startRecalibration,
+    activeStrategy,
+    latestAudit,
+    language,
+  } = useApp();
+  const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [recalModalOpen, setRecalModalOpen] = useState(false);
+  const copy = getAppCopy(language).evaluations;
+
+  const handleRequestRecalibration = () => {
+    setRecalModalOpen(true);
+  };
+
+  const handleConfirmRecalibration = () => {
+    setRecalModalOpen(false);
+    startRecalibration();
+  };
 
   const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
-  const currentJump = latestJumpResult?.jumpHeightCm || (isCalibrated ? athleteBaseline.baseline_cmj_height : 0) || 0;
-  const initialJump = userProfile.initialJumpCm || currentJump;
-  const totalGain = isCalibrated ? Math.max(0, Math.round((currentJump - initialJump) * 10) / 10) : 0;
-  const nextDate = isCalibrated
-    ? (userProfile.nextEvaluationDate || (language === 'pt' ? 'Em 30 dias' : 'Tra 30 giorni'))
-    : (language === 'pt' ? 'Pendente (Avaliação Inicial)' : 'In attesa (Valutazione Iniziale)');
+  const currentJump =
+    latestJumpResult?.jumpHeightCm ||
+    (isCalibrated ? athleteBaseline.baseline_cmj_height : 0) ||
+    0;
+  const initialJump =
+    jumpHistory.length > 0
+      ? jumpHistory[0].jumpHeightCm
+      : userProfile.initialJumpCm || currentJump;
+  const totalGain = isCalibrated
+    ? Math.round((currentJump - initialJump) * 10) / 10
+    : 0;
+  // Calcula a data exata da próxima avaliação (30 dias após a última ou nextEvaluationDate do perfil)
+  const { nextDateLabel, daysRemaining, canEvaluateNow } = (() => {
+    if (!isCalibrated) {
+      return {
+        nextDateLabel: copy.availableNow,
+        daysRemaining: 0,
+        canEvaluateNow: true,
+      };
+    }
 
-  const cmjVal = latestJumpResult?.jumpHeightCm || (isCalibrated ? athleteBaseline.baseline_cmj_height : 0) || 0;
-  const sjVal = isCalibrated ? (athleteBaseline.baseline_sj_height || 0) : 0;
-  const eurVal = cmjVal > 0 && sjVal > 0 ? PrescriptionEngine.calculateEUR(cmjVal, sjVal) : 0;
-  const eurDiagnostic = eurVal > 0 ? PrescriptionEngine.getEURDiagnostic(eurVal, language) : null;
+    const parseDateStr = (raw?: string): Date | null => {
+      if (!raw) return null;
+      const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      }
+      const brMatch = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (brMatch) {
+        return new Date(Number(brMatch[3]), Number(brMatch[2]) - 1, Number(brMatch[1]));
+      }
+      return null;
+    };
+
+    const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    let target = parseDateStr(userProfile.nextEvaluationDate);
+    if (!target) {
+      const lastJumpDate =
+        jumpHistory.length > 0 ? parseDateStr(jumpHistory[jumpHistory.length - 1].date) : null;
+      const base = lastJumpDate || todayMidnight;
+      target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 30);
+    }
+
+    const diffMs = target.getTime() - todayMidnight.getTime();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    const formatted = `${String(target.getDate()).padStart(2, '0')}/${String(
+      target.getMonth() + 1
+    ).padStart(2, '0')}/${target.getFullYear()}`;
+
+    return {
+      nextDateLabel: diffDays <= 0 ? copy.unlockedToday : formatted,
+      daysRemaining: Math.max(0, diffDays),
+      canEvaluateNow: diffDays <= 0,
+    };
+  })();
+
+  const cmjVal = currentJump;
+  const sjVal = isCalibrated ? athleteBaseline.baseline_sj_height || 0 : 0;
+  const eurVal =
+    cmjVal > 0 && sjVal > 0 ? PrescriptionEngine.calculateEUR(cmjVal, sjVal) : 0;
+  const eurDiagnostic =
+    eurVal > 0 ? PrescriptionEngine.getEURDiagnostic(eurVal, language) : null;
+  const eurOptimal = eurVal >= 1.08 && eurVal <= 1.22;
+
+  // Posição do marcador na barra EUR (faixa visual 0.95 .. 1.30)
+  const eurMarkerPct = Math.max(
+    4,
+    Math.min(96, ((eurVal - 0.95) / (1.3 - 0.95)) * 100)
+  );
+
+  // Histórico ordenado do mais recente para o mais antigo
+  const reversedHistory = [...jumpHistory].reverse();
 
   const windowWidth = Dimensions.get('window').width;
   const isDesktop = windowWidth >= 768;
@@ -47,155 +132,327 @@ export const EvaluationScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktop && styles.scrollContentDesktop,
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.topHeader}>
-          <VertiCamLogo size="small" variant="badge" />
-          <View style={styles.headerTag}>
-            <Activity size={12} color={Colors.primary} />
-            <Text style={styles.headerTagText}>{t('evaluations.headerTag')}</Text>
-          </View>
-        </View>
-
+        {/* ── HEADER MINIMALISTA ── */}
         <View style={styles.titleSection}>
-          <Text style={styles.title}>{t('evaluations.title')}</Text>
-          <Text style={styles.subtitle}>{t('evaluations.subtitle')}</Text>
+          <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
+          <Text style={styles.title}>{copy.title}</Text>
         </View>
 
-        {/* ── CARD PRÓXIMA AVALIAÇÃO OFICIAL (CICLO DE 1 MÊS LOTURCO) ── */}
-        <View style={styles.nextEvalCard}>
-          <View style={styles.nextEvalHeaderRow}>
-            <View style={styles.calendarIconCircle}>
-              <Calendar size={20} color={Colors.primary} strokeWidth={2.5} />
+        {/* ── CARD PRINCIPAL: MÉTRICAS BIOMECÂNICAS + ÍNDICE EUR ── */}
+        <View style={styles.heroCard}>
+          <View style={styles.metricsStrip}>
+            <View style={styles.metricCol}>
+              <Text style={styles.metricLabel}>CMJ</Text>
+              <Text style={styles.metricValue}>
+                {cmjVal > 0 ? cmjVal.toFixed(1) : '--'}
+                <Text style={styles.metricUnit}> cm</Text>
+              </Text>
+              {isCalibrated && (
+                <View style={styles.gainPill}>
+                  <TrendingUp size={10} color="#34D399" />
+                  <Text style={styles.gainPillText}>
+                    {`${totalGain >= 0 ? '+' : ''}${totalGain.toFixed(1)} cm`}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.metricDivider} />
+
+            <View style={styles.metricCol}>
+              <Text style={styles.metricLabel}>SJ</Text>
+              <Text style={styles.metricValue}>
+                {sjVal > 0 ? sjVal.toFixed(1) : '--'}
+                <Text style={styles.metricUnit}> cm</Text>
+              </Text>
+              <Text style={styles.metricSub}>{copy.concentric}</Text>
+            </View>
+
+            <View style={styles.metricDivider} />
+
+            <View style={styles.metricCol}>
+              <Text style={styles.metricLabel}>EUR</Text>
+              <Text
+                style={[
+                  styles.metricValue,
+                  eurVal > 0 && { color: eurOptimal ? '#34D399' : Colors.primary },
+                ]}
+              >
+                {eurVal > 0 ? eurVal.toFixed(2) : '--'}
+              </Text>
+              <Text style={styles.metricSub}>CMJ ÷ SJ</Text>
+            </View>
+          </View>
+
+          {/* Barra visual da zona de equilíbrio elástico (EUR) */}
+          {eurVal > 0 && (
+            <View style={styles.eurVisualSection}>
+              <View style={styles.eurScaleHeader}>
+                <Text style={styles.eurScaleTitle}>{copy.eurBalance}</Text>
+                <Text
+                  style={[
+                    styles.eurScaleStatus,
+                    { color: eurOptimal ? '#34D399' : '#F59E0B' },
+                  ]}
+                >
+                  {eurOptimal
+                    ? copy.optimalZone
+                    : eurVal < 1.08
+                    ? copy.elasticFocus
+                    : copy.strengthFocus}
+                </Text>
+              </View>
+
+              <View style={styles.eurTrack}>
+                {/* Zona ótima 1.08..1.22 */}
+                <View style={styles.eurOptimalZone} />
+                <View
+                  style={[
+                    styles.eurMarkerDot,
+                    { left: `${eurMarkerPct}%` as any },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.eurAxisRow}>
+                <Text style={styles.eurAxisLabel}>0.95</Text>
+                <Text style={styles.eurAxisLabel}>1.10</Text>
+                <Text style={styles.eurAxisLabel}>1.30</Text>
+              </View>
+            </View>
+          )}
+
+          <Text style={styles.eurDiagnosticText}>
+            {eurDiagnostic ? eurDiagnostic.recommendation : copy.noBaselineDesc}
+          </Text>
+        </View>
+
+        {/* ── CARD EXECUTIVO: ESTRATÉGIA ADAPTATIVA ATIVA (MEMÓRIA FORENSE) ── */}
+        {isCalibrated && (
+          <View style={styles.strategyCard}>
+            <View style={styles.strategyHeaderRow}>
+              <Text style={styles.strategyEyebrow}>
+                {language === 'pt' ? 'ESTRATÉGIA ADAPTATIVA ATIVA' : 'ACTIVE ADAPTIVE STRATEGY'}
+              </Text>
+              <View style={styles.strategyBadge}>
+                <Text style={styles.strategyBadgeText}>
+                  {getStrategyDisplayName(activeStrategy, language)}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.strategyHeadline}>
+              {latestAudit
+                ? latestAudit.headline
+                : language === 'pt'
+                ? 'Ciclo calibrado pela sua avaliação oficial'
+                : 'Cycle calibrated from your official evaluation'}
+            </Text>
+            <Text style={styles.strategyBody}>
+              {latestAudit
+                ? latestAudit.explanation
+                : language === 'pt'
+                ? 'O algoritmo monitora cada sessão, perda de velocidade, dor patelar e evolução CMJ/SJ para ajustar a estratégia automaticamente se detectar platô ou fadiga.'
+                : 'The engine monitors every session, velocity loss, patellar pain, and CMJ/SJ trend to automatically adapt strategy if plateau or fatigue occurs.'}
+            </Text>
+          </View>
+        )}
+
+        {/* ── CARD COMPACTO: PRÓXIMA AVALIAÇÃO + CTA ── */}
+        <View style={styles.evalActionCard}>
+          <View style={styles.evalActionTop}>
+            <View style={styles.evalIconBadge}>
+              <Calendar size={17} color={Colors.primary} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.nextEvalCategory}>{t('evaluations.nextEvalCategory')}</Text>
-              <Text style={styles.nextEvalTitle}>{t('evaluations.nextEvalTitle')}</Text>
+              <Text style={styles.evalActionLabel}>{copy.nextReeval}</Text>
+              <Text style={styles.evalActionDate}>{nextDateLabel}</Text>
             </View>
+            <Text style={styles.evalCycleTag}>
+              {canEvaluateNow
+                ? copy.unlockedTag
+                : t('evaluations.inDaysTag', { days: daysRemaining })}
+            </Text>
           </View>
 
-          <View style={styles.nextDateBox}>
-            <Text style={styles.nextDateValue}>{nextDate}</Text>
-            <View style={styles.cycleBadge}>
-              <Text style={styles.cycleBadgeText}>{t('evaluations.cycleBadge')}</Text>
-            </View>
-          </View>
-
-          <Text style={styles.nextEvalExplanation}>
-            {t('evaluations.nextEvalDesc')}
-          </Text>
+          <Text style={styles.evalActionDesc}>{copy.reevalDesc}</Text>
 
           <TouchableOpacity
-            style={styles.retestCtaBtn}
-            onPress={() => navigate(isCalibrated ? 'CameraIntro' : 'BaselineEvaluation')}
-            activeOpacity={0.88}
+            style={[
+              styles.retestCtaBtn,
+              !canEvaluateNow && styles.retestCtaBtnLocked,
+            ]}
+            onPress={() => {
+              if (!canEvaluateNow) return;
+              navigate(isCalibrated ? 'CameraIntro' : 'BaselineEvaluation');
+            }}
+            disabled={!canEvaluateNow}
+            activeOpacity={canEvaluateNow ? 0.88 : 1}
           >
-            <Camera size={16} color="#000000" strokeWidth={2.5} />
-            <Text style={styles.retestCtaBtnText}>
-              {isCalibrated
-                ? t('evaluations.newTestCta')
-                : (language === 'pt' ? 'INICIAR AVALIAÇÃO INICIAL' : 'INIZIA VALUTAZIONE INIZIALE')}
+            {canEvaluateNow ? (
+              <Camera size={16} color="#FFFFFF" strokeWidth={2.4} />
+            ) : (
+              <Lock size={15} color="#71717A" strokeWidth={2.2} />
+            )}
+            <Text
+              style={[
+                styles.retestCtaBtnText,
+                !canEvaluateNow && styles.retestCtaBtnTextLocked,
+              ]}
+            >
+              {!isCalibrated
+                ? copy.startInitialBtn
+                : canEvaluateNow
+                ? copy.newCameraEvalBtn
+                : t('evaluations.unlockedOnBtn', { date: nextDateLabel })}
             </Text>
           </TouchableOpacity>
-        </View>
 
-        {/* ── MÉTRICAS CHAVE ATUAIS ── */}
-        <View style={styles.metricsGrid}>
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>{language === 'pt' ? 'CMJ ATUAL' : 'CMJ ATTUALE'}</Text>
-            <Text style={styles.metricValue}>
-              {cmjVal > 0 ? cmjVal.toFixed(1) : '--'} <Text style={{ fontSize: 16 }}>cm</Text>
-            </Text>
-            <View style={styles.gainPill}>
-              <TrendingUp size={11} color="#10B981" />
-              <Text style={styles.gainPillText}>+{totalGain} cm</Text>
-            </View>
-          </View>
-
-          <View style={styles.metricCard}>
-            <Text style={styles.metricLabel}>{language === 'pt' ? 'SJ CONCÊNTRICO' : 'SJ CONCENTRICO'}</Text>
-            <Text style={styles.metricValue}>
-              {sjVal > 0 ? sjVal.toFixed(1) : '--'} <Text style={{ fontSize: 16 }}>cm</Text>
-            </Text>
-            <Text style={styles.metricSub}>
-              {language === 'pt' ? 'Partida parado a 90°' : 'Partenza da fermo a 90°'}
-            </Text>
-          </View>
-        </View>
-
-        {/* ── CARD ÍNDICE EUR (DIAGNÓSTICO LOTURCO) ── */}
-        <View style={styles.eurCard}>
-          <View style={styles.eurHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.eurCategory}>
-                {language === 'pt' ? 'ANÁLISE DO CICLO ALONGAMENTO-ENCURTAMENTO' : 'ANALISI DEL CICLO STIRAMENTO-ACCORCIAMENTO'}
+          {isCalibrated && !canEvaluateNow && (
+            <TouchableOpacity
+              style={styles.recalibrateLinkBtn}
+              onPress={handleRequestRecalibration}
+              activeOpacity={0.75}
+            >
+              <RotateCcw size={12} color="#71717A" />
+              <Text style={styles.recalibrateLinkText}>
+                {language === 'pt'
+                  ? 'Algo deu errado? Refazer calibração'
+                  : 'Something went wrong? Redo calibration'}
               </Text>
-              <Text style={styles.eurTitle}>
-                {language === 'pt' ? 'Índice EUR (CMJ ÷ SJ)' : 'Indice EUR (CMJ ÷ SJ)'}
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* ── HISTÓRICO RETRÁTIL (ABRE E FECHA AO CLICAR) ── */}
+        <View style={styles.historyGroupCard}>
+          <TouchableOpacity
+            style={styles.historyAccordionHeader}
+            onPress={() => setHistoryExpanded((prev) => !prev)}
+            activeOpacity={0.75}
+          >
+            <View>
+              <Text style={styles.historyAccordionTitle}>
+                {copy.historyTitle}
+              </Text>
+              <Text style={styles.historyAccordionSub}>
+                {jumpHistory.length > 0
+                  ? t('evaluations.savedRecords', { count: jumpHistory.length })
+                  : copy.noRecordsYet}
               </Text>
             </View>
-            <View style={styles.eurBadge}>
-              <Text style={styles.eurBadgeValue}>{eurVal > 0 ? eurVal.toFixed(2) : '--'}</Text>
+
+            <View style={styles.historyChevronCircle}>
+              {historyExpanded ? (
+                <ChevronUp size={16} color="#FFFFFF" />
+              ) : (
+                <ChevronDown size={16} color="#A1A1AA" />
+              )}
             </View>
-          </View>
+          </TouchableOpacity>
 
-          <View style={styles.eurDiagnosticBox}>
-            <Text style={styles.eurDiagnosticText}>
-              {eurDiagnostic
-                ? eurDiagnostic.recommendation
-                : (language === 'pt'
-                  ? 'Realize sua avaliação inicial na câmera (CMJ e SJ) para gerar seu diagnóstico neuromuscular e índice EUR real.'
-                  : 'Esegui la tua valutazione iniziale con la fotocamera (CMJ e SJ) per generare la tua diagnosi neuromuscolare e l\'indice EUR reale.')}
-            </Text>
-          </View>
-        </View>
+          {historyExpanded && (
+            <View style={styles.historyAccordionBody}>
+              {reversedHistory.length === 0 ? (
+                <View style={styles.emptyHistoryInline}>
+                  <Text style={styles.emptyHistoryDesc}>
+                    {t('evaluations.noHistoryDesc')}
+                  </Text>
+                </View>
+              ) : (
+                reversedHistory.map((jump, idx) => {
+                  const origNumber = reversedHistory.length - idx;
+                  const formattedDate =
+                    jump.date && jump.date.length >= 10
+                      ? `${jump.date.slice(8, 10)}/${jump.date.slice(5, 7)}/${jump.date.slice(0, 4)}`
+                      : jump.date;
 
-        {/* ── HISTÓRICO DE AVALIAÇÕES REALIZADAS ── */}
-        <View style={styles.historySection}>
-          <Text style={styles.historySectionTitle}>{t('evaluations.historyTitle')}</Text>
+                  return (
+                    <View
+                      key={jump.id || idx}
+                      style={[
+                        styles.historyRow,
+                        styles.historyRowBorder,
+                      ]}
+                    >
+                      <View style={styles.historyRowLeft}>
+                        <Text style={styles.historyIndex}>{`#${origNumber}`}</Text>
+                        <View>
+                          <View style={styles.historyTitleLine}>
+                            <Text style={styles.historyItemDate}>
+                              {formattedDate}
+                            </Text>
+                            {jump.isRecord && (
+                              <View style={styles.prBadge}>
+                                <Award size={10} color="#34D399" />
+                                <Text style={styles.prBadgeText}>PR</Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={styles.historyFlightSub}>
+                            {`${copy.flightTime}: ${jump.flightTimeSeconds.toFixed(3)}s`}
+                          </Text>
+                        </View>
+                      </View>
 
-          {jumpHistory.length === 0 ? (
-            <View style={styles.emptyHistoryBox}>
-              <Camera size={32} color="#64748B" strokeWidth={1.5} />
-              <Text style={styles.emptyHistoryTitle}>{t('evaluations.noHistoryTitle')}</Text>
-              <Text style={styles.emptyHistoryDesc}>{t('evaluations.noHistoryDesc')}</Text>
-              <TouchableOpacity
-                style={styles.emptyCtaButton}
-                onPress={() => navigate('CameraIntro')}
-                activeOpacity={0.88}
-              >
-                <Camera size={16} color="#000000" strokeWidth={2.5} />
-                <Text style={styles.emptyCtaButtonText}>{t('evaluations.newTestCta')}</Text>
-              </TouchableOpacity>
+                      <Text style={styles.historyItemJump}>
+                        {jump.jumpHeightCm.toFixed(1)}
+                        <Text style={styles.historyItemUnit}> cm</Text>
+                      </Text>
+                    </View>
+                  );
+                })
+              )}
             </View>
-          ) : (
-            jumpHistory.map((jump, idx) => (
-              <View key={jump.id || idx} style={styles.historyCardItem}>
-                <View style={styles.historyCardLeft}>
-                  <View style={styles.historyCheckDot}>
-                    <Check size={12} color="#000000" strokeWidth={3} />
-                  </View>
-                  <View>
-                    <Text style={styles.historyItemTitle}>
-                      {jump.isRecord
-                        ? (language === 'pt' ? '🏆 Recorde Pessoal' : '🏆 Record Personale')
-                        : (language === 'pt' ? `Teste de Salto #${idx + 1}` : `Test Salto #${idx + 1}`)}
-                    </Text>
-                    <Text style={styles.historyItemDate}>{jump.date}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.historyCardRight}>
-                  <Text style={styles.historyItemJump}>{jump.jumpHeightCm.toFixed(1)} cm</Text>
-                  <Text style={styles.historyItemEur}>{jump.flightTimeSeconds.toFixed(3)}s</Text>
-                </View>
-              </View>
-            ))
           )}
         </View>
       </ScrollView>
+
+      {/* Modal de confirmação para Refazer Calibração (funciona em Web, iOS e Android) */}
+      <Modal
+        visible={recalModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRecalModalOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setRecalModalOpen(false)}>
+          <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
+            <Text style={styles.modalTitle}>
+              {language === 'pt' ? 'Refazer Calibração' : 'Redo Calibration'}
+            </Text>
+            <Text style={styles.modalDesc}>
+              {language === 'pt'
+                ? 'Se algo deu errado no vídeo ou na marcação, você pode refazer agora. Isso substitui sua avaliação atual sem contar como uma nova avaliação mensal.'
+                : 'If something went wrong with your video or framing, you can redo it now. This replaces your current evaluation without counting as a new monthly cycle.'}
+            </Text>
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setRecalModalOpen(false)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.modalCancelText}>
+                  {language === 'pt' ? 'Cancelar' : 'Cancel'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleConfirmRecalibration}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.modalConfirmText}>
+                  {language === 'pt' ? 'Refazer Agora' : 'Redo Now'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 };
@@ -203,11 +460,12 @@ export const EvaluationScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#05070F',
+    backgroundColor: '#070709',
   },
   scrollContent: {
     padding: 16,
-    paddingVertical: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
     gap: 16,
   },
   scrollContentDesktop: {
@@ -215,294 +473,475 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
-  topHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
-  },
-  headerTagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 0.5,
-  },
   titleSection: {
-    gap: 4,
+    gap: 3,
+    paddingHorizontal: 2,
+  },
+  eyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.4,
   },
   title: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
   },
-  subtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
+
+  // Hero Metrics + EUR Card
+  heroCard: {
+    backgroundColor: '#121216',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 16,
+  },
+  metricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metricCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 3,
+  },
+  metricDivider: {
+    width: 1,
+    height: 44,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  metricLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.0,
+  },
+  metricValue: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+  },
+  metricUnit: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  gainPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    marginTop: 2,
+  },
+  gainPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#34D399',
+  },
+  metricSub: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#71717A',
+    marginTop: 2,
+  },
+
+  // EUR Visual Scale
+  eurVisualSection: {
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    gap: 8,
+  },
+  eurScaleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  eurScaleTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+  },
+  eurScaleStatus: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  eurTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  eurOptimalZone: {
+    position: 'absolute',
+    left: '37%',
+    width: '40%',
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: 'rgba(52, 211, 153, 0.32)',
+  },
+  eurMarkerDot: {
+    position: 'absolute',
+    marginLeft: -5,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#070709',
+  },
+  eurAxisRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  eurAxisLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: '#52525B',
+  },
+  eurDiagnosticText: {
+    fontSize: 12,
+    color: '#A1A1AA',
     lineHeight: 18,
   },
 
-  // Next Eval
-  nextEvalCard: {
-    backgroundColor: '#0D111F',
-    borderRadius: 20,
+  // Active Adaptive Strategy Card
+  strategyCard: {
+    backgroundColor: '#111115',
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(185, 28, 28, 0.45)',
+    gap: 8,
+  },
+  strategyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  strategyEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.1,
+  },
+  strategyBadge: {
+    backgroundColor: '#16161B',
+    borderWidth: 1,
+    borderColor: '#991B1B',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  strategyBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FAFAFA',
+  },
+  strategyHeadline: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FAFAFA',
+  },
+  strategyBody: {
+    fontSize: 12,
+    color: '#A1A1AA',
+    lineHeight: 18,
+  },
+
+  // Compact Next Evaluation Card
+  evalActionCard: {
+    backgroundColor: '#121216',
+    borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     gap: 14,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 6,
   },
-  nextEvalHeaderRow: {
+  evalActionTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  calendarIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+  evalIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 30, 39, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nextEvalCategory: {
+  evalActionLabel: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.0,
   },
-  nextEvalTitle: {
+  evalActionDate: {
     fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
+    marginTop: 1,
   },
-  nextDateBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#12172A',
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  nextDateValue: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  cycleBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  cycleBadgeText: {
+  evalCycleTag: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.primary,
+    color: '#71717A',
   },
-  nextEvalExplanation: {
+  evalActionDesc: {
     fontSize: 12,
-    color: '#94A3B8',
-    lineHeight: 17,
+    color: '#A1A1AA',
+    lineHeight: 18,
   },
   retestCtaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 9,
     backgroundColor: Colors.primary,
-    height: 48,
+    height: 50,
     borderRadius: 14,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    elevation: 6,
+  },
+  retestCtaBtnLocked: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   retestCtaBtnText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '900',
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
   },
-
-  // Grid
-  metricsGrid: {
+  retestCtaBtnTextLocked: {
+    color: '#71717A',
+    fontWeight: '800',
+  },
+  recalibrateLinkBtn: {
     flexDirection: 'row',
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingTop: 4,
   },
-  metricCard: {
+  recalibrateLinkText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#71717A',
+    textDecorationLine: 'underline',
+  },
+  modalBackdrop: {
     flex: 1,
-    backgroundColor: '#0D111F',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 4,
-  },
-  metricLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
-  },
-  metricValue: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  gainPill: {
-    flexDirection: 'row',
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginTop: 4,
+    padding: 20,
   },
-  gainPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  metricSub: {
-    fontSize: 10,
-    color: '#94A3B8',
-    marginTop: 4,
-  },
-
-  // EUR
-  eurCard: {
-    backgroundColor: '#0D111F',
-    borderRadius: 16,
-    padding: 18,
+  modalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#111115',
+    borderRadius: 18,
+    padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     gap: 12,
   },
-  eurHeaderRow: {
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#FAFAFA',
+  },
+  modalDesc: {
+    fontSize: 13,
+    color: '#A1A1AA',
+    lineHeight: 19,
+  },
+  modalBtnRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  eurCategory: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.6,
-  },
-  eurTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  eurBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  eurBadgeValue: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: '900',
-  },
-  eurDiagnosticBox: {
-    backgroundColor: '#12172A',
-    padding: 12,
-    borderRadius: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
-  },
-  eurDiagnosticText: {
-    fontSize: 12,
-    color: '#CBD5E1',
-    lineHeight: 17,
-  },
-
-  // History
-  historySection: {
     gap: 10,
+    marginTop: 6,
   },
-  historySectionTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.8,
-  },
-  historyCardItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#0D111F',
-    borderRadius: 14,
-    padding: 16,
+  modalCancelBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: '#09090C',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  historyCardLeft: {
-    flexDirection: 'row',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
   },
-  historyCheckDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+  modalCancelText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#D4D4D8',
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 10,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  historyItemTitle: {
-    fontSize: 14,
+  modalConfirmText: {
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
   },
-  historyItemDate: {
+
+  // Grouped History List
+  historySection: {
+    gap: 10,
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  historySectionTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#71717A',
+    letterSpacing: 1.2,
+  },
+  historyCountText: {
     fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
+    fontWeight: '600',
+    color: '#52525B',
   },
-  historyCardRight: {
-    alignItems: 'flex-end',
+  historyGroupCard: {
+    backgroundColor: '#121216',
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  historyItemJump: {
-    fontSize: 16,
-    fontWeight: '900',
+  historyAccordionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+  },
+  historyAccordionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
     color: '#FFFFFF',
   },
-  historyItemEur: {
+  historyAccordionSub: {
     fontSize: 11,
-    color: Colors.primary,
+    fontWeight: '600',
+    color: '#71717A',
+    marginTop: 2,
+  },
+  historyChevronCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyAccordionBody: {
+    paddingBottom: 4,
+  },
+  emptyHistoryInline: {
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+  },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+  },
+  historyRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  historyRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  historyIndex: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#52525B',
+    width: 26,
+  },
+  historyTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  historyItemDate: {
+    fontSize: 14,
     fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  prBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  prBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#34D399',
+    letterSpacing: 0.4,
+  },
+  historyFlightSub: {
+    fontSize: 11,
+    color: '#71717A',
+    marginTop: 2,
+  },
+  historyItemJump: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  historyItemUnit: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#71717A',
   },
   emptyHistoryBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0D111F',
-    borderRadius: 16,
+    backgroundColor: '#121216',
+    borderRadius: 24,
     padding: 28,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 10,
-    marginTop: 8,
+    gap: 8,
   },
   emptyHistoryTitle: {
     color: '#FFFFFF',
@@ -511,26 +950,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   emptyHistoryDesc: {
-    color: '#94A3B8',
+    color: '#71717A',
     fontSize: 12,
     textAlign: 'center',
     lineHeight: 18,
-    maxWidth: 420,
-  },
-  emptyCtaButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 10,
-  },
-  emptyCtaButtonText: {
-    color: '#000000',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    maxWidth: 320,
   },
 });

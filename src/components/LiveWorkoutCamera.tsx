@@ -8,23 +8,36 @@ import {
   Platform,
 } from 'react-native';
 import {
-  Camera,
   RefreshCw,
   Play,
   Square,
   AlertTriangle,
-  Zap,
   Check,
-  Volume2,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
+import { fmt, getCameraCopy } from '../services/i18n';
+
+export interface LiveSetMeta {
+  hasManualReps: boolean;
+  cameraFps: number;
+  cameraRepsCount: number;
+  representativeCameraJumpCm: number | null;
+}
 
 interface LiveWorkoutCameraProps {
   currentSet: number;
   totalSets: number;
   prescribedLoadKg: number;
-  onSetCompleted: (repsCount: number, avgHeightCm: number, finalLossPercent: number) => void;
+  velocityLossCutoffPct?: number;
+  onSetCompleted: (
+    repsCount: number,
+    avgHeightCm: number,
+    finalLossPercent: number,
+    bestJumpCm?: number,
+    repsList?: LiveRep[],
+    meta?: LiveSetMeta
+  ) => void;
   onCancel?: () => void;
 }
 
@@ -34,33 +47,38 @@ export interface LiveRep {
   flightTimeMs: number;
   lossPercent: number;
   timestamp: number;
+  isManual?: boolean;
 }
 
 export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
   currentSet,
   totalSets,
   prescribedLoadKg,
+  velocityLossCutoffPct = 10,
   onSetCompleted,
   onCancel,
 }) => {
   const { language } = useApp();
-  const isPt = language === 'pt';
+  const copy = getCameraCopy(language).live;
 
-  const [stream, setStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [isMonitoring, setIsMonitoring] = useState<boolean>(false);
+  const [measuredFps, setMeasuredFps] = useState<number>(30);
 
   // Histórico de repetições da série ao vivo
   const [reps, setReps] = useState<LiveRep[]>([]);
-  const [firstRepHeight, setFirstRepHeight] = useState<number | null>(null);
+  const [benchmarkHeight, setBenchmarkHeight] = useState<number | null>(null);
   const [currentLoss, setCurrentLoss] = useState<number>(0);
   const [isFatigueExceeded, setIsFatigueExceeded] = useState<boolean>(false);
   const [liveJumpState, setLiveJumpState] = useState<'ground' | 'air'>('ground');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const animationFrameIdRef = useRef<number | null>(null);
+  const cutoffRef = useRef<number>(velocityLossCutoffPct);
+  cutoffRef.current = velocityLossCutoffPct;
 
   // Estado interno da máquina de estados do salto
   const stateRef = useRef<{
@@ -111,16 +129,13 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
   const startCamera = async (facing: 'environment' | 'user') => {
     setCameraError(null);
     try {
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
       }
 
       if (!navigator?.mediaDevices?.getUserMedia) {
-        setCameraError(
-          isPt
-            ? 'Câmera não suportada neste navegador.'
-            : 'Fotocamera non supportata su questo browser.'
-        );
+        setCameraError(copy.waitingJump);
         return;
       }
 
@@ -134,25 +149,28 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         audio: false,
       });
 
-      setStream(mediaStream);
+      streamRef.current = mediaStream;
+      const track = mediaStream.getVideoTracks()[0];
+      const reportedFps = track?.getSettings?.().frameRate;
+      if (reportedFps && reportedFps >= 15) {
+        setMeasuredFps(Math.round(reportedFps));
+      }
+
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
         videoRef.current.play().catch(() => {});
       }
     } catch (err: any) {
-      setCameraError(
-        isPt
-          ? 'Permissão de câmera negada ou indisponível.'
-          : 'Permesso fotocamera negato o non disponibile.'
-      );
+      setCameraError(copy.paused);
     }
   };
 
   useEffect(() => {
     startCamera(facingMode);
     return () => {
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
       }
       if (animationFrameIdRef.current) {
         cancelAnimationFrame(animationFrameIdRef.current);
@@ -257,39 +275,43 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
     animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
   };
 
-  const registerRep = (heightCm: number, flightMs: number) => {
+  const registerRep = (heightCm: number, flightMs: number, isManual: boolean = false) => {
     setReps((prev) => {
       const repNum = prev.length + 1;
-      let benchmark = firstRepHeight;
-      if (repNum === 1 || benchmark === null) {
-        benchmark = heightCm;
-        setFirstRepHeight(heightCm);
-      }
+      const nextListSoFar = [
+        ...prev,
+        {
+          repNumber: repNum,
+          heightCm,
+          flightTimeMs: flightMs,
+          lossPercent: 0,
+          timestamp: Date.now(),
+          isManual,
+        },
+      ];
+
+      // Referência real (sem closure obsoleta!): maior salto entre Rep 1 e Rep 2 (apenas repetições de câmera quando existirem)
+      const cameraReps = nextListSoFar.filter((r) => !r.isManual);
+      const refPool = cameraReps.length > 0 ? cameraReps.slice(0, 2) : nextListSoFar.slice(0, 2);
+      const benchmark = Math.max(...refPool.map((r) => r.heightCm));
+      setBenchmarkHeight(benchmark);
 
       const loss =
-        benchmark > 0
+        !isManual && benchmark > 0
           ? Math.max(0, Math.round(((benchmark - heightCm) / benchmark) * 100 * 10) / 10)
           : 0;
 
+      nextListSoFar[nextListSoFar.length - 1].lossPercent = loss;
       setCurrentLoss(loss);
 
-      if (loss >= 10.0 && repNum > 1) {
+      if (!isManual && loss >= cutoffRef.current && repNum > 1) {
         setIsFatigueExceeded(true);
         playSound('fatigue');
       } else {
         playSound('rep');
       }
 
-      return [
-        ...prev,
-        {
-          repNumber: repNum,
-          heightCm,
-          flightTimeMs: flightMs,
-          lossPercent: loss,
-          timestamp: Date.now(),
-        },
-      ];
+      return nextListSoFar;
     });
   };
 
@@ -307,37 +329,53 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
     }
   };
 
-  const handleManualRep = () => {
-    const defaultHeight = firstRepHeight ? Math.round((firstRepHeight * 0.96) * 10) / 10 : 42.5;
-    registerRep(defaultHeight, 580);
-  };
-
   const handleFinishSet = () => {
     if (animationFrameIdRef.current) {
       cancelAnimationFrame(animationFrameIdRef.current);
     }
     const count = reps.length;
+    const cameraReps = reps.filter((r) => !r.isManual);
+    const hasManualReps = reps.some((r) => r.isManual);
+
     const avg =
       count > 0
         ? Math.round((reps.reduce((a, b) => a + b.heightCm, 0) / count) * 10) / 10
         : 0;
-    onSetCompleted(count, avg, currentLoss);
+    const best =
+      count > 0
+        ? Math.round(Math.max(...reps.map((r) => r.heightCm)) * 10) / 10
+        : 0;
+
+    // Mediana das 2 melhores repetições de câmera (suaviza ruído de ±1 quadro em 30–60 fps)
+    let representativeCameraJumpCm: number | null = null;
+    if (cameraReps.length >= 2) {
+      const sortedDesc = [...cameraReps].map((r) => r.heightCm).sort((a, b) => b - a);
+      representativeCameraJumpCm = Math.round(((sortedDesc[0] + sortedDesc[1]) / 2) * 10) / 10;
+    } else if (cameraReps.length === 1) {
+      representativeCameraJumpCm = cameraReps[0].heightCm;
+    }
+
+    onSetCompleted(count, avg, currentLoss, best, reps, {
+      hasManualReps,
+      cameraFps: measuredFps,
+      cameraRepsCount: cameraReps.length,
+      representativeCameraJumpCm,
+    });
   };
 
   const latestRep = reps.length > 0 ? reps[reps.length - 1] : null;
+  const isPt = language === 'pt';
 
   return (
     <View style={styles.container}>
-      {/* ── HEADER DA SÉRIE ── */}
+      {/* ── HEADER DA SÉRIE + INDICADOR DE SÉRIES ── */}
       <View style={styles.header}>
-        <View>
+        <View style={styles.headerLeft}>
           <Text style={styles.setHeaderTitle}>
-            {isPt ? `Série ${currentSet} de ${totalSets}` : `Serie ${currentSet} di ${totalSets}`}
+            {fmt(copy.setOf, { current: currentSet, total: totalSets })}
           </Text>
           <Text style={styles.setHeaderSub}>
-            {isPt
-              ? `Carga Prescrita: ${prescribedLoadKg} kg (OPL)`
-              : `Carico Prescritto: ${prescribedLoadKg} kg (OPL)`}
+            {fmt(copy.prescribedLoad, { load: prescribedLoadKg })}
           </Text>
         </View>
 
@@ -346,13 +384,28 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
           onPress={toggleFacingMode}
           activeOpacity={0.8}
         >
-          <RefreshCw size={14} color={Colors.primary} />
+          <RefreshCw size={13} color="#D4D4D8" strokeWidth={2.2} />
           <Text style={styles.facingToggleText}>
-            {isPt
-              ? (facingMode === 'environment' ? 'Traseira' : 'Frontal')
-              : (facingMode === 'environment' ? 'Posteriore' : 'Frontale')}
+            {facingMode === 'environment' ? copy.rearCamera : copy.frontCamera}
           </Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Mini trilha de progresso das séries */}
+      <View style={styles.setProgressRow}>
+        {Array.from({ length: totalSets }).map((_, idx) => {
+          const setNum = idx + 1;
+          return (
+            <View
+              key={setNum}
+              style={[
+                styles.setProgressBar,
+                setNum < currentSet && styles.setProgressBarDone,
+                setNum === currentSet && styles.setProgressBarActive,
+              ]}
+            />
+          );
+        })}
       </View>
 
       {/* ── CÂMERA AO VIVO COM TELEMETRIA SOBREPOSTA ── */}
@@ -363,10 +416,10 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
           muted
           style={{
             width: '100%',
-            height: 250,
+            height: 242,
             objectFit: 'cover',
-            borderRadius: 16,
-            backgroundColor: '#000000',
+            borderRadius: 15,
+            backgroundColor: '#050507',
           }}
         />
 
@@ -378,100 +431,136 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
           style={{ display: 'none' }}
         />
 
-        {/* Status Ao Vivo: Ar / Chão */}
+        {/* Status Ao Vivo: Pausado / Monitorando / No Ar */}
         <View style={styles.livePill}>
           <View
             style={[
               styles.liveDot,
-              liveJumpState === 'air' && { backgroundColor: Colors.primary },
+              !isMonitoring && styles.liveDotPaused,
+              isMonitoring && liveJumpState === 'ground' && styles.liveDotActive,
+              isMonitoring && liveJumpState === 'air' && styles.liveDotAir,
             ]}
           />
           <Text style={styles.livePillText}>
             {isMonitoring
-              ? (liveJumpState === 'air'
-                  ? (isPt ? 'NO AR' : 'IN VOLO')
-                  : (isPt ? 'MONITORANDO' : 'IN ASCOLTO'))
-              : (isPt ? 'PAUSADO' : 'IN PAUSA')}
+              ? liveJumpState === 'air'
+                ? copy.inAir
+                : copy.monitoring
+              : copy.paused}
           </Text>
         </View>
 
-        {/* Carga OPL no canto do vídeo */}
+        {/* Carga OPL + FPS real da câmera no canto do vídeo */}
         <View style={styles.weightCornerBadge}>
-          <Text style={styles.weightCornerText}>{prescribedLoadKg} kg</Text>
+          <Text style={styles.weightCornerText}>
+            {`${prescribedLoadKg} kg · ${measuredFps} fps`}
+          </Text>
         </View>
       </View>
 
-      {/* ── TELEMETRIA DA REPETIÇÃO AO VIVO (VISÍVEL DO CHÃO) ── */}
+      {/* ── TELEMETRIA DA REPETIÇÃO AO VIVO (ALINHAMENTO PERFEITO EM 3 COLUNAS) ── */}
       <View style={styles.telemetryCard}>
         <View style={styles.telemetryCol}>
-          <Text style={styles.telemetryLabel}>
-            {isPt ? 'ÚLTIMO SALTO' : 'ULTIMO SALTO'}
+          <Text style={styles.telemetryLabel} numberOfLines={1}>
+            {isPt ? 'SALTO' : 'JUMP'}
           </Text>
-          <Text style={styles.telemetryValue}>
-            {latestRep ? `${latestRep.heightCm.toFixed(1)}` : '--'}
-            <Text style={{ fontSize: 16, color: '#94A3B8' }}> cm</Text>
-          </Text>
-          <Text style={styles.telemetrySub}>
-            {latestRep ? `${latestRep.flightTimeMs} ms` : (isPt ? 'Aguardando salto' : 'In attesa')}
+          <View style={styles.telemetryValueRow}>
+            <Text style={styles.telemetryValue}>
+              {latestRep ? latestRep.heightCm.toFixed(1) : '--'}
+            </Text>
+            <Text style={styles.telemetryUnit}>cm</Text>
+          </View>
+          <Text style={styles.telemetrySub} numberOfLines={1}>
+            {latestRep ? `${latestRep.flightTimeMs} ms` : isPt ? 'Aguardando' : 'Waiting'}
           </Text>
         </View>
 
         <View style={styles.telemetryDivider} />
 
         <View style={styles.telemetryCol}>
-          <Text style={styles.telemetryLabel}>
-            {isPt ? 'PERDA DE VELOCIDADE' : 'PERDITA DI VELOCITÀ'}
+          <Text style={styles.telemetryLabel} numberOfLines={1}>
+            {isPt ? 'QUEDA' : 'LOSS'}
           </Text>
-          <Text
-            style={[
-              styles.telemetryValue,
-              isFatigueExceeded && { color: '#EF4444' },
-            ]}
-          >
-            {reps.length > 0 ? `-${currentLoss.toFixed(1)}%` : '0.0%'}
-          </Text>
+          <View style={styles.telemetryValueRow}>
+            <Text
+              style={[
+                styles.telemetryValue,
+                isFatigueExceeded && { color: '#F87171' },
+              ]}
+            >
+              {reps.length > 0 ? `-${currentLoss.toFixed(1)}` : '0.0'}
+            </Text>
+            <Text
+              style={[
+                styles.telemetryUnit,
+                isFatigueExceeded && { color: '#F87171' },
+              ]}
+            >
+              %
+            </Text>
+          </View>
           <Text
             style={[
               styles.telemetrySub,
-              isFatigueExceeded && { color: '#EF4444', fontWeight: '800' },
+              isFatigueExceeded && { color: '#F87171', fontWeight: '700' },
             ]}
+            numberOfLines={1}
           >
             {isFatigueExceeded
-              ? (isPt ? '⚠️ LIMITE > 10% ATINGIDO' : '⚠️ SOGLIA > 10% RAGGIUNTA')
-              : (isPt ? 'Limite ideal: < 10%' : 'Soglia ottimale: < 10%')}
+              ? `≥ ${velocityLossCutoffPct}%`
+              : `Meta < ${velocityLossCutoffPct}%`}
           </Text>
         </View>
 
         <View style={styles.telemetryDivider} />
 
         <View style={styles.telemetryCol}>
-          <Text style={styles.telemetryLabel}>
-            {isPt ? 'REPS VÁLIDAS' : 'RIPETIZIONI'}
+          <Text style={styles.telemetryLabel} numberOfLines={1}>
+            {isPt ? 'REPS' : 'REPS'}
           </Text>
-          <Text style={[styles.telemetryValue, { color: Colors.primary }]}>
-            {reps.length}
-          </Text>
-          <Text style={styles.telemetrySub}>
-            {firstRepHeight ? `1º: ${firstRepHeight} cm` : '--'}
+          <View style={styles.telemetryValueRow}>
+            <Text
+              style={[
+                styles.telemetryValue,
+                reps.length > 0 && { color: '#FAFAFA' },
+              ]}
+            >
+              {reps.length}
+            </Text>
+          </View>
+          <Text style={styles.telemetrySub} numberOfLines={1}>
+            {benchmarkHeight ? `${isPt ? 'Pico' : 'Peak'} ${benchmarkHeight}` : '--'}
           </Text>
         </View>
       </View>
 
-      {/* ── ALERTA DE FADIGA NEURAL DE LOTURCO ── */}
+      {/* Mini chips das repetições já executadas na série */}
+      {reps.length > 0 && (
+        <View style={styles.repChipsRow}>
+          {reps.map((r) => {
+            const overCut = !r.isManual && r.lossPercent >= velocityLossCutoffPct;
+            return (
+              <View
+                key={r.repNumber}
+                style={[styles.repChip, overCut && styles.repChipFatigue]}
+              >
+                <Text style={styles.repChipIdx}>{`R${r.repNumber}`}</Text>
+                <Text style={[styles.repChipVal, overCut && { color: '#F87171' }]}>
+                  {r.isManual ? 'Manual' : `${r.heightCm.toFixed(1)}`}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {/* ── ALERTA DE FADIGA NEURAL ── */}
       {isFatigueExceeded && (
         <View style={styles.fatigueBanner}>
-          <AlertTriangle size={18} color="#FBBF24" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fatigueBannerTitle}>
-              {isPt
-                ? 'Regra de Irineu Loturco: Perda ≥ 10%'
-                : 'Regola di Irineu Loturco: Perdita ≥ 10%'}
-            </Text>
-            <Text style={styles.fatigueBannerBody}>
-              {isPt
-                ? 'Sua explosão começou a cair. Encerre esta série agora para treinar somente fibras rápidas e evitar fadiga crônica!'
-                : 'La tua potenza sta calando. Termina questa serie ora per stimolare solo le fibre rapide ed evitare sovraccarico!'}
-            </Text>
+          <AlertTriangle size={16} color="#FBBF24" style={{ marginTop: 1 }} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.fatigueBannerTitle}>{copy.fatigueTitle}</Text>
+            <Text style={styles.fatigueBannerBody}>{copy.fatigueBody}</Text>
           </View>
         </View>
       )}
@@ -481,23 +570,23 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         <TouchableOpacity
           style={[
             styles.monitorActionBtn,
-            isMonitoring && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: '#EF4444' },
+            isMonitoring && styles.monitorActionBtnLive,
           ]}
           onPress={toggleMonitoring}
           activeOpacity={0.88}
         >
           {isMonitoring ? (
             <>
-              <Square size={16} color="#EF4444" fill="#EF4444" />
-              <Text style={[styles.monitorActionBtnText, { color: '#EF4444' }]}>
-                {isPt ? 'PAUSAR CÂMERA' : 'METTI IN PAUSA'}
+              <Square size={14} color="#FCA5A5" fill="#FCA5A5" />
+              <Text style={[styles.monitorActionBtnText, { color: '#FCA5A5' }]}>
+                {copy.pauseCamera}
               </Text>
             </>
           ) : (
             <>
-              <Play size={16} color="#000000" fill="#000000" />
+              <Play size={14} color="#FFFFFF" fill="#FFFFFF" />
               <Text style={styles.monitorActionBtnText}>
-                {isPt ? 'INICIAR MONITORAMENTO AO VIVO' : 'AVVIA MONITORAGGIO LIVE'}
+                {copy.startLiveMonitoring}
               </Text>
             </>
           )}
@@ -507,27 +596,26 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         <TouchableOpacity
           style={[
             styles.finishSetBtn,
-            isFatigueExceeded && { backgroundColor: Colors.primary },
+            reps.length > 0 && styles.finishSetBtnReady,
+            isFatigueExceeded && styles.finishSetBtnAlert,
           ]}
           onPress={handleFinishSet}
-          activeOpacity={0.88}
+          activeOpacity={0.86}
         >
-          <Check size={18} color="#000000" strokeWidth={3} />
-          <Text style={styles.finishSetBtnText}>
+          <Check
+            size={15}
+            color={isFatigueExceeded ? '#FFFFFF' : reps.length > 0 ? '#34D399' : '#A1A1AA'}
+            strokeWidth={2.8}
+          />
+          <Text
+            style={[
+              styles.finishSetBtnText,
+              reps.length === 0 && !isFatigueExceeded && { color: '#D4D4D8' },
+            ]}
+          >
             {isFatigueExceeded
-              ? (isPt ? 'ENCERRAR SÉRIE (LIMITE DE FADIGA)' : 'TERMINA SERIE (LIMITE FATICA)')
-              : (isPt ? `CONCLUIR SÉRIE (${reps.length} REPS)` : `CONCLUDI SERIE (${reps.length} REPS)`)}
-          </Text>
-        </TouchableOpacity>
-
-        {/* Botão de Repetição Manual (Fallback útil se luz ruim) */}
-        <TouchableOpacity
-          style={styles.manualRepBtn}
-          onPress={handleManualRep}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.manualRepBtnText}>
-            {isPt ? '+ Adicionar Salto Manualmente' : '+ Registra Salto Manualmente'}
+              ? copy.finishFatigueSet
+              : fmt(copy.finishSetCount, { count: reps.length })}
           </Text>
         </TouchableOpacity>
       </View>
@@ -537,48 +625,73 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#0D111F',
+    backgroundColor: '#111116',
     borderRadius: 20,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.075)',
     gap: 14,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
+  },
+  headerLeft: {
+    flex: 1,
+    gap: 2,
   },
   setHeaderTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.3,
   },
   setHeaderSub: {
     fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2,
+    color: '#8A8A95',
+    fontWeight: '500',
   },
   facingToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: '#181820',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
   },
   facingToggleText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#E4E4E7',
+  },
+  setProgressRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  setProgressBar: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  setProgressBarDone: {
+    backgroundColor: '#991B1B',
+  },
+  setProgressBarActive: {
+    backgroundColor: '#DC2626',
   },
   videoWrapper: {
     position: 'relative',
     borderRadius: 16,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#050507',
   },
   livePill: {
     position: 'absolute',
@@ -587,136 +700,206 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: 'rgba(7, 7, 10, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#71717A',
+  },
+  liveDotPaused: {
+    backgroundColor: '#71717A',
+  },
+  liveDotActive: {
     backgroundColor: '#10B981',
+  },
+  liveDotAir: {
+    backgroundColor: '#DC2626',
   },
   livePillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
+    color: '#FAFAFA',
+    letterSpacing: 0.7,
   },
   weightCornerBadge: {
     position: 'absolute',
     top: 10,
     right: 10,
-    backgroundColor: 'rgba(0, 229, 255, 0.2)',
+    backgroundColor: 'rgba(7, 7, 10, 0.8)',
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
   },
   weightCornerText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    fontVariant: ['tabular-nums'],
   },
   telemetryCard: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: '#0A0A0F',
     borderRadius: 16,
-    padding: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.075)',
     alignItems: 'center',
   },
   telemetryCol: {
     flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 4,
+    gap: 3,
   },
   telemetryDivider: {
     width: 1,
-    height: 38,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    height: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.075)',
   },
   telemetryLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.1,
+  },
+  telemetryValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 2,
   },
   telemetryValue: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '800',
     color: '#FFFFFF',
-    marginTop: 2,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  telemetryUnit: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#8A8A95',
   },
   telemetrySub: {
+    fontSize: 10.5,
+    color: '#71717A',
+    fontVariant: ['tabular-nums'],
+  },
+  repChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  repChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0A0A0F',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  repChipFatigue: {
+    borderColor: 'rgba(220, 38, 38, 0.45)',
+    backgroundColor: 'rgba(185, 28, 28, 0.1)',
+  },
+  repChipIdx: {
     fontSize: 10,
-    color: '#94A3B8',
-    marginTop: 2,
+    fontWeight: '700',
+    color: '#71717A',
+  },
+  repChipVal: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#E4E4E7',
+    fontVariant: ['tabular-nums'],
   },
   fatigueBanner: {
     flexDirection: 'row',
     gap: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: 'rgba(245, 158, 11, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.35)',
-    borderRadius: 14,
+    borderLeftWidth: 3,
+    borderLeftColor: '#F59E0B',
+    borderRadius: 12,
     padding: 12,
     alignItems: 'flex-start',
   },
   fatigueBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FDE68A',
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FBBF24',
   },
   fatigueBannerBody: {
-    fontSize: 11,
-    color: '#CBD5E1',
+    fontSize: 11.5,
+    color: '#A1A1AA',
     lineHeight: 16,
-    marginTop: 2,
   },
   actionsContainer: {
-    gap: 8,
+    gap: 10,
   },
   monitorActionBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#B91C1C',
     borderRadius: 14,
-    paddingVertical: 14,
+    minHeight: 50,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  monitorActionBtnLive: {
+    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    borderColor: 'rgba(220, 38, 38, 0.55)',
   },
   monitorActionBtnText: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#000000',
-    letterSpacing: 0.4,
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+    textAlign: 'center',
   },
   finishSetBtn: {
-    backgroundColor: '#1E293B',
-    borderRadius: 14,
-    paddingVertical: 13,
+    backgroundColor: '#16161D',
+    borderRadius: 13,
+    minHeight: 46,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  finishSetBtnReady: {
+    borderColor: 'rgba(16, 185, 129, 0.38)',
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+  },
+  finishSetBtnAlert: {
+    backgroundColor: '#059669',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   finishSetBtnText: {
-    fontSize: 13,
-    fontWeight: '900',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#FFFFFF',
-  },
-  manualRepBtn: {
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  manualRepBtnText: {
-    fontSize: 11,
-    color: '#64748B',
-    fontWeight: '600',
+    letterSpacing: 0.3,
+    textAlign: 'center',
   },
 });

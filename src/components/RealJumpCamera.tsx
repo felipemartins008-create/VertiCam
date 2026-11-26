@@ -15,108 +15,311 @@ import {
   Video,
   Sparkles,
   AlertCircle,
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   Upload,
+  ArrowUpRight,
+  ArrowDownRight,
+  Zap,
+  ZoomIn,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import {
   analyzeJumpVideo,
   calculateJumpHeightCm,
+  detectVideoFpsFromUrl,
+  preloadPoseModel,
   DetectedJump,
   getSlowMoFactor,
   RecordingSpeedMode,
 } from '../utils/jumpVideoAnalyzer';
 import { JumpTutorialPlayer } from './JumpTutorialPlayer';
+import { collectConfirmedJumpSamples } from '../services/jumpTrainingCollector';
+import { fmt, getCameraCopy } from '../services/i18n';
+
+interface JumpSlot {
+  takeoffTime: number | null;
+  landingTime: number | null;
+}
 
 interface RealJumpCameraProps {
   jumpType: 'CMJ' | 'SJ';
   attemptNumber: number;
   totalAttempts?: number;
+  variant?: 'evaluation' | 'checkin';
   onJumpConfirmed: (heightCm: number) => void;
   onBatchJumpsConfirmed?: (heightsCm: number[]) => void;
   onCancel?: () => void;
+  onBack?: () => void;
 }
 
 export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   jumpType,
   attemptNumber,
   totalAttempts = 3,
+  variant = 'evaluation',
   onJumpConfirmed,
   onBatchJumpsConfirmed,
+  onCancel,
+  onBack,
 }) => {
   const { language } = useApp();
+  const copy = getCameraCopy(language).real;
   const isPt = language === 'pt';
+  const isCheckin = variant === 'checkin';
+  const isSingleJump = totalAttempts === 1;
+  const expectedSlots = isSingleJump ? 1 : 3;
 
   // Fases: 'tutorial' (instruções + upload) | 'analyzing' (visão computacional) | 'review' (conferência)
   const [cameraMode, setCameraMode] = useState<'tutorial' | 'analyzing' | 'review'>('tutorial');
-  const [speedMode, setSpeedMode] = useState<RecordingSpeedMode>('slow240');
+  // Inicia em 'normal' para evitar 0.4cm se a pessoa gravou vídeo comum, e permite alternar com 1 toque
+  const [speedMode, setSpeedMode] = useState<RecordingSpeedMode>('normal');
   const [analysisProgress, setAnalysisProgress] = useState<number>(0);
   const [showTutorialPlayer, setShowTutorialPlayer] = useState<boolean>(false);
 
   // Vídeo enviado
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null);
+  const [selectedVideoName, setSelectedVideoName] = useState<string>('');
+  const [showFpsTutorial, setShowFpsTutorial] = useState<boolean>(false);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackRate, setPlaybackRate] = useState<number>(0.25);
   const [videoDuration, setVideoDuration] = useState<number>(5.0);
   const [currentTime, setCurrentTime] = useState<number>(0);
 
-  // Saltos detectados automaticamente + seleção atual
-  const [detectedJumps, setDetectedJumps] = useState<DetectedJump[]>([]);
-  const [selectedJumpIdx, setSelectedJumpIdx] = useState<number>(0);
-  const [takeoffTime, setTakeoffTime] = useState<number | null>(null);
-  const [landingTime, setLandingTime] = useState<number | null>(null);
+  // 3 Saltos no mesmo vídeo (Protocolo Oficial de 3 Saltos)
+  const [jumpSlots, setJumpSlots] = useState<[JumpSlot, JumpSlot, JumpSlot]>([
+    { takeoffTime: null, landingTime: null },
+    { takeoffTime: null, landingTime: null },
+    { takeoffTime: null, landingTime: null },
+  ]);
+  const [activeSlotIdx, setActiveSlotIdx] = useState<0 | 1 | 2>(0);
+  const [activeEvent, setActiveEvent] = useState<'takeoff' | 'landing'>('takeoff');
+  const [showAdjustGuide, setShowAdjustGuide] = useState<boolean>(false);
   const [noJumpWarning, setNoJumpWarning] = useState<boolean>(false);
 
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const autoDetectedSlotsRef = useRef<JumpSlot[]>([]);
+  const pendingInitialSeekRef = useRef<number | null>(null);
 
-  const slowMoFactor = getSlowMoFactor(speedMode);
+  const [playbackFactorOverride, setPlaybackFactorOverride] = useState<number | null>(null);
+  const [videoZoom, setVideoZoom] = useState<1 | 2.5 | 4>(1);
+  const [footFocus, setFootFocus] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.78 });
+  const [isPanning, setIsPanning] = useState<boolean>(false);
+  const panStartRef = useRef<{
+    clientX: number;
+    clientY: number;
+    focusX: number;
+    focusY: number;
+    boxW: number;
+    boxH: number;
+  } | null>(null);
+  const slowMoFactor = playbackFactorOverride ?? getSlowMoFactor(speedMode);
 
-  const handleVideoFileSelected = async (event: any) => {
-    const file = event?.target?.files?.[0];
-    if (!file) return;
+  const [isAutoDetecting, setIsAutoDetecting] = useState<boolean>(false);
+  const [videoFps, setVideoFps] = useState<number>(30);
+  const [autoDetectMsg, setAutoDetectMsg] = useState<{ type: 'ok' | 'warn' | 'error'; text: string } | null>(null);
 
-    const url = URL.createObjectURL(file);
-    setRecordedVideoUrl(url);
-    setCameraMode('analyzing');
-    setAnalysisProgress(0);
-    setNoJumpWarning(false);
-
-    const { duration, jumps } = await analyzeJumpVideo(url, speedMode, (pct) => {
-      setAnalysisProgress(pct);
-    });
-
-    setVideoDuration(duration);
-    setDetectedJumps(jumps);
-
-    if (jumps.length > 0) {
-      setSelectedJumpIdx(0);
-      setTakeoffTime(jumps[0].takeoffTime);
-      setLandingTime(jumps[0].landingTime);
-      setCurrentTime(jumps[0].takeoffTime);
-      setNoJumpWarning(false);
-    } else {
-      setTakeoffTime(null);
-      setLandingTime(null);
-      setNoJumpWarning(true);
-    }
-
-    setCameraMode('review');
-  };
-
-  const selectDetectedJump = (idx: number) => {
-    const jump = detectedJumps[idx];
-    if (!jump) return;
-    setSelectedJumpIdx(idx);
-    setTakeoffTime(jump.takeoffTime);
-    setLandingTime(jump.landingTime);
-    setCurrentTime(jump.takeoffTime);
+  const handleRunAutoDetection = async () => {
+    if (!recordedVideoUrl) return;
     if (reviewVideoRef.current) {
       reviewVideoRef.current.pause();
       setIsPlaying(false);
-      reviewVideoRef.current.currentTime = jump.takeoffTime;
+    }
+    setIsAutoDetecting(true);
+    setAnalysisProgress(0);
+    setAutoDetectMsg(null);
+    let result: Awaited<ReturnType<typeof analyzeJumpVideo>>;
+    try {
+      result = await analyzeJumpVideo(
+        recordedVideoUrl,
+        speedMode,
+        (p) => setAnalysisProgress(p),
+        videoFps,
+        jumpType
+      );
+    } catch {
+      setIsAutoDetecting(false);
+      setAutoDetectMsg({
+        type: 'error',
+        text: copy.errorAnalyze,
+      });
+      setCameraMode('review');
+      return;
+    } finally {
+      setIsAutoDetecting(false);
+    }
+    const { jumps, fps, detectedFactor, footFocus: detectedFocus, soleTracked, visionRefined, error } = result;
+    if (fps) setVideoFps(fps);
+    if (detectedFactor) setPlaybackFactorOverride(detectedFactor);
+    if (detectedFocus) setFootFocus(detectedFocus);
+
+    if (error === 'model_load_failed') {
+      setAutoDetectMsg({
+        type: 'error',
+        text: copy.errorAiModel,
+      });
+      setCameraMode('review');
+      return;
+    }
+    if (error === 'no_person' || jumps.length === 0) {
+      setAutoDetectMsg({
+        type: 'error',
+        text: copy.errorNoJumps,
+      });
+      setCameraMode('review');
+      return;
+    }
+    const relevantJumps = isSingleJump ? jumps.slice(0, 1) : jumps;
+    const lowConf = relevantJumps.some((j) => j.confidence < 0.6);
+    const modeLabel = soleTracked
+      ? copy.subpixelMode
+      : visionRefined
+      ? copy.visionAiMode
+      : copy.localMode;
+    setAutoDetectMsg({
+      type: relevantJumps.length < expectedSlots || lowConf ? 'warn' : 'ok',
+      text:
+        (isSingleJump
+          ? isPt
+            ? `Salto calibrado (${fps || 30} fps • ${modeLabel}).`
+            : `Jump calibrated (${fps || 30} fps • ${modeLabel}).`
+          : fmt(copy.calibratedOk, { count: relevantJumps.length, fps: fps || 30, mode: modeLabel })) +
+        (lowConf ? copy.lowConfSuffix : copy.checkAdjustSuffix),
+    });
+
+    if (relevantJumps.length > 0) {
+      const newSlots: [JumpSlot, JumpSlot, JumpSlot] = [
+        {
+          takeoffTime: relevantJumps[0] ? relevantJumps[0].takeoffTime : null,
+          landingTime: relevantJumps[0] ? relevantJumps[0].landingTime : null,
+        },
+        {
+          takeoffTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].takeoffTime : null,
+          landingTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].landingTime : null,
+        },
+        {
+          takeoffTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].takeoffTime : null,
+          landingTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].landingTime : null,
+        },
+      ];
+      setJumpSlots(newSlots);
+      autoDetectedSlotsRef.current = newSlots.map((s) => ({ ...s }));
+      setActiveSlotIdx(0);
+      setActiveEvent('takeoff');
+      if (jumps[0].takeoffTime !== null) {
+        pendingInitialSeekRef.current = jumps[0].takeoffTime;
+        setCurrentTime(jumps[0].takeoffTime);
+        if (reviewVideoRef.current) {
+          seekToFrameTime(jumps[0].takeoffTime, fps || videoFps);
+        }
+      }
+    }
+    setCameraMode('review');
+  };
+
+  const handleVideoFileSelected = (event: any) => {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+
+    if (recordedVideoUrl) {
+      URL.revokeObjectURL(recordedVideoUrl);
+    }
+
+    const url = URL.createObjectURL(file);
+    setRecordedVideoUrl(url);
+    setSelectedVideoName(file.name || 'video_salto.mp4');
+    setAutoDetectMsg(null);
+    setPlaybackFactorOverride(null);
+    setVideoZoom(1);
+    setFootFocus({ x: 0.5, y: 0.78 });
+    setVideoFps(30);
+    detectVideoFpsFromUrl(url).then((f) => setVideoFps(f)).catch(() => {});
+    preloadPoseModel();
+
+    // Inicializa os 3 slots zerados e permanece na etapa de upload para o aluno selecionar o FPS antes de enviar
+    setJumpSlots([
+      { takeoffTime: null, landingTime: null },
+      { takeoffTime: null, landingTime: null },
+      { takeoffTime: null, landingTime: null },
+    ]);
+    setActiveSlotIdx(0);
+    setCurrentTime(0);
+  };
+
+  const handleSelectFpsAndSend = (chosenMode: RecordingSpeedMode) => {
+    setSpeedMode(chosenMode);
+    setCameraMode('review');
+  };
+
+  const clearActiveSlot = () => {
+    setJumpSlots((prev) => {
+      const updated: [JumpSlot, JumpSlot, JumpSlot] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ];
+      updated[activeSlotIdx] = { takeoffTime: null, landingTime: null };
+      return updated;
+    });
+  };
+
+  // Cálculo individual de cada salto baseado no framerate ativo
+  const getSlotStats = (slot: JumpSlot, factor: number) => {
+    if (slot.takeoffTime !== null && slot.landingTime !== null && slot.landingTime > slot.takeoffTime) {
+      const rawDelta = Math.max(0, slot.landingTime - slot.takeoffTime);
+      const effectiveFactor = rawDelta <= 1.05 ? 1 : factor;
+      const flightSec = Math.round((rawDelta / effectiveFactor) * 1000) / 1000;
+      const height = calculateJumpHeightCm(flightSec);
+      return {
+        valid: true,
+        rawDeltaSec: rawDelta,
+        flightSec,
+        flightMs: Math.round(flightSec * 1000),
+        height,
+      };
+    }
+    return {
+      valid: false,
+      rawDeltaSec: 0,
+      flightSec: 0,
+      flightMs: 0,
+      height: 0,
+    };
+  };
+
+  const slotStats = jumpSlots.map((s) => getSlotStats(s, slowMoFactor));
+  const visibleSlotStats = slotStats.slice(0, expectedSlots);
+  const activeStats = slotStats[activeSlotIdx];
+  const activeSlot = jumpSlots[activeSlotIdx];
+  const validStats = visibleSlotStats.filter((s) => s.valid);
+  const completedCount = validStats.length;
+  const allThreeComplete = completedCount >= expectedSlots;
+  const maxHeight = completedCount > 0
+    ? Math.round(Math.max(...validStats.map((s) => s.height)) * 10) / 10
+    : 0;
+
+  const seekToFrameTime = (targetTimeSec: number, fpsOverride?: number) => {
+    const f = fpsOverride || videoFps;
+    const maxFrame = Math.max(0, Math.floor(videoDuration * f) - 1);
+    const k = Math.max(0, Math.min(maxFrame, Math.round(targetTimeSec * f)));
+    const canonicalTime = Math.round((k / f) * 1000) / 1000;
+    if (reviewVideoRef.current) {
+      reviewVideoRef.current.pause();
+      setIsPlaying(false);
+      reviewVideoRef.current.currentTime = Math.min(videoDuration - 0.0005, (k + 0.1) / f);
+    }
+    setCurrentTime(canonicalTime);
+  };
+
+  const handleSelectSlot = (idx: 0 | 1 | 2) => {
+    setActiveSlotIdx(idx);
+    setActiveEvent('takeoff');
+    const slot = jumpSlots[idx];
+    if (slot.takeoffTime !== null) {
+      seekToFrameTime(slot.takeoffTime);
     }
   };
 
@@ -139,21 +342,34 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     }
   };
 
-  const stepFrame = (deltaSeconds: number) => {
+  // Passo exato de 1 frame com base no FPS real do vídeo
+  const currentFrameIndex = () =>
+    reviewVideoRef.current ? Math.floor(reviewVideoRef.current.currentTime * videoFps + 1e-3) : 0;
+
+  const stepFrame = (deltaFrames: number) => {
     if (!reviewVideoRef.current) return;
-    reviewVideoRef.current.pause();
-    setIsPlaying(false);
-    const newTime = Math.max(0, Math.min(videoDuration, reviewVideoRef.current.currentTime + deltaSeconds));
-    reviewVideoRef.current.currentTime = newTime;
-    setCurrentTime(Math.round(newTime * 100) / 100);
+    const maxFrame = Math.max(0, Math.floor(videoDuration * videoFps) - 1);
+    const k = Math.max(0, Math.min(maxFrame, currentFrameIndex() + deltaFrames));
+    seekToFrameTime(k / videoFps);
   };
+
+  // Tempo do frame atual (início do frame) — mesma convenção da detecção automática
+  const currentFrameTime = () => Math.round((currentFrameIndex() / videoFps) * 1000) / 1000;
 
   const markTakeoff = () => {
     if (!reviewVideoRef.current) return;
     reviewVideoRef.current.pause();
     setIsPlaying(false);
-    const t = Math.round(reviewVideoRef.current.currentTime * 100) / 100;
-    setTakeoffTime(t);
+    const t = currentFrameTime();
+    setJumpSlots((prev) => {
+      const updated: [JumpSlot, JumpSlot, JumpSlot] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ];
+      updated[activeSlotIdx].takeoffTime = t;
+      return updated;
+    });
     setNoJumpWarning(false);
   };
 
@@ -161,27 +377,40 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     if (!reviewVideoRef.current) return;
     reviewVideoRef.current.pause();
     setIsPlaying(false);
-    const t = Math.round(reviewVideoRef.current.currentTime * 100) / 100;
-    setLandingTime(t);
+    const t = currentFrameTime();
+    setJumpSlots((prev) => {
+      const updated: [JumpSlot, JumpSlot, JumpSlot] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ];
+      updated[activeSlotIdx].landingTime = t;
+      return updated;
+    });
     setNoJumpWarning(false);
   };
 
-  const hasValidMarkers = takeoffTime !== null && landingTime !== null && landingTime > takeoffTime;
-  const rawDeltaSec = hasValidMarkers ? Math.max(0, landingTime - takeoffTime) : 0;
-  const flightTime = Math.round((rawDeltaSec / slowMoFactor) * 1000) / 1000;
-  const calculatedHeightCm = hasValidMarkers ? calculateJumpHeightCm(flightTime) : 0;
+  const handleConfirmAllThree = () => {
+    const validHeights = visibleSlotStats.filter((s) => s.valid).map((s) => s.height);
+    if (validHeights.length === 0) return;
 
-  const handleConfirmSingle = () => {
-    if (!hasValidMarkers || calculatedHeightCm <= 0) return;
-    onJumpConfirmed(calculatedHeightCm);
-  };
+    // Envia recortes leves dos pés (sem rosto) em segundo plano para melhorar o modelo ML
+    if (recordedVideoUrl) {
+      collectConfirmedJumpSamples({
+        videoUrl: recordedVideoUrl,
+        jumpType,
+        fps: videoFps,
+        slowMoFactor,
+        footFocus,
+        slots: jumpSlots.slice(0, expectedSlots),
+        autoSlots: autoDetectedSlotsRef.current.slice(0, expectedSlots),
+      });
+    }
 
-  const handleConfirmAllBatch = () => {
-    if (detectedJumps.length === 0) return;
     if (onBatchJumpsConfirmed) {
-      onBatchJumpsConfirmed(detectedJumps.map((j) => j.heightCm));
+      onBatchJumpsConfirmed(validHeights);
     } else {
-      onJumpConfirmed(detectedJumps[0].heightCm);
+      onJumpConfirmed(Math.max(...validHeights));
     }
   };
 
@@ -190,61 +419,67 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       URL.revokeObjectURL(recordedVideoUrl);
     }
     setRecordedVideoUrl(null);
-    setDetectedJumps([]);
-    setTakeoffTime(null);
-    setLandingTime(null);
+    setSelectedVideoName('');
+    setShowFpsTutorial(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setJumpSlots([
+      { takeoffTime: null, landingTime: null },
+      { takeoffTime: null, landingTime: null },
+      { takeoffTime: null, landingTime: null },
+    ]);
+    setActiveSlotIdx(0);
     setNoJumpWarning(false);
     setCameraMode('tutorial');
   };
 
+  const firstIncompleteIdx = slotStats.findIndex((s) => !s.valid);
+
   return (
-    <View style={styles.container}>
-      {/* ── HEADER ── */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <View style={styles.jumpTypeBadge}>
-            <Text style={styles.jumpTypeBadgeText}>{jumpType}</Text>
-          </View>
-          <View>
-            <Text style={styles.title}>
-              {isPt
-                ? (jumpType === 'CMJ' ? 'Salto com Contramovimento' : 'Salto sem Contramovimento')
-                : (jumpType === 'CMJ' ? 'Salto con Contromovimento' : 'Salto senza Contromovimento')}
-            </Text>
-            <Text style={styles.subtitle}>
-              {isPt
-                ? `Tentativa ${attemptNumber} de ${totalAttempts} • Câmera Lenta Nativa`
-                : `Tentativo ${attemptNumber} di ${totalAttempts} • Slow Motion Nativo`}
-            </Text>
+    <View style={[styles.container, isCheckin && styles.containerFrameless]}>
+      {/* ── HEADER COMPACTO (oculto no check-in para ir direto ao vídeo/tutorial) ── */}
+      {!isCheckin && (
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <View style={styles.jumpTypeBadge}>
+              <Text style={styles.jumpTypeBadgeText}>{jumpType}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title} numberOfLines={1}>
+                {isCheckin
+                  ? isPt
+                    ? 'Salto CMJ'
+                    : 'CMJ Jump'
+                  : jumpType === 'CMJ'
+                  ? copy.cmjTitle
+                  : copy.sjTitle}
+              </Text>
+            </View>
+            {cameraMode === 'review' && (
+              <TouchableOpacity
+                onPress={() => setCameraMode('tutorial')}
+                style={styles.changeFpsLinkBtn}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.changeFpsLinkText}>
+                  {speedMode === 'slow240'
+                    ? '240 fps ✎'
+                    : speedMode === 'slow120'
+                    ? '120 fps ✎'
+                    : `${videoFps} fps ✎`}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
-      </View>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════
-          FASE 1: TELA BÁSICA (BOTÃO TUTORIAL + BOTÃO IMPORTAR VÍDEO)
+          FASE 1: UPLOAD DO VÍDEO E SELEÇÃO DE FPS
       ══════════════════════════════════════════════════════════════ */}
       {cameraMode === 'tutorial' && (
         <View style={styles.cleanTutorialContainer}>
-          {/* Botão de Tutorial (abre o GIF/Vídeo do salto) */}
-          <TouchableOpacity
-            style={[styles.cleanTutorialBtn, showTutorialPlayer && styles.cleanTutorialBtnOpen]}
-            onPress={() => setShowTutorialPlayer(!showTutorialPlayer)}
-            activeOpacity={0.85}
-          >
-            <Video size={18} color={showTutorialPlayer ? '#FFFFFF' : Colors.primary} />
-            <Text style={[styles.cleanTutorialBtnText, showTutorialPlayer && { color: '#FFFFFF' }]}>
-              {showTutorialPlayer
-                ? (isPt ? 'FECHAR VÍDEO TUTORIAL' : 'CHIUDI VIDEO TUTORIAL')
-                : (isPt ? '▶ ASSISTIR VÍDEO TUTORIAL' : '▶ GUARDA VIDEO TUTORIAL')}
-            </Text>
-          </TouchableOpacity>
-
-          {showTutorialPlayer && (
-            <View style={styles.tutorialPlayerWrapper}>
-              <JumpTutorialPlayer initialTab={jumpType === 'CMJ' ? 'cmj' : 'sj'} />
-            </View>
-          )}
-
           {/* Input oculto para selecionar vídeo do salto */}
           <input
             ref={fileInputRef as any}
@@ -254,46 +489,303 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             style={{ display: 'none' }}
           />
 
-          {/* Botão Principal: IMPORTAR VÍDEO */}
-          <TouchableOpacity
-            style={styles.cleanUploadBtn}
-            onPress={() => fileInputRef.current?.click()}
-            activeOpacity={0.88}
-          >
-            <Upload size={22} color="#000000" strokeWidth={2.5} />
-            <Text style={styles.cleanUploadBtnText}>
-              {isPt ? 'IMPORTAR VÍDEO DO SALTO' : 'IMPORTA VIDEO DEL SALTO'}
-            </Text>
-          </TouchableOpacity>
+          {/* Antes de escolher o vídeo: no check-in, guia 4 passos no topo + botão importar embaixo */}
+          {!recordedVideoUrl ? (
+            isCheckin ? (
+              <>
+                <View style={styles.checkinStepsCard}>
+                  {[
+                    {
+                      num: '1',
+                      title: isPt ? 'Câmera lenta em 240 fps' : 'Slow-motion at 240 fps',
+                      desc: isPt
+                        ? 'Abra a câmera em modo lento na maior taxa disponível (se não tiver 240 fps, use a mais alta).'
+                        : 'Set your camera to slow-motion at the highest rate available (240 fps ideal, or highest supported).',
+                    },
+                    {
+                      num: '2',
+                      title: isPt ? 'Celular fixo a ~2 metros' : 'Fixed phone ~2 meters away',
+                      desc: isPt
+                        ? 'Apoie o aparelho parado em um ponto firme, enquadrando seu corpo inteiro dos pés à cabeça.'
+                        : 'Prop your phone steady framing your full body from head to feet.',
+                    },
+                    {
+                      num: '3',
+                      title: isPt ? '1 Salto com Contramovimento (CMJ)' : '1 Countermovement Jump (CMJ)',
+                      desc: isPt
+                        ? 'Com as mãos na cintura, agache rápido e salte no máximo de uma vez só, sem pausar embaixo.'
+                        : 'Hands on hips — dip down quickly and explode upward in one fluid motion without pausing.',
+                    },
+                    {
+                      num: '4',
+                      title: isPt ? 'Importe o vídeo abaixo' : 'Import your video below',
+                      desc: isPt
+                        ? 'Volte para esta tela e selecione a gravação — seu treino permanece salvo enquanto você grava.'
+                        : 'Return here and select your clip — your session stays saved while you record.',
+                    },
+                  ].map((item, idx) => (
+                    <View
+                      key={item.num}
+                      style={[
+                        styles.checkinStepRow,
+                        idx > 0 && styles.checkinStepRowBorder,
+                      ]}
+                    >
+                      <View style={styles.checkinStepNumBox}>
+                        <Text style={styles.checkinStepNumText}>{item.num}</Text>
+                      </View>
+                      <View style={styles.checkinStepTextCol}>
+                        <Text style={styles.checkinStepTitle}>{item.title}</Text>
+                        <Text style={styles.checkinStepDesc}>{item.desc}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
 
-          {/* Seletor Discreto de 1 Linha (Modo Câmera Lenta) */}
-          <View style={styles.cleanFpsRow}>
-            <Text style={styles.cleanFpsLabel}>{isPt ? 'Taxa de quadros:' : 'Framerate:'}</Text>
-            <TouchableOpacity
-              onPress={() => setSpeedMode('slow240')}
-              style={[styles.cleanFpsPill, speedMode === 'slow240' && styles.cleanFpsPillActive]}
-            >
-              <Text style={[styles.cleanFpsPillText, speedMode === 'slow240' && styles.cleanFpsPillTextActive]}>
-                240 fps (Slow-mo)
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setSpeedMode('slow120')}
-              style={[styles.cleanFpsPill, speedMode === 'slow120' && styles.cleanFpsPillActive]}
-            >
-              <Text style={[styles.cleanFpsPillText, speedMode === 'slow120' && styles.cleanFpsPillTextActive]}>
-                120 fps
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setSpeedMode('normal')}
-              style={[styles.cleanFpsPill, speedMode === 'normal' && styles.cleanFpsPillActive]}
-            >
-              <Text style={[styles.cleanFpsPillText, speedMode === 'normal' && styles.cleanFpsPillTextActive]}>
-                30 / 60 fps
-              </Text>
-            </TouchableOpacity>
-          </View>
+                <TouchableOpacity
+                  style={styles.cleanUploadBtn}
+                  onPress={() => fileInputRef.current?.click()}
+                  activeOpacity={0.88}
+                >
+                  <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
+                    {copy.importVideoBtn}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={styles.uploadDropzone}
+                  onPress={() => fileInputRef.current?.click()}
+                  activeOpacity={0.86}
+                >
+                  <View style={styles.uploadIconMedallion}>
+                    <Upload size={20} color="#FCA5A5" strokeWidth={2.2} />
+                  </View>
+
+                  <View style={styles.uploadCopyCenter}>
+                    <Text style={styles.uploadDropTitle}>
+                      {isPt ? 'Enviar vídeo do salto' : 'Upload jump video'}
+                    </Text>
+                    <Text style={styles.uploadDropSub}>
+                      {isPt
+                        ? 'Câmera lenta (120/240 fps) ou vídeo normal • MP4 / MOV'
+                        : 'Slow-motion (120/240 fps) or standard • MP4 / MOV'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.cleanUploadBtn}>
+                    <Upload size={16} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
+                      {copy.importVideoBtn}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.importantNoticeCard}>
+                  <AlertTriangle size={15} color="#F87171" style={{ marginTop: 1 }} />
+                  <Text style={[styles.importantNoticeText, { flex: 1 }]}>
+                    {copy.importantNotice}
+                  </Text>
+                </View>
+              </>
+            )
+          ) : (
+            /* Depois de escolher o vídeo: 3 botões de FPS lado a lado + botão Confirmar + tutorial simples */
+            <>
+              <View style={styles.selectedFileCard}>
+                <View style={styles.selectedFileIconBox}>
+                  <Check size={16} color="#10B981" strokeWidth={3} />
+                </View>
+                <View style={styles.selectedFileTextCol}>
+                  <Text
+                    style={styles.selectedFileName}
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                  >
+                    {selectedVideoName}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.changeFilePillBtn}
+                  onPress={() => fileInputRef.current?.click()}
+                  activeOpacity={0.8}
+                >
+                  <RotateCcw size={12} color="#E2E8F0" />
+                  <Text style={styles.changeFilePillText}>{copy.changeBtn}</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.preUploadFpsCard}>
+                <Text style={styles.preUploadFpsTitle}>{copy.selectFpsTitle}</Text>
+
+                {/* 3 botões de FPS lado a lado */}
+                <View style={styles.fpsOptionsRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.fpsOptionPill,
+                      speedMode === 'slow240' && styles.fpsOptionPillActive,
+                    ]}
+                    onPress={() => {
+                      setSpeedMode('slow240');
+                      setPlaybackFactorOverride(null);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text
+                      style={[
+                        styles.fpsOptionPillText,
+                        speedMode === 'slow240' && styles.fpsOptionPillTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      240 fps
+                    </Text>
+                    <Text
+                      style={[
+                        styles.fpsOptionPillSub,
+                        speedMode === 'slow240' && styles.fpsOptionPillSubActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {copy.slowMo}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.fpsOptionPill,
+                      speedMode === 'slow120' && styles.fpsOptionPillActive,
+                    ]}
+                    onPress={() => {
+                      setSpeedMode('slow120');
+                      setPlaybackFactorOverride(null);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text
+                      style={[
+                        styles.fpsOptionPillText,
+                        speedMode === 'slow120' && styles.fpsOptionPillTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      120 fps
+                    </Text>
+                    <Text
+                      style={[
+                        styles.fpsOptionPillSub,
+                        speedMode === 'slow120' && styles.fpsOptionPillSubActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Slow-Mo 4x
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.fpsOptionPill,
+                      speedMode === 'normal' && styles.fpsOptionPillActive,
+                    ]}
+                    onPress={() => {
+                      setSpeedMode('normal');
+                      setPlaybackFactorOverride(null);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text
+                      style={[
+                        styles.fpsOptionPillText,
+                        speedMode === 'normal' && styles.fpsOptionPillTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      30/60 fps
+                    </Text>
+                    <Text
+                      style={[
+                        styles.fpsOptionPillSub,
+                        speedMode === 'normal' && styles.fpsOptionPillSubActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {copy.standard}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Botão de Confirmar FPS ou Barra de Progresso de Calibragem Automática */}
+                {isAutoDetecting ? (
+                  <View style={styles.preAnalysisProgressCard}>
+                    <View style={styles.preAnalysisHeaderRow}>
+                      <ActivityIndicator size="small" color={Colors.primary} />
+                      <Text style={styles.preAnalysisTitle}>
+                        {fmt(copy.calibratingPct, { pct: analysisProgress })}
+                      </Text>
+                    </View>
+                    <View style={styles.preAnalysisTrack}>
+                      <View
+                        style={[
+                          styles.preAnalysisFill,
+                          { width: `${Math.max(4, Math.min(100, analysisProgress))}%` as any },
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.preAnalysisSub}>{copy.calibratingSub}</Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.confirmFpsBtn}
+                    onPress={handleRunAutoDetection}
+                    activeOpacity={0.88}
+                  >
+                    <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
+                    <Text style={styles.confirmFpsBtnText}>
+                      {fmt(copy.confirmCalibrateBtn, {
+                        fps: speedMode === 'slow240' ? '240 FPS' : speedMode === 'slow120' ? '120 FPS' : '30/60 FPS',
+                      })}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Texto dinâmico conforme o FPS selecionado + botão simples de tutorial */}
+                <View style={styles.fpsFooterInfoRow}>
+                  <Text
+                    style={[
+                      styles.scientificValidityText,
+                      speedMode === 'slow240' && { color: '#10B981', fontWeight: '700' },
+                    ]}
+                  >
+                    {speedMode === 'slow240'
+                      ? copy.fps240Note
+                      : speedMode === 'slow120'
+                      ? copy.fps120Note
+                      : copy.fps30Note}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={styles.fpsTutorialSimpleBtn}
+                    onPress={() => setShowFpsTutorial(!showFpsTutorial)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.fpsTutorialSimpleBtnText}>
+                      {showFpsTutorial ? copy.hideTutorial : copy.howToFindFps}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {showFpsTutorial && (
+                  <View style={styles.fpsTutorialContentBox}>
+                    <Text style={styles.fpsTutorialStepDesc}>{copy.fpsTipGallery}</Text>
+                    <Text style={styles.fpsTutorialStepDesc}>{copy.fpsTipIphone}</Text>
+                    <Text style={styles.fpsTutorialStepDesc}>{copy.fpsTipAndroid}</Text>
+                  </View>
+                )}
+              </View>
+            </>
+          )}
         </View>
       )}
 
@@ -303,13 +795,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       {cameraMode === 'analyzing' && (
         <View style={styles.analyzingBox}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.analyzingTitle}>
-            {isPt ? 'Detectando decolagem e pouso...' : 'Rilevamento stacco e atterraggio...'}
-          </Text>
+          <Text style={styles.analyzingTitle}>{copy.detectingTitle}</Text>
           <Text style={styles.analyzingSub}>
-            {isPt
-              ? `Analisando quadros do vídeo (${analysisProgress}%)`
-              : `Analisi fotogrammi del video (${analysisProgress}%)`}
+            {fmt(copy.analyzingFramesPct, { pct: analysisProgress })}
           </Text>
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${analysisProgress}%` }]} />
@@ -318,114 +806,270 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          FASE 3: RESULTADO AUTOMÁTICO + CONFERÊNCIA OPCIONAL NO VÍDEO
+          FASE 3: REVISÃO ENXUTA DOS 3 SALTOS
       ══════════════════════════════════════════════════════════════ */}
       {cameraMode === 'review' && recordedVideoUrl && (
         <View style={styles.reviewContainer}>
-          {/* Alerta se não detectou salto */}
-          {noJumpWarning && (
-            <View style={styles.noJumpBanner}>
-              <AlertCircle size={18} color="#F59E0B" />
-              <Text style={styles.noJumpText}>
-                {isPt
-                  ? 'Nenhum salto detectado automaticamente neste vídeo. Envie outro vídeo ou marque Decolagem e Pouso manualmente abaixo.'
-                  : 'Nessun salto rilevato automaticamente. Carica un altro video o segna manualmente Stacco e Atterraggio qui sotto.'}
+          {autoDetectMsg && (!isCheckin || autoDetectMsg.type === 'error') && (
+            <Text
+              style={[
+                styles.autoDetectHint,
+                {
+                  color:
+                    autoDetectMsg.type === 'ok' ? '#10B981' : autoDetectMsg.type === 'warn' ? '#F59E0B' : Colors.primary,
+                  fontWeight: '700',
+                },
+              ]}
+            >
+              {autoDetectMsg.text}
+            </Text>
+          )}
+
+          {/* Guia rápido expansível: Como ajustar manualmente */}
+          <TouchableOpacity
+            style={styles.guideToggleBtn}
+            onPress={() => setShowAdjustGuide((v) => !v)}
+            activeOpacity={0.8}
+          >
+            <AlertCircle size={14} color="#FFFFFF" />
+            <Text style={styles.guideToggleText}>
+              {showAdjustGuide ? copy.hideAdjustGuide : copy.showAdjustGuide}
+            </Text>
+          </TouchableOpacity>
+
+          {showAdjustGuide && (
+            <View style={styles.adjustGuideCard}>
+              <Text style={styles.adjustGuideStep}>
+                <Text style={styles.adjustGuideNum}>1. </Text>
+                {isSingleJump
+                  ? isPt
+                    ? 'Toque em "Zoom Pés" para ver os pés de perto e arraste o vídeo se precisar.'
+                    : 'Tap "Zoom Feet" to inspect the feet up close and drag the video if needed.'
+                  : copy.guideStep1}
+              </Text>
+              <Text style={styles.adjustGuideStep}>
+                <Text style={styles.adjustGuideNum}>2. </Text>
+                {copy.guideStep2}
+              </Text>
+              <Text style={styles.adjustGuideStep}>
+                <Text style={styles.adjustGuideNum}>3. </Text>
+                {isSingleJump
+                  ? isPt
+                    ? 'Toque em POUSO, encontre o 1º instante em que a ponta do pé toca o chão e toque em "Salvar aqui".'
+                    : 'Tap LANDING, find the 1st frame where the toe touches the floor, and tap "Save here".'
+                  : copy.guideStep3}
               </Text>
             </View>
           )}
 
-          {/* Lista de saltos detectados automaticamente */}
-          {detectedJumps.length > 0 && (
-            <View style={styles.detectedRow}>
-              {detectedJumps.map((j, idx) => (
-                <TouchableOpacity
-                  key={j.id}
-                  style={[styles.detectedPill, selectedJumpIdx === idx && styles.detectedPillActive]}
-                  onPress={() => selectDetectedJump(idx)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.detectedPillLabel, selectedJumpIdx === idx && { color: '#000000' }]}>
-                    {isPt ? `Salto ${idx + 1}` : `Salto ${idx + 1}`}
+          {/* 2. RESUMO DO SALTO (card de telemetria executivo no check-in OU 3 abas na avaliação oficial) */}
+          {isSingleJump ? (
+            <View style={styles.singleJumpBar}>
+              <View style={styles.singleJumpAccent} />
+
+              <View style={styles.singleJumpMetricCol}>
+                <Text style={styles.singleJumpLabel}>
+                  {isPt ? 'ALTURA DO SALTO' : 'JUMP HEIGHT'}
+                </Text>
+                <View style={styles.singleJumpValueRow}>
+                  <Text style={styles.singleJumpHeight}>
+                    {slotStats[0].valid ? slotStats[0].height.toFixed(1) : '--'}
                   </Text>
-                  <Text style={[styles.detectedPillVal, selectedJumpIdx === idx && { color: '#000000' }]}>
-                    {j.heightCm.toFixed(1)} cm
+                  {slotStats[0].valid && (
+                    <Text style={styles.singleJumpUnit}>cm</Text>
+                  )}
+                </View>
+              </View>
+
+              <View style={styles.singleJumpDivider} />
+
+              <View style={styles.singleJumpSecondaryCol}>
+                <View style={styles.singleJumpSecondaryHead}>
+                  <Text style={styles.singleJumpLabel}>
+                    {isPt ? 'TEMPO DE VOO' : 'FLIGHT TIME'}
                   </Text>
-                </TouchableOpacity>
-              ))}
+                  <View
+                    style={[
+                      styles.singleJumpStatusDot,
+                      slotStats[0].valid && styles.singleJumpStatusDotDone,
+                    ]}
+                  />
+                </View>
+                <View style={styles.singleJumpValueRow}>
+                  <Text style={styles.singleJumpFlightVal}>
+                    {slotStats[0].valid ? slotStats[0].flightMs : '--'}
+                  </Text>
+                  {slotStats[0].valid && (
+                    <Text style={styles.singleJumpFlightUnit}>ms</Text>
+                  )}
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.jumpSlotsRow}>
+              {[0, 1, 2].map((idx) => {
+                const stats = slotStats[idx];
+                const isActive = activeSlotIdx === idx;
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    style={[
+                      styles.jumpSlotCard,
+                      isActive && styles.jumpSlotCardActive,
+                      stats.valid && !isActive && styles.jumpSlotCardCompleted,
+                    ]}
+                    onPress={() => handleSelectSlot(idx as 0 | 1 | 2)}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.jumpSlotHeader}>
+                      <Text style={[styles.jumpSlotLabel, isActive && { color: '#000000' }]}>
+                        {fmt(copy.jumpSlotLabel, { n: idx + 1 })}
+                      </Text>
+                      {stats.valid && (
+                        <View style={[styles.jumpSlotCheck, isActive && { backgroundColor: '#000000' }]}>
+                          <Check size={10} color={isActive ? Colors.primary : '#10B981'} strokeWidth={3.5} />
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.jumpSlotValue, isActive && { color: '#000000' }]}>
+                      {stats.valid ? `${stats.height.toFixed(1)} cm` : '--'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
 
-          {/* Card Resultado */}
-          <View style={styles.realResultCard}>
-            <View style={styles.resultCol}>
-              <Text style={styles.resultLabel}>
-                {isPt ? 'ALTURA DO SALTO' : 'ALTEZZA DEL SALTO'}
-              </Text>
-              <Text style={styles.resultValueCm}>
-                {hasValidMarkers ? calculatedHeightCm.toFixed(1) : '--'}{' '}
-                <Text style={{ fontSize: 18 }}>cm</Text>
-              </Text>
-            </View>
-
-            <View style={styles.resultDivider} />
-
-            <View style={styles.resultCol}>
-              <Text style={styles.resultLabel}>
-                {isPt ? 'TEMPO DE VOO REAL' : 'TEMPO DI VOLO REALE'}
-              </Text>
-              <Text style={styles.resultFlightTime}>
-                {hasValidMarkers ? `${(flightTime * 1000).toFixed(0)} ms` : '-- ms'}
-              </Text>
-              <Text style={styles.resultFlightSec}>
-                {hasValidMarkers
-                  ? `(${flightTime.toFixed(3)}s${slowMoFactor > 1 ? ` • ${slowMoFactor}x` : ''})`
-                  : (isPt ? '(marque os 2 pontos)' : '(segna i 2 punti)')}
-              </Text>
-            </View>
-          </View>
-
-          {/* Vídeo Gravado */}
-          <View style={styles.reviewVideoBox}>
-            <video
-              ref={reviewVideoRef as any}
-              src={recordedVideoUrl}
-              playsInline
+          {/* 3. PLAYER DE VÍDEO COM ZOOM E ARRASTE NOS PÉS */}
+          <View style={[styles.reviewVideoBox, { overflow: 'hidden' }]}>
+            <div
+              onPointerDown={(e) => {
+                if (videoZoom <= 1) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                setIsPanning(true);
+                panStartRef.current = {
+                  clientX: e.clientX,
+                  clientY: e.clientY,
+                  focusX: footFocus.x,
+                  focusY: footFocus.y,
+                  boxW: Math.max(1, rect.width),
+                  boxH: Math.max(1, rect.height),
+                };
+              }}
+              onPointerMove={(e) => {
+                if (!panStartRef.current || videoZoom <= 1) return;
+                const s = panStartRef.current;
+                const dx = e.clientX - s.clientX;
+                const dy = e.clientY - s.clientY;
+                const factor = Math.max(0.5, videoZoom - 1);
+                const nextX = Math.max(0.05, Math.min(0.95, s.focusX - dx / (s.boxW * factor)));
+                const nextY = Math.max(0.05, Math.min(0.98, s.focusY - dy / (s.boxH * factor)));
+                setFootFocus({
+                  x: Math.round(nextX * 1000) / 1000,
+                  y: Math.round(nextY * 1000) / 1000,
+                });
+              }}
+              onPointerUp={(e) => {
+                if (!panStartRef.current) return;
+                e.currentTarget.releasePointerCapture?.(e.pointerId);
+                panStartRef.current = null;
+                setIsPanning(false);
+              }}
+              onPointerCancel={() => {
+                panStartRef.current = null;
+                setIsPanning(false);
+              }}
               style={{
                 width: '100%',
                 height: 240,
-                objectFit: 'contain',
-                backgroundColor: '#000000',
+                overflow: 'hidden',
                 borderRadius: 14,
+                backgroundColor: '#000000',
+                cursor: videoZoom > 1 ? (isPanning ? 'grabbing' : 'grab') : 'default',
+                touchAction: videoZoom > 1 ? 'none' : 'auto',
+                userSelect: 'none',
               }}
-              onLoadedMetadata={(e) => {
-                const dur = e.currentTarget.duration;
-                if (isFinite(dur) && dur > 0) setVideoDuration(dur);
-              }}
-              onTimeUpdate={(e) => {
-                setCurrentTime(Math.round(e.currentTarget.currentTime * 100) / 100);
-              }}
-              onEnded={() => setIsPlaying(false)}
-            />
+            >
+              <video
+                ref={reviewVideoRef as any}
+                src={recordedVideoUrl}
+                playsInline
+                draggable={false}
+                style={{
+                  width: '100%',
+                  height: 240,
+                  objectFit: 'contain',
+                  backgroundColor: '#000000',
+                  borderRadius: 14,
+                  pointerEvents: 'none',
+                  transform: videoZoom > 1 ? `scale(${videoZoom})` : 'none',
+                  transformOrigin: `${(footFocus.x * 100).toFixed(1)}% ${(footFocus.y * 100).toFixed(1)}%`,
+                  transition: isPanning ? 'none' : 'transform 0.2s ease-out',
+                }}
+                onLoadedMetadata={(e) => {
+                  const dur = e.currentTarget.duration;
+                  if (isFinite(dur) && dur > 0) setVideoDuration(dur);
+                  if (pendingInitialSeekRef.current !== null) {
+                    const target = pendingInitialSeekRef.current;
+                    pendingInitialSeekRef.current = null;
+                    seekToFrameTime(target, videoFps);
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const k = Math.floor(e.currentTarget.currentTime * videoFps + 1e-3);
+                  setCurrentTime(Math.round((k / videoFps) * 1000) / 1000);
+                }}
+                onEnded={() => setIsPlaying(false)}
+              />
+            </div>
+            <TouchableOpacity
+              style={[
+                styles.videoZoomBtn,
+                videoZoom > 1 && styles.videoZoomBtnActive,
+              ]}
+              onPress={() => setVideoZoom((z) => (z === 1 ? 2.5 : z === 2.5 ? 4 : 1))}
+              activeOpacity={0.85}
+            >
+              <ZoomIn size={13} color={videoZoom > 1 ? '#000000' : '#FFFFFF'} />
+              <Text style={[styles.videoZoomBtnText, videoZoom > 1 && { color: '#000000' }]}>
+                {videoZoom === 1
+                  ? copy.zoomFeet
+                  : fmt(copy.zoomFeetActive, { zoom: videoZoom })}
+              </Text>
+            </TouchableOpacity>
+            {videoZoom > 1 && (
+              <View style={styles.videoPanHintBadge} pointerEvents="none">
+                <Text style={styles.videoPanHintText}>{copy.dragToPan}</Text>
+              </View>
+            )}
             <View style={styles.videoTimeBadge}>
               <Text style={styles.videoTimeText}>
-                {currentTime.toFixed(2)}s / {videoDuration.toFixed(1)}s
+                {currentTime.toFixed(3)}s
               </Text>
             </View>
           </View>
 
-          {/* Controles Finos (Conferência / Ajuste Opcional) */}
+          {/* 4. CONTROLES DE VÍDEO + DECOLAGEM / POUSO */}
           <View style={styles.scrubberToolbox}>
             <View style={styles.playbackRow}>
-              <TouchableOpacity style={styles.playPauseBtn} onPress={togglePlayReview} activeOpacity={0.8}>
-                {isPlaying ? <Pause size={18} color="#FFFFFF" /> : <Play size={18} color="#FFFFFF" fill="#FFFFFF" />}
-              </TouchableOpacity>
+              <View style={styles.playbackLeft}>
+                <TouchableOpacity style={styles.playPauseBtn} onPress={togglePlayReview} activeOpacity={0.8}>
+                  {isPlaying ? <Pause size={15} color="#FFFFFF" /> : <Play size={15} color="#FFFFFF" fill="#FFFFFF" />}
+                </TouchableOpacity>
+                <Text style={styles.playbackTimeLabel}>
+                  {`${currentTime.toFixed(2)}s`}
+                  <Text style={styles.playbackTimeTotal}>{` / ${videoDuration.toFixed(1)}s`}</Text>
+                </Text>
+              </View>
 
               <View style={styles.speedSelectorRow}>
-                {[0.1, 0.25, 1.0].map((rate) => (
+                {[0.25, 1.0].map((rate) => (
                   <TouchableOpacity
                     key={rate}
                     style={[styles.speedBtn, playbackRate === rate && styles.speedBtnActive]}
                     onPress={() => changePlaybackRate(rate)}
+                    activeOpacity={0.85}
                   >
                     <Text style={[styles.speedBtnText, playbackRate === rate && styles.speedBtnTextActive]}>
                       {rate}x
@@ -433,100 +1077,221 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   </TouchableOpacity>
                 ))}
               </View>
-
-              <View style={styles.frameStepRow}>
-                <TouchableOpacity style={styles.frameStepBtn} onPress={() => stepFrame(-0.03)} activeOpacity={0.7}>
-                  <ChevronLeft size={16} color="#FFFFFF" />
-                  <Text style={styles.frameStepText}>-1F</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.frameStepBtn} onPress={() => stepFrame(0.03)} activeOpacity={0.7}>
-                  <Text style={styles.frameStepText}>+1F</Text>
-                  <ChevronRight size={16} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
             </View>
 
             <input
               type="range"
               min="0"
               max={videoDuration}
-              step="0.02"
+              step={1 / videoFps}
               value={currentTime}
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
-                setCurrentTime(val);
-                if (reviewVideoRef.current) {
-                  reviewVideoRef.current.currentTime = val;
-                }
+                seekToFrameTime(val);
               }}
               style={{
                 width: '100%',
-                accentColor: Colors.primary,
+                accentColor: '#B91C1C',
                 cursor: 'pointer',
-                margin: '8px 0',
+                margin: '2px 0',
               }}
             />
 
-            <View style={styles.markButtonsRow}>
-              <TouchableOpacity style={[styles.markBtn, styles.markTakeoffBtn]} onPress={markTakeoff} activeOpacity={0.88}>
-                <Text style={styles.markBtnTitle}>
-                  {isPt ? '📍 AJUSTAR DECOLAGEM' : '📍 REGOLA STACCO'}
-                </Text>
-                <Text style={styles.markBtnSub}>
-                  {takeoffTime !== null ? `${takeoffTime.toFixed(2)}s` : (isPt ? 'não marcado' : 'non segnato')}
-                </Text>
+            <View style={styles.frameStepRow}>
+              <TouchableOpacity style={styles.frameStepBtn} onPress={() => stepFrame(-1)} activeOpacity={0.75}>
+                <ChevronLeft size={15} color="#E4E4E7" />
+                <Text style={styles.frameStepText}>{copy.prevFrame}</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={styles.frameStepBtn} onPress={() => stepFrame(1)} activeOpacity={0.75}>
+                <Text style={styles.frameStepText}>{copy.nextFrame}</Text>
+                <ChevronRight size={15} color="#E4E4E7" />
+              </TouchableOpacity>
+            </View>
 
-              <TouchableOpacity style={[styles.markBtn, styles.markLandingBtn]} onPress={markLanding} activeOpacity={0.88}>
-                <Text style={styles.markBtnTitle}>
-                  {isPt ? '📍 AJUSTAR POUSO' : '📍 REGOLA ATTERRAGGIO'}
-                </Text>
-                <Text style={styles.markBtnSub}>
-                  {landingTime !== null ? `${landingTime.toFixed(2)}s` : (isPt ? 'não marcado' : 'non segnato')}
-                </Text>
-              </TouchableOpacity>
+            {/* Cartões didáticos de Decolagem e Pouso */}
+            <View style={styles.markCardsRow}>
+              {(() => {
+                const isTakeoffDirty =
+                  activeSlot.takeoffTime !== null &&
+                  Math.abs(currentTime - activeSlot.takeoffTime) > 0.002;
+                const isTakeoffSelected = activeEvent === 'takeoff';
+                return (
+                  <View
+                    style={[
+                      styles.markerCard,
+                      activeSlot.takeoffTime !== null && styles.markerCardActiveTakeoff,
+                      isTakeoffSelected && styles.markerCardFocusedTakeoff,
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => {
+                        setActiveEvent('takeoff');
+                        if (activeSlot.takeoffTime !== null) {
+                          seekToFrameTime(activeSlot.takeoffTime);
+                        } else {
+                          markTakeoff();
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.markerCardHeader}>
+                        <ArrowUpRight size={14} color="#FF1E27" strokeWidth={2.5} />
+                        <Text style={styles.markerCardTag}>{copy.takeoffTag}</Text>
+                      </View>
+                      <Text style={styles.markerSubHint}>{copy.takeoffSub}</Text>
+                      <Text style={styles.markerTimestampText}>
+                        {activeSlot.takeoffTime !== null ? `${activeSlot.takeoffTime.toFixed(3)}s` : '--'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.markerActionPill,
+                        isTakeoffSelected && isTakeoffDirty && styles.markerActionPillHighlight,
+                        activeSlot.takeoffTime !== null && !isTakeoffDirty && styles.markerActionPillSaved,
+                      ]}
+                      onPress={() => {
+                        if (!isTakeoffSelected && activeSlot.takeoffTime !== null) {
+                          setActiveEvent('takeoff');
+                          seekToFrameTime(activeSlot.takeoffTime);
+                        } else {
+                          setActiveEvent('takeoff');
+                          markTakeoff();
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.markerActionPillText,
+                          isTakeoffSelected && isTakeoffDirty && styles.markerActionPillTextHighlight,
+                          activeSlot.takeoffTime !== null && !isTakeoffDirty && styles.markerActionPillTextSaved,
+                        ]}
+                      >
+                        {activeSlot.takeoffTime === null
+                          ? copy.markHere
+                          : !isTakeoffSelected
+                          ? copy.goToTakeoff
+                          : isTakeoffDirty
+                          ? `${copy.saveHere} (${currentTime.toFixed(3)}s)`
+                          : '✓ OK'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
+
+              {(() => {
+                const isLandingDirty =
+                  activeSlot.landingTime !== null &&
+                  Math.abs(currentTime - activeSlot.landingTime) > 0.002;
+                const isLandingSelected = activeEvent === 'landing';
+                return (
+                  <View
+                    style={[
+                      styles.markerCard,
+                      activeSlot.landingTime !== null && styles.markerCardActiveLanding,
+                      isLandingSelected && styles.markerCardFocusedLanding,
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => {
+                        setActiveEvent('landing');
+                        if (activeSlot.landingTime !== null) {
+                          seekToFrameTime(activeSlot.landingTime);
+                        } else {
+                          markLanding();
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.markerCardHeader}>
+                        <ArrowDownRight size={14} color="#38BDF8" strokeWidth={2.5} />
+                        <Text style={[styles.markerCardTag, { color: '#E2E8F0' }]}>
+                          {copy.landingTag}
+                        </Text>
+                      </View>
+                      <Text style={styles.markerSubHint}>{copy.landingSub}</Text>
+                      <Text style={styles.markerTimestampText}>
+                        {activeSlot.landingTime !== null ? `${activeSlot.landingTime.toFixed(3)}s` : '--'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.markerActionPill,
+                        isLandingSelected && isLandingDirty && styles.markerActionPillHighlight,
+                        activeSlot.landingTime !== null && !isLandingDirty && styles.markerActionPillSaved,
+                      ]}
+                      onPress={() => {
+                        if (!isLandingSelected && activeSlot.landingTime !== null) {
+                          setActiveEvent('landing');
+                          seekToFrameTime(activeSlot.landingTime);
+                        } else {
+                          setActiveEvent('landing');
+                          markLanding();
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.markerActionPillText,
+                          isLandingSelected && isLandingDirty && styles.markerActionPillTextHighlight,
+                          activeSlot.landingTime !== null && !isLandingDirty && styles.markerActionPillTextSaved,
+                        ]}
+                      >
+                        {activeSlot.landingTime === null
+                          ? copy.markHere
+                          : !isLandingSelected
+                          ? copy.goToLanding
+                          : isLandingDirty
+                          ? `${copy.saveHere} (${currentTime.toFixed(3)}s)`
+                          : '✓ OK'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
             </View>
           </View>
 
-          {/* Ações Finais */}
-          {detectedJumps.length >= 2 && onBatchJumpsConfirmed ? (
-            <View style={styles.finalActionsRow}>
-              <TouchableOpacity style={styles.retakeBtn} onPress={handleResetToTutorial} activeOpacity={0.8}>
-                <RotateCcw size={16} color="#94A3B8" />
-                <Text style={styles.retakeBtnText}>{isPt ? 'Outro Vídeo' : 'Altro Video'}</Text>
-              </TouchableOpacity>
+          {/* 5. AÇÕES FINAIS */}
+          <View style={styles.finalActionsContainer}>
+            <TouchableOpacity
+              style={[
+                styles.mainConfirmBtn,
+                !allThreeComplete && styles.mainConfirmBtnIncomplete,
+              ]}
+              onPress={handleConfirmAllThree}
+              disabled={completedCount === 0}
+              activeOpacity={0.88}
+            >
+              <Check size={17} color="#FFFFFF" strokeWidth={2.8} />
+              <Text style={styles.mainConfirmBtnText}>
+                {isSingleJump
+                  ? completedCount >= 1
+                    ? isPt
+                      ? `CONFIRMAR SALTO (${maxHeight.toFixed(1)} CM)`
+                      : `CONFIRM JUMP (${maxHeight.toFixed(1)} CM)`
+                    : isPt
+                    ? 'MARQUE DECOLAGEM E POUSO'
+                    : 'MARK TAKEOFF & LANDING'
+                  : allThreeComplete
+                  ? fmt(copy.confirmBestBtn, { best: maxHeight.toFixed(1) })
+                  : fmt(copy.confirmPartialBtn, { count: completedCount })}
+              </Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity style={styles.confirmJumpBtn} onPress={handleConfirmAllBatch} activeOpacity={0.88}>
-                <Check size={18} color="#000000" strokeWidth={3} />
-                <Text style={styles.confirmJumpBtnText}>
-                  {isPt
-                    ? `CONFIRMAR ${detectedJumps.length} SALTOS`
-                    : `CONFERMA ${detectedJumps.length} SALTI`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.finalActionsRow}>
-              <TouchableOpacity style={styles.retakeBtn} onPress={handleResetToTutorial} activeOpacity={0.8}>
-                <RotateCcw size={16} color="#94A3B8" />
-                <Text style={styles.retakeBtnText}>{isPt ? 'Outro Vídeo' : 'Altro Video'}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.confirmJumpBtn, !hasValidMarkers && { opacity: 0.4 }]}
-                onPress={handleConfirmSingle}
-                disabled={!hasValidMarkers}
-                activeOpacity={0.88}
-              >
-                <Check size={18} color="#000000" strokeWidth={3} />
-                <Text style={styles.confirmJumpBtnText}>
-                  {hasValidMarkers
-                    ? (isPt ? `CONFIRMAR ${calculatedHeightCm.toFixed(1)} CM` : `CONFERMA ${calculatedHeightCm.toFixed(1)} CM`)
-                    : (isPt ? 'MARQUE DECOLAGEM E POUSO' : 'SEGNA STACCO E ATTERRAGGIO')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+            <TouchableOpacity
+              style={styles.switchVideoBtn}
+              onPress={handleResetToTutorial}
+              activeOpacity={0.8}
+            >
+              <RotateCcw size={14} color="#94A3B8" />
+              <Text style={styles.switchVideoBtnText}>{copy.switchVideoBtn}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
     </View>
@@ -535,12 +1300,19 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#0A0E1A',
-    borderRadius: 24,
-    padding: 16,
+    width: '100%',
+    backgroundColor: '#111116',
+    borderRadius: 20,
+    padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.075)',
     gap: 14,
+  },
+  containerFrameless: {
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    padding: 0,
+    borderWidth: 0,
   },
   header: {
     flexDirection: 'row',
@@ -551,33 +1323,78 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    flex: 1,
+  },
+  inlineBackBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   jumpTypeBadge: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 10,
+    backgroundColor: 'rgba(185, 28, 28, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.45)',
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
   },
   jumpTypeBadgeText: {
-    color: '#000000',
-    fontWeight: '900',
-    fontSize: 12,
+    color: '#FCA5A5',
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 0.7,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#FAFAFA',
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   subtitle: {
-    color: '#94A3B8',
+    color: '#8A8A95',
     fontSize: 11,
   },
-  tutorialContainer: {
+  cleanTutorialContainer: {
+    gap: 14,
+    paddingTop: 2,
+  },
+  uploadDropzone: {
+    backgroundColor: '#0A0A0E',
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
     gap: 14,
   },
-  cleanTutorialContainer: {
-    gap: 16,
-    paddingTop: 8,
+  uploadIconMedallion: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.38)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uploadCopyCenter: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  uploadDropTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    letterSpacing: -0.15,
+  },
+  uploadDropSub: {
+    fontSize: 11.5,
+    color: '#71717A',
+    textAlign: 'center',
+    lineHeight: 16,
   },
   cleanTutorialBtn: {
     flexDirection: 'row',
@@ -586,72 +1403,117 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    borderRadius: 14,
+    backgroundColor: 'rgba(185, 28, 28, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(185, 28, 28, 0.35)',
   },
   cleanTutorialBtnOpen: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   cleanTutorialBtnText: {
-    color: Colors.primary,
+    color: '#FCA5A5',
     fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   tutorialPlayerWrapper: {
     borderRadius: 16,
     overflow: 'hidden',
   },
   cleanUploadBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: 18,
-    paddingVertical: 18,
+    width: '100%',
+    backgroundColor: '#B91C1C',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 14,
+    height: 52,
+    paddingHorizontal: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
   cleanUploadBtnText: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#000000',
-    letterSpacing: 0.6,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.7,
   },
-  cleanFpsRow: {
+  checkinStepsCard: {
+    backgroundColor: '#0A0A0E',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  checkinStepRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 12,
+  },
+  checkinStepRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.055)',
+  },
+  checkinStepNumBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: 'rgba(185, 28, 28, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.4)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 4,
+    marginTop: 1,
   },
-  cleanFpsLabel: {
+  checkinStepNumText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  cleanFpsPill: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
-  cleanFpsPillActive: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-    borderColor: Colors.primary,
-  },
-  cleanFpsPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#94A3B8',
-  },
-  cleanFpsPillTextActive: {
-    color: Colors.primary,
     fontWeight: '800',
+    color: '#FCA5A5',
+    fontVariant: ['tabular-nums'],
+  },
+  checkinStepTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  checkinStepTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    letterSpacing: -0.15,
+  },
+  checkinStepDesc: {
+    fontSize: 12,
+    color: '#8A8A95',
+    lineHeight: 17,
+  },
+  importantNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#0A0A0E',
+    borderRadius: 12,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.065)',
+    borderLeftWidth: 3,
+    borderLeftColor: '#B91C1C',
+  },
+  importantNoticeTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#F87171',
+    letterSpacing: 0.6,
+  },
+  importantNoticeText: {
+    fontSize: 12,
+    color: '#A1A1AA',
+    lineHeight: 17.5,
+    fontWeight: '500',
   },
   analyzingBox: {
     paddingVertical: 40,
@@ -659,111 +1521,622 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   analyzingTitle: {
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
   },
   analyzingSub: {
-    fontSize: 13,
     color: '#94A3B8',
+    fontSize: 12,
   },
   progressTrack: {
-    width: '100%',
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 220,
+    height: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 3,
     overflow: 'hidden',
     marginTop: 6,
   },
   progressFill: {
     height: '100%',
     backgroundColor: Colors.primary,
+    borderRadius: 3,
   },
   reviewContainer: {
-    gap: 12,
+    gap: 14,
+  },
+  guideBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.22)',
+  },
+  guideDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: Colors.primary,
+  },
+  guideBannerText: {
+    flex: 1,
+    color: '#E2E8F0',
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
   },
   noJumpBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    borderRadius: 14,
     padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.25)',
   },
   noJumpText: {
     flex: 1,
+    color: '#FCD34D',
     fontSize: 12,
-    color: '#FDE68A',
-    lineHeight: 17,
+    lineHeight: 16,
   },
-  detectedRow: {
+  fpsConfirmBox: {
+    backgroundColor: '#121216',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 8,
+  },
+  selectedFileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#121216',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    gap: 12,
+  },
+  selectedFileIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedFileTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  selectedFileLabel: {
+    color: '#10B981',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  selectedFileName: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  changeFilePillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  changeFilePillText: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  preUploadFpsCard: {
+    backgroundColor: '#121216',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    gap: 14,
+  },
+  preUploadFpsHeader: {
+    gap: 4,
+  },
+  preUploadFpsTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  preUploadFpsSub: {
+    fontSize: 12,
+    color: '#94A3B8',
+    lineHeight: 16,
+  },
+  preFpsListCol: {
+    gap: 10,
+  },
+  preFpsRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#18181F',
+    borderRadius: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 10,
+  },
+  preFpsRowBtnRecommended: {
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    borderColor: Colors.primary,
+    borderWidth: 1.5,
+  },
+  preFpsRowLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  preFpsTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  preFpsRowValue: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  preFpsRowSub: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  recommendedTag: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  recommendedTagText: {
+    color: '#000000',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  preFpsRowCtaPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  preFpsRowCtaPrimaryText: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  preFpsRowCtaSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  preFpsRowCtaSecondaryText: {
+    color: '#E2E8F0',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  confirmFpsBtn: {
+    backgroundColor: '#B91C1C',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  confirmFpsBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  fpsFooterInfoRow: {
+    alignItems: 'flex-start',
+    gap: 6,
+  },
+  fpsTutorialSimpleBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  fpsTutorialSimpleBtnText: {
+    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  scientificValidityBox: {
+    backgroundColor: '#0B0B0F',
+    borderRadius: 14,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 10,
+  },
+  scientificValidityText: {
+    color: '#CBD5E1',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  fpsTutorialToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.3)',
+  },
+  fpsTutorialToggleText: {
+    color: Colors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  fpsTutorialContentBox: {
+    backgroundColor: '#121217',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 10,
+  },
+  fpsTutorialStep: {
+    gap: 3,
+  },
+  fpsTutorialStepTitle: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  fpsTutorialStepDesc: {
+    color: '#94A3B8',
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  selectedFpsSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#121216',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  changeFpsLinkBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  changeFpsLinkText: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  fpsConfirmHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  fpsConfirmTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.6,
+  },
+  fpsActiveBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.primary,
+  },
+  fpsOptionsRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  detectedPill: {
+  fpsOptionPill: {
     flex: 1,
-    paddingVertical: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  detectedPillActive: {
+  fpsOptionPillActive: {
+    backgroundColor: 'rgba(185, 28, 28, 0.18)',
+    borderColor: '#B91C1C',
+  },
+  fpsOptionPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#CBD5E1',
+  },
+  fpsOptionPillTextActive: {
+    color: '#FFFFFF',
+  },
+  fpsOptionPillSub: {
+    fontSize: 9,
+    color: '#64748B',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  fpsOptionPillSubActive: {
+    color: '#FF8A8E',
+  },
+  fpsHintText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    lineHeight: 15,
+  },
+  autoDetectCard: {
+    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.25)',
+    gap: 6,
+  },
+  autoDetectBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  autoDetectBtnText: {
+    color: '#000000',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  autoDetectHint: {
+    fontSize: 11,
+    color: '#CBD5E1',
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+  jumpSlotsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  singleJumpBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0A0A0F',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingRight: 16,
+    paddingLeft: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.085)',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  singleJumpAccent: {
+    position: 'absolute',
+    left: 0,
+    top: 10,
+    bottom: 10,
+    width: 3,
+    borderTopRightRadius: 3,
+    borderBottomRightRadius: 3,
+    backgroundColor: '#B91C1C',
+  },
+  singleJumpMetricCol: {
+    flex: 1.25,
+    paddingLeft: 4,
+    gap: 2,
+  },
+  singleJumpSecondaryCol: {
+    flex: 0.95,
+    paddingLeft: 14,
+    gap: 4,
+  },
+  singleJumpSecondaryHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  singleJumpDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  singleJumpLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.2,
+  },
+  singleJumpValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  singleJumpHeight: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.9,
+    fontVariant: ['tabular-nums'],
+  },
+  singleJumpUnit: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8A8A95',
+  },
+  singleJumpFlightVal: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: '#E4E4E7',
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  singleJumpFlightUnit: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  singleJumpStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#52525B',
+  },
+  singleJumpStatusDotDone: {
+    backgroundColor: '#10B981',
+  },
+  jumpSlotCard: {
+    flex: 1,
+    backgroundColor: '#121216',
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 4,
+  },
+  jumpSlotCardActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
-  detectedPillLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
+  jumpSlotCardCompleted: {
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
   },
-  detectedPillVal: {
+  jumpSlotHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  jumpSlotLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+  },
+  jumpSlotCheck: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  jumpSlotValue: {
     fontSize: 14,
     fontWeight: '900',
     color: '#FFFFFF',
-    marginTop: 2,
   },
-  realResultCard: {
+  metricsSummaryBox: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
   },
-  resultCol: {
+  metricsSummaryCol: {
     flex: 1,
     alignItems: 'center',
   },
-  resultDivider: {
+  metricsSummaryDivider: {
     width: 1,
-    height: 36,
+    height: 38,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
-  resultLabel: {
+  metricsSummaryLabel: {
     fontSize: 10,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.6,
     marginBottom: 4,
   },
-  resultValueCm: {
-    fontSize: 28,
+  metricsSummaryValue: {
+    fontSize: 26,
     fontWeight: '900',
     color: '#FFFFFF',
   },
-  resultFlightTime: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: Colors.primary,
-  },
-  resultFlightSec: {
+  metricsSummarySub: {
     fontSize: 11,
     color: '#94A3B8',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  clearSlotBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  clearSlotBtnText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#CBD5E1',
+  },
+  nextSlotPrompt: {
+    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.35)',
+  },
+  nextSlotPromptText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   reviewVideoBox: {
     position: 'relative',
@@ -780,135 +2153,374 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
   },
+  videoZoomBtn: {
+    position: 'absolute',
+    left: 10,
+    top: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(15, 15, 20, 0.82)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  videoZoomBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  videoZoomBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
   videoTimeText: {
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
   },
-  scrubberToolbox: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 16,
-    padding: 12,
+  videoPanHintBadge: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  videoPanHintText: {
+    color: '#E2E8F0',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  preAnalysisProgressCard: {
+    backgroundColor: '#121216',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.35)',
+    gap: 10,
+  },
+  preAnalysisHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+  },
+  preAnalysisTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  preAnalysisTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    overflow: 'hidden',
+  },
+  preAnalysisFill: {
+    height: '100%',
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+  },
+  preAnalysisSub: {
+    color: '#94A3B8',
+    fontSize: 11,
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+  scrubberToolbox: {
+    backgroundColor: '#0C0C11',
+    borderRadius: 16,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 11,
+    overflow: 'hidden',
   },
   playbackRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
+  },
+  playbackLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  playbackTimeLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    fontVariant: ['tabular-nums'],
+  },
+  playbackTimeTotal: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#71717A',
   },
   playPauseBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#181820',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   speedSelectorRow: {
     flexDirection: 'row',
-    gap: 4,
+    backgroundColor: '#08080C',
+    borderRadius: 10,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 3,
   },
   speedBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 7,
+    backgroundColor: 'transparent',
   },
   speedBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: '#B91C1C',
   },
   speedBtnText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#8A8A95',
+    fontSize: 11.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   speedBtnTextActive: {
-    color: '#000000',
+    color: '#FFFFFF',
   },
   frameStepRow: {
     flexDirection: 'row',
-    gap: 4,
-  },
-  frameStepBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  frameStepText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  markButtonsRow: {
-    flexDirection: 'row',
     gap: 8,
   },
-  markBtn: {
+  frameStepBtn: {
     flex: 1,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    height: 38,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: 10,
+    backgroundColor: '#16161D',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.085)',
   },
-  markTakeoffBtn: {
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+  frameStepText: {
+    color: '#FAFAFA',
+    fontSize: 12,
+    fontWeight: '700',
   },
-  markLandingBtn: {
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
-    borderColor: 'rgba(0, 229, 255, 0.35)',
-  },
-  markBtnTitle: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  markBtnSub: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  finalActionsRow: {
+  markCardsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 4,
   },
-  retakeBtn: {
+  markerCard: {
     flex: 1,
+    backgroundColor: '#18181C',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    gap: 8,
+  },
+  markerCardActiveTakeoff: {
+    borderColor: 'rgba(255, 30, 39, 0.6)',
+    backgroundColor: 'rgba(255, 30, 39, 0.06)',
+  },
+  markerCardActiveLanding: {
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  markerCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  markerIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markerCardTag: {
+    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    flex: 1,
+  },
+  markerCheckBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markerCardBody: {
+    gap: 6,
+  },
+  markerTimestampText: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+  },
+  markerActionPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 9,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  markerActionPillHighlight: {
+    backgroundColor: Colors.primary,
+  },
+  markerActionPillSaved: {
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+  },
+  markerActionPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#CBD5E1',
+    letterSpacing: 0.3,
+    textAlign: 'center',
+  },
+  markerActionPillTextHighlight: {
+    color: '#000000',
+  },
+  markerActionPillTextSaved: {
+    color: '#34D399',
+  },
+  markerCardFocusedTakeoff: {
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+  markerCardFocusedLanding: {
+    borderWidth: 2,
+    borderColor: '#38BDF8',
+  },
+  markerSubHint: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  guideToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
-  retakeBtnText: {
-    color: '#CBD5E1',
-    fontSize: 13,
+  guideToggleText: {
+    fontSize: 12,
     fontWeight: '700',
+    color: '#FFFFFF',
   },
-  confirmJumpBtn: {
-    flex: 2,
+  adjustGuideCard: {
+    backgroundColor: '#121216',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    gap: 6,
+  },
+  adjustGuideStep: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#E2E8F0',
+  },
+  adjustGuideNum: {
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  liveHintBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  liveHintTakeoff: {
+    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    borderColor: 'rgba(255, 30, 39, 0.28)',
+  },
+  liveHintLanding: {
+    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+    borderColor: 'rgba(56, 189, 248, 0.28)',
+  },
+  liveHintText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#F1F5F9',
+    lineHeight: 16,
+  },
+  finalActionsContainer: {
+    gap: 10,
+    marginTop: 4,
+  },
+  mainConfirmBtn: {
+    backgroundColor: '#B91C1C',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+  },
+  mainConfirmBtnIncomplete: {
+    backgroundColor: '#7F1D1D',
+  },
+  mainConfirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    textAlign: 'center',
+  },
+  switchVideoBtn: {
+    backgroundColor: '#18181C',
+    borderRadius: 14,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  confirmJumpBtnText: {
-    color: '#000000',
+  switchVideoBtnText: {
+    color: '#CBD5E1',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

@@ -42,3 +42,11 @@ scripts/*.mjs
 # generated native folders
 /ios
 /android
+
+# local raw test videos & ML binary datasets
+public/IMG_*.MOV
+public/assets/iPhone de Felipe Image/
+/tutorial-video.mp4
+public/tutorial-video.mp4
+ml/dataset/
+ml/__pycache__/

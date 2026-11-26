@@ -1,28 +1,32 @@
 export const Colors = {
-  // Backgrounds - High-Tech Deep Slate & Charcoal
-  background: '#080C14',      // Deep space navy / black slate
-  cardBackground: '#0F1726',  // Elevated tech card background
-  cardBorder: '#1E293B',      // Crisp border
-  surfaceHighlight: '#1E2D44', // Active / highlighted surface
+  // Backgrounds - High-Contrast Deep Black & Carbon (Estilo IMPULSÃO)
+  background: '#070709',       // Preto profundo / Ônix
+  cardBackground: '#121216',   // Carbono escuro elevado
+  cardBorder: 'rgba(255, 255, 255, 0.08)', // Borda sutil de alto contraste
+  surfaceHighlight: '#1A1A22', // Superfície ativa / selecionada
+  surfaceDark: '#0A0A0D',      // Fundo rebaixado
 
-  // Brand Accents - VertiCam Cyan & Mint Neon
-  primary: '#00E5FF',         // Electric Cyan / Neon Blue (matching 'cam' in logo)
-  primaryHover: '#00B4D8',    // Deepened Cyan
-  primaryGlow: 'rgba(0, 229, 255, 0.22)',
-  
-  secondary: '#10B981',       // High-Tech Mint / Neon Emerald
-  secondaryGlow: 'rgba(16, 185, 129, 0.20)',
+  // Brand Accents - Vermelho Elétrico & Carmesim (Identidade IMPULSÃO)
+  primary: '#FF1E27',          // Vermelho Elétrico Primário (botões de ação, badges)
+  primaryHover: '#E50914',     // Vermelho Intenso / Hover
+  primaryGlow: 'rgba(255, 30, 39, 0.28)', // Brilho neon vermelho
+  primarySubtle: 'rgba(255, 30, 39, 0.12)', // Fundo de tags/pílulas
 
-  accentCyan: '#00E5FF',      // Electric Cyan
-  accentMint: '#10B981',      // Mint Neon
-  accentGreen: '#10B981',     // Green / Ready / Success
-  accentBlue: '#00B4D8',      // Sky analytical blue
-  accentPurple: '#8B5CF6',    // Optional accent
+  secondary: '#FF3B44',        // Vermelho Coral / Secundário dinâmico
+  secondaryGlow: 'rgba(255, 59, 68, 0.22)',
+
+  accentRed: '#FF1E27',        // Vermelho Destaque
+  accentCrimson: '#DC2626',    // Vermelho Escuro
+  accentCoral: '#FF5252',      // Coral claro para detalhes
+  accentGreen: '#10B981',      // Verde apenas para confirmação/sucesso
+  accentYellow: '#F59E0B',     // Amarelo para alertas
+  accentBlue: '#38BDF8',       // Azul técnico discreto se necessário
 
   // Typography
-  textPrimary: '#FFFFFF',     // Crisp white
-  textSecondary: '#94A3B8',   // Slate 400 for secondary text
-  textMuted: '#64748B',       // Slate 500 for captions / placeholders
+  textPrimary: '#FFFFFF',      // Branco puro
+  textSecondary: '#A1A1AA',    // Cinza claro neutro (Zinc 400)
+  textMuted: '#71717A',        // Cinza médio para legendas (Zinc 500)
+  textRed: '#FF2A33',          // Texto de ênfase vermelho
 
   // System
   success: '#10B981',
@@ -32,10 +36,10 @@ export const Colors = {
   white: '#FFFFFF',
 
   // Gradients (Linear gradient arrays)
-  gradientHero: ['#080C14', '#0F1726', '#080C14'] as const,
-  gradientAccent: ['#00E5FF', '#10B981'] as const, // VertiCam signature Cyan-to-Mint gradient
-  gradientCard: ['#0F1726', '#080C14'] as const,
-  gradientCyan: ['#00E5FF', '#00B4D8'] as const,
-  gradientMint: ['#2DD4BF', '#10B981'] as const,
+  gradientHero: ['#121216', '#070709'] as const,
+  gradientAccent: ['#FF1E27', '#DC2626'] as const, // Gradiente Vermelho IMPULSÃO
+  gradientRedGlow: ['#FF2A33', '#B91C1C'] as const,
+  gradientCard: ['#141419', '#0D0D11'] as const,
+  gradientFire: ['#FF3B30', '#FF1E27', '#991B1B'] as const,
   gradientGold: ['#FBBF24', '#D97706'] as const,
 };

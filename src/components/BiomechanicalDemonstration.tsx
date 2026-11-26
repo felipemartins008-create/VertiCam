@@ -12,6 +12,7 @@ import {
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
+import { getFlowsCopy } from '../services/i18n';
 
 interface BiomechanicalDemonstrationProps {
   type: 'warmup' | 'cmj' | 'sj' | 'camera_setup';
@@ -23,31 +24,25 @@ export const BiomechanicalDemonstration: React.FC<BiomechanicalDemonstrationProp
   compact = false,
 }) => {
   const { language } = useApp();
-  const isPt = language === 'pt';
+  const copy = getFlowsCopy(language).workout;
   const [activeStep, setActiveStep] = useState<number>(0);
 
   if (type === 'warmup') {
     const steps = [
       {
-        title: isPt ? '1. Posição Inicial' : '1. Posizione Iniziale',
-        description: isPt
-          ? 'Pés na largura dos ombros, pontas levemente voltadas para fora, tronco ereto e abdômen ativado.'
-          : 'Piedi alla larghezza delle spalle, punte leggermente rivolte verso l\'esterno, busto eretto e addome attivo.',
-        cue: isPt ? 'Base sólida e estável' : 'Base stabile',
+        title: copy.warmupStep1Title,
+        description: copy.warmupStep1Desc,
+        cue: copy.warmupStep1Cue,
       },
       {
-        title: isPt ? '2. Descida Controlada (2s)' : '2. Discesa Controllata (2s)',
-        description: isPt
-          ? 'Flexione os joelhos e empurre o quadril para trás até 90° (coxas paralelas ao solo).'
-          : 'Fletti le ginocchia e spingi il bacino all\'indietro fino a 90° (cosce parallele al suolo).',
-        cue: isPt ? 'Joelhos alinhados às pontas dos pés' : 'Ginocchia allineate alle punte dei piedi',
+        title: copy.warmupStep2Title,
+        description: copy.warmupStep2Desc,
+        cue: copy.warmupStep2Cue,
       },
       {
-        title: isPt ? '3. Subida Explosiva (1s)' : '3. Risalita Esplosiva (1s)',
-        description: isPt
-          ? 'Empurre o chão com os calcanhares e estenda quadril e joelhos com velocidade e potência máximas.'
-          : 'Spingi sul pavimento con i talloni ed estendi bacino e ginocchia con massima velocità e potenza.',
-        cue: isPt ? 'Ativação neuromuscular máxima' : 'Massima attivazione neuromuscolare',
+        title: copy.warmupStep3Title,
+        description: copy.warmupStep3Desc,
+        cue: copy.warmupStep3Cue,
       },
     ];
 
@@ -55,9 +50,7 @@ export const BiomechanicalDemonstration: React.FC<BiomechanicalDemonstrationProp
       <View style={styles.container}>
         <View style={styles.headerRow}>
           <Flame size={16} color="#F97316" />
-          <Text style={styles.headerTitle}>
-            {isPt ? 'DEMO: AGACHAMENTO DE AQUECIMENTO (3x10)' : 'DEMO: SQUAT DI RISCALDAMENTO (3x10)'}
-          </Text>
+          <Text style={styles.headerTitle}>{copy.warmupDemoTitle}</Text>
         </View>
 
         <View style={styles.visualCanvas}>
@@ -70,7 +63,7 @@ export const BiomechanicalDemonstration: React.FC<BiomechanicalDemonstrationProp
                 activeOpacity={0.8}
               >
                 <Text style={[styles.stepTabText, activeStep === i && styles.stepTabTextActive]}>
-                  {isPt ? `Fase ${i + 1}` : `Fase ${i + 1}`}
+                  {`${copy.phaseLabel} ${i + 1}`}
                 </Text>
               </TouchableOpacity>
             ))}

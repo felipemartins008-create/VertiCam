@@ -89,6 +89,9 @@ export const JumpService = {
                   legLengthCm: profile.legLengthCm,
                   availableEquipment: profile.availableEquipment,
                   calibratedOplKg: profile.calibratedOplKg,
+                  oplByEquipment: profile.oplByEquipment,
+                  completedSessionsCount: profile.completedSessionsCount,
+                  lastSessionCompletedAt: profile.lastSessionCompletedAt,
                 })
               );
             } catch {}
@@ -103,6 +106,14 @@ export const JumpService = {
             age: profile.age,
             height_cm: profile.heightCm,
             weight_kg: profile.weightKg,
+            leg_length_cm: profile.legLengthCm ?? null,
+            workout_days: profile.workoutDays ?? [],
+            has_completed_initial_evaluation: Boolean(profile.hasCompletedInitialEvaluation),
+            next_evaluation_date: profile.nextEvaluationDate && /^\d{4}-\d{2}-\d{2}$/.test(profile.nextEvaluationDate)
+              ? profile.nextEvaluationDate
+              : null,
+            calibrated_opl_kg: profile.calibratedOplKg ?? null,
+            opl_by_equipment: profile.oplByEquipment ?? {},
             standing_reach_cm: profile.standingReachCm,
             initial_jump_cm: profile.initialJumpCm ?? null,
             current_record_cm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
@@ -152,12 +163,25 @@ export const JumpService = {
               initialJumpCm: initialJump,
               currentJumpCm: currentJump,
               isSubscribed: data.is_subscribed ?? true,
-              workoutDays: meta.workoutDays,
-              hasCompletedInitialEvaluation: Boolean(meta.hasCompletedInitialEvaluation || (initialJump != null && initialJump > 0)),
-              nextEvaluationDate: meta.nextEvaluationDate,
-              legLengthCm: meta.legLengthCm,
+              workoutDays: Array.isArray(data.workout_days) && data.workout_days.length > 0 ? data.workout_days : meta.workoutDays,
+              hasCompletedInitialEvaluation: Boolean(
+                data.has_completed_initial_evaluation ||
+                meta.hasCompletedInitialEvaluation ||
+                (initialJump != null && initialJump > 0)
+              ),
+              nextEvaluationDate: data.next_evaluation_date || meta.nextEvaluationDate,
+              legLengthCm: data.leg_length_cm != null ? Number(data.leg_length_cm) : meta.legLengthCm,
               availableEquipment: meta.availableEquipment,
-              calibratedOplKg: meta.calibratedOplKg,
+              calibratedOplKg: data.calibrated_opl_kg != null ? Number(data.calibrated_opl_kg) : meta.calibratedOplKg,
+              oplByEquipment: (data.opl_by_equipment && Object.keys(data.opl_by_equipment).length > 0)
+                ? data.opl_by_equipment
+                : meta.oplByEquipment,
+              completedSessionsCount: data.completed_sessions_count != null
+                ? Number(data.completed_sessions_count)
+                : meta.completedSessionsCount || 0,
+              activeStrategy: data.active_strategy || 'opl_standard',
+              strategyExpiresAt: data.strategy_expires_at || null,
+              lastSessionCompletedAt: data.last_session_completed_at || meta.lastSessionCompletedAt || null,
             };
           }
 

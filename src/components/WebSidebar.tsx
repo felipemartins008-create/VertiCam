@@ -8,7 +8,7 @@ import {
 import { useApp, ScreenName } from '../context/AppContext';
 import { Colors } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
-import { t } from '../services/i18n';
+import { getLanguageOption, t } from '../services/i18n';
 
 const SIDEBAR_W = 220;
 const SIDEBAR_COLLAPSED = 64;
@@ -83,9 +83,9 @@ export const WebSidebar: React.FC = () => {
     },
     {
       id: 'lang',
-      label: language === 'pt' ? 'Idioma: 🇧🇷 PT' : 'Lingua: 🇮🇹 IT',
+      label: `${t('profile.languageLabel')}: ${getLanguageOption(language).badge}`,
       Icon: Globe,
-      onPress: () => setLanguage(language === 'pt' ? 'it' : 'pt'),
+      onPress: () => goTab('profile'),
       isActive: false,
     },
     {

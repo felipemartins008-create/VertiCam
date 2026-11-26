@@ -28,7 +28,12 @@ export interface UserProfile {
   standingReachCm: number;
   gender?: 'female' | 'male';
   squat1rmKg?: number; // Carga de 1RM no agachamento
-  calibratedOplKg?: number; // Carga OPL calibrada no teste dos ~20cm de Loturco
+  calibratedOplKg?: number; // Carga OPL calibrada no teste dos ~20cm
+  oplByEquipment?: Partial<Record<'barbell' | 'dumbbells' | 'homemade', number>>;
+  completedSessionsCount?: number;
+  activeStrategy?: string;
+  strategyExpiresAt?: string | null;
+  lastSessionCompletedAt?: string | null;
   initialJumpCm?: number;
   currentJumpCm?: number;
   isSubscribed?: boolean;

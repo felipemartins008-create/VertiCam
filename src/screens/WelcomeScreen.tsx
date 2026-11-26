@@ -23,9 +23,11 @@ import { Colors } from '../theme/colors';
 import { Button } from '../components/Button';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
+import { getFlowsCopy } from '../services/i18n';
 
 export const WelcomeScreen: React.FC = () => {
-  const { navigate } = useApp();
+  const { navigate, language } = useApp();
+  const copy = getFlowsCopy(language).welcome;
 
   return (
     <View style={styles.container}>
@@ -50,7 +52,7 @@ export const WelcomeScreen: React.FC = () => {
                   <Star key={s} size={11} color="#FBBF24" fill="#FBBF24" />
                 ))}
               </View>
-              <Text style={styles.ratingText}>4.9 • 18.4k atleti</Text>
+              <Text style={styles.ratingText}>{copy.ratingText}</Text>
             </View>
           </View>
 
@@ -58,16 +60,16 @@ export const WelcomeScreen: React.FC = () => {
           <View style={styles.headlineBox}>
             <View style={styles.heroPill}>
               <Sparkles size={13} color={Colors.primary} />
-              <Text style={styles.heroPillText}>AUTOREGOLAZIONE NEUROMUSCOLARE</Text>
+              <Text style={styles.heroPillText}>{copy.heroPill}</Text>
             </View>
 
             <Text style={styles.mainHeadline}>
-              Rispondi al test per iniziare il tuo{'\n'}
-              <Text style={styles.mainHeadlineHighlight}>allenamento personalizzato</Text>
+              {copy.headlineLine1}{'\n'}
+              <Text style={styles.mainHeadlineHighlight}>{copy.headlineHighlight}</Text>
             </Text>
 
             <Text style={styles.subHeadline}>
-              Valuta il tuo potenziale genetico in 60 secondi e sblocca da <Text style={{ color: Colors.primary, fontWeight: '800' }}>+6 a +10 cm</Text> di salto verticale senza sovraccaricare i tendini rotulei.
+              {copy.subBefore}<Text style={{ color: Colors.primary, fontWeight: '800' }}>{copy.subHighlight}</Text>{copy.subAfter}
             </Text>
           </View>
 
@@ -75,7 +77,7 @@ export const WelcomeScreen: React.FC = () => {
           <View style={styles.heroCard}>
             <View style={styles.heroCardHeader}>
               <Award size={18} color={Colors.primary} />
-              <Text style={styles.heroCardHeaderText}>METRICHE VERIFICATE IN ITALIA</Text>
+              <Text style={styles.heroCardHeaderText}>{copy.verifiedMetrics}</Text>
             </View>
 
             {/* Badges de Destaque Flutuantes */}
@@ -84,7 +86,7 @@ export const WelcomeScreen: React.FC = () => {
                 <Flame size={14} color={Colors.primary} />
                 <View>
                   <Text style={styles.metricPillNumber}>+8.4 cm</Text>
-                  <Text style={styles.metricPillLabel}>Aumento medio</Text>
+                  <Text style={styles.metricPillLabel}>{copy.avgGain}</Text>
                 </View>
               </View>
 
@@ -92,15 +94,15 @@ export const WelcomeScreen: React.FC = () => {
                 <TrendingUp size={14} color={Colors.accentGreen} />
                 <View>
                   <Text style={styles.metricPillNumber}>94.2%</Text>
-                  <Text style={styles.metricPillLabel}>Nuovo record</Text>
+                  <Text style={styles.metricPillLabel}>{copy.newRecord}</Text>
                 </View>
               </View>
 
               <View style={styles.metricPill}>
                 <ShieldCheck size={14} color="#38BDF8" />
                 <View>
-                  <Text style={styles.metricPillNumber}>0 Infortuni</Text>
-                  <Text style={styles.metricPillLabel}>Tendine protetto</Text>
+                  <Text style={styles.metricPillNumber}>{copy.zeroInjuries}</Text>
+                  <Text style={styles.metricPillLabel}>{copy.tendonProtected}</Text>
                 </View>
               </View>
             </View>
@@ -108,8 +110,8 @@ export const WelcomeScreen: React.FC = () => {
             {/* Visual da Barra de Ganho (Antes vs Depois) */}
             <View style={styles.progressionBarWrap}>
               <View style={styles.progressionLabelRow}>
-                <Text style={styles.progressionLabelLeft}>Salto iniziale: 54 cm</Text>
-                <Text style={styles.progressionLabelRight}>Con VertiCam: 62.5 cm 🔥</Text>
+                <Text style={styles.progressionLabelLeft}>{copy.initialJump}</Text>
+                <Text style={styles.progressionLabelRight}>{copy.withVertiCam}</Text>
               </View>
               <View style={styles.progressionTrack}>
                 <View style={styles.progressionFill} />
@@ -126,15 +128,13 @@ export const WelcomeScreen: React.FC = () => {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.reviewAuthor}>Filippo R.</Text>
-                <Text style={styles.reviewSub}>Schiacciatore Serie B • Valutazione verificata</Text>
+                <Text style={styles.reviewSub}>{copy.reviewSub}</Text>
               </View>
               <View style={styles.reviewGainTag}>
                 <Text style={styles.reviewGainText}>+9.2 cm</Text>
               </View>
             </View>
-            <Text style={styles.reviewBody}>
-              "Ero bloccato a 56 cm da un anno intero. Il test giornaliero della fotocamera mi ha fatto capire che mi allenavo troppo stanco. Con le zone di prontezza sono volato a 65.2 cm senza mai più dolore alle ginocchia."
-            </Text>
+            <Text style={styles.reviewBody}>{copy.reviewBody}</Text>
           </View>
 
           {/* ── BOTÕES DE AÇÃO (ESTILO BETTERME PILL) ── */}
@@ -144,20 +144,18 @@ export const WelcomeScreen: React.FC = () => {
               activeOpacity={0.85}
               onPress={() => navigate('Quiz')}
             >
-              <Text style={styles.betterMeButtonText}>INIZIA IL TEST GRATUITO</Text>
+              <Text style={styles.betterMeButtonText}>{copy.startFreeTest}</Text>
               <ArrowRight size={20} color="#080C14" strokeWidth={3} />
             </TouchableOpacity>
 
-            <Text style={styles.ctaFootnote}>
-              ⏱️ Richiede solo 1 minuto • 100% scientifico via fotocamera
-            </Text>
+            <Text style={styles.ctaFootnote}>{copy.ctaFootnote}</Text>
 
             <TouchableOpacity
               style={styles.loginLink}
               onPress={() => navigate('Dashboard')}
               activeOpacity={0.7}
             >
-              <Text style={styles.loginLinkText}>Ho già un account →</Text>
+              <Text style={styles.loginLinkText}>{copy.alreadyHaveAccount}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -188,7 +186,7 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(255, 30, 39, 0.08)',
   },
   ambientBottomGlow: {
     position: 'absolute',
@@ -238,9 +236,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(255, 30, 39, 0.3)',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 14,
@@ -273,7 +271,7 @@ const styles = StyleSheet.create({
   heroCard: {
     backgroundColor: '#0F1726',
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
@@ -407,7 +405,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   reviewGainTag: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    backgroundColor: 'rgba(255, 30, 39, 0.15)',
     borderWidth: 1,
     borderColor: Colors.primary,
     paddingHorizontal: 8,

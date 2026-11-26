@@ -1,5 +1,14 @@
-import React from 'react';
-import { Platform, StatusBar, StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Platform,
+  StatusBar,
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+} from 'react-native';
+import { Smartphone, Monitor, ChevronRight } from 'lucide-react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
@@ -20,70 +29,255 @@ import { Colors } from './src/theme/colors';
 
 const isWeb = Platform.OS === 'web';
 
-// Screens that show the sidebar on desktop
 const SIDEBAR_SCREENS = [
-  'Dashboard', 'WorkoutPlayer', 'DailyCheckin',
-  'CameraIntro', 'JumpInstruction', 'JumpCamera', 'JumpResult',
+  'Dashboard',
+  'WorkoutPlayer',
+  'DailyCheckin',
+  'CameraIntro',
+  'JumpInstruction',
+  'JumpCamera',
+  'JumpResult',
   'Paywall',
 ];
 
 const RootNavigator: React.FC = () => {
-  const { currentScreen, userProfile, jumpHistory } = useApp();
+  const { currentScreen, navigate, dashboardTab, setDashboardTab, userProfile, updateProfile, jumpHistory, seedDemoJumpHistory } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = isWeb && width >= 768;
   const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
 
-  const renderScreen = () => {
-    switch (currentScreen) {
-      case 'Welcome':          return <WelcomeScreen />;
-      case 'Quiz':             return <QuizScreen />;
-      case 'CameraIntro':      return <CameraIntroScreen />;
-      case 'JumpInstruction':  return <JumpInstructionScreen />;
-      case 'JumpCamera':       return <JumpCameraScreen />;
-      case 'JumpResult':       return <JumpResultScreen />;
-      case 'Paywall':          return <PaywallScreen />;
-      case 'WorkoutPlayer':    return <WorkoutPlayerScreen />;
-      case 'DailyCheckin':        return <DailyCheckinScreen />;
-      case 'ActivateAccount':     return <ActivateAccountScreen />;
-      case 'OnboardingTutorial':  return <OnboardingTutorialScreen />;
-      case 'BaselineEvaluation':   return <BaselineEvaluationScreen />;
-      case 'LoturcoWorkout':      return <LoturcoWorkoutScreen />;
-      case 'Dashboard':
-      default:                    return <DashboardScreen />;
+  // No desktop web, padrão é exibir a moldura mobile do smartphone
+  const [useMobileFrame, setUseMobileFrame] = useState(true);
+
+  const activateEvaluatedMode = async () => {
+    if (!isCalibrated || jumpHistory.length < 2) {
+      seedDemoJumpHistory();
+      await updateProfile({
+        hasCompletedInitialEvaluation: true,
+        initialJumpCm: 32.4,
+        currentJumpCm: 41.8,
+        workoutDays: [1, 3, 5],
+      });
     }
   };
 
-  // 1. Layout Desktop (Largo: largura >= 768px no Web)
+  const renderScreen = () => {
+    switch (currentScreen) {
+      case 'Welcome':
+        return <WelcomeScreen />;
+      case 'Quiz':
+        return <QuizScreen />;
+      case 'CameraIntro':
+        return <CameraIntroScreen />;
+      case 'JumpInstruction':
+        return <JumpInstructionScreen />;
+      case 'JumpCamera':
+        return <JumpCameraScreen />;
+      case 'JumpResult':
+        return <JumpResultScreen />;
+      case 'Paywall':
+        return <PaywallScreen />;
+      case 'WorkoutPlayer':
+        return <WorkoutPlayerScreen />;
+      case 'DailyCheckin':
+        return <DailyCheckinScreen />;
+      case 'ActivateAccount':
+        return <ActivateAccountScreen />;
+      case 'OnboardingTutorial':
+        return <OnboardingTutorialScreen />;
+      case 'BaselineEvaluation':
+        return <BaselineEvaluationScreen />;
+      case 'LoturcoWorkout':
+        return <LoturcoWorkoutScreen />;
+      case 'Dashboard':
+      default:
+        return <DashboardScreen />;
+    }
+  };
+
+  // 1. Layout Desktop com Moldura de Smartphone (Mobile Device Simulator)
   if (isDesktop) {
-    const showSidebar = SIDEBAR_SCREENS.includes(currentScreen) && !(currentScreen === 'Dashboard' && !isCalibrated);
-
-    if (showSidebar) {
+    if (useMobileFrame) {
       return (
-        <View style={webStyles.appShell}>
-          {/* Sidebar estilo BTPrime Desktop */}
-          <WebSidebar />
+        <View style={webStyles.simulatorContainer}>
+          {/* Barra Superior do Simulador */}
+          <View style={webStyles.simControlBar}>
+            <View style={webStyles.simTitleBox}>
+              <Smartphone size={16} color={Colors.primary} />
+              <Text style={webStyles.simTitleText}>
+                VertiCam <Text style={{ color: Colors.primary }}>Mobile</Text> (iPhone 15)
+              </Text>
+            </View>
 
-          {/* Área principal */}
-          <View style={webStyles.mainArea}>
-            <View style={webStyles.screenWrapper}>
+            {/* Atalhos Rápidos entre Telas */}
+            <View style={webStyles.simNavPills}>
+              {/* Botão de Estado do Aluno */}
+              <TouchableOpacity
+                onPress={async () => {
+                  if (isCalibrated) {
+                    await updateProfile({ hasCompletedInitialEvaluation: false, workoutDays: [] });
+                    navigate('OnboardingTutorial');
+                  } else {
+                    await activateEvaluatedMode();
+                    navigate('Dashboard');
+                    setDashboardTab('workouts');
+                  }
+                }}
+                style={[
+                  webStyles.simPill,
+                  !isCalibrated ? webStyles.simPillWarning : webStyles.simPillSuccess,
+                ]}
+              >
+                <Text
+                  style={[
+                    webStyles.simPillText,
+                    { color: !isCalibrated ? '#F59E0B' : '#10B981', fontWeight: '800' },
+                  ]}
+                >
+                  {!isCalibrated ? '🔒 Novo Aluno (Bloqueado)' : '✅ Aluno Avaliado'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={async () => {
+                  await activateEvaluatedMode();
+                  setDashboardTab('workouts');
+                  navigate('Dashboard');
+                }}
+                style={[
+                  webStyles.simPill,
+                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    webStyles.simPillText,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillTextActive,
+                  ]}
+                >
+                  🏠 Tela 1 (Home)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={async () => {
+                  await activateEvaluatedMode();
+                  setDashboardTab('evaluations');
+                  navigate('Dashboard');
+                }}
+                style={[
+                  webStyles.simPill,
+                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    webStyles.simPillText,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillTextActive,
+                  ]}
+                >
+                  📊 Tela 2 (Métricas)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => navigate('LoturcoWorkout')}
+                style={[
+                  webStyles.simPill,
+                  currentScreen === 'LoturcoWorkout' && webStyles.simPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    webStyles.simPillText,
+                    currentScreen === 'LoturcoWorkout' && webStyles.simPillTextActive,
+                  ]}
+                >
+                  🎥 Tela 3 (Treino)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={async () => {
+                  await activateEvaluatedMode();
+                  setDashboardTab('profile');
+                  navigate('Dashboard');
+                }}
+                style={[
+                  webStyles.simPill,
+                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    webStyles.simPillText,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillTextActive,
+                  ]}
+                >
+                  👤 Tela 4 (Perfil)
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Alternador Tela Cheia */}
+            <TouchableOpacity
+              onPress={() => setUseMobileFrame(false)}
+              style={webStyles.simModeToggle}
+              activeOpacity={0.8}
+            >
+              <Monitor size={14} color="#A1A1AA" />
+              <Text style={webStyles.simModeToggleText}>Tela Cheia</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Moldura do Celular */}
+          <View style={webStyles.phoneBezel}>
+            {/* Dynamic Island / Notch */}
+            <View style={webStyles.dynamicIsland}>
+              <View style={webStyles.cameraLens} />
+            </View>
+
+            {/* Tela Interna do Celular */}
+            <View style={webStyles.phoneScreenInner}>
               {renderScreen()}
+            </View>
+
+            {/* Barra Home inferior do iOS */}
+            <View style={webStyles.homeIndicatorBox}>
+              <View style={webStyles.homeIndicatorBar} />
             </View>
           </View>
         </View>
       );
     }
 
-    // Onboarding (Welcome / Quiz) centralizado com visual premium
+    // Modo Desktop Expandido (com sidebar se solicitado)
+    const showSidebar = SIDEBAR_SCREENS.includes(currentScreen) && !(currentScreen === 'Dashboard' && !isCalibrated);
+
     return (
-      <View style={webStyles.centeredLayout}>
-        <View style={webStyles.onboardingCard}>
-          {renderScreen()}
+      <View style={webStyles.appShell}>
+        {/* Botão flutuante para voltar ao Modo Mobile */}
+        <TouchableOpacity
+          onPress={() => setUseMobileFrame(true)}
+          style={webStyles.floatingMobileSwitch}
+          activeOpacity={0.85}
+        >
+          <Smartphone size={16} color="#FFFFFF" />
+          <Text style={webStyles.floatingMobileSwitchText}>📱 Modo Celular (390px)</Text>
+        </TouchableOpacity>
+
+        {showSidebar && <WebSidebar />}
+
+        <View style={webStyles.mainArea}>
+          <View style={webStyles.screenWrapper}>
+            {renderScreen()}
+          </View>
         </View>
       </View>
     );
   }
 
-  // 2. Layout Mobile (Tela móvel ou navegador em resolução mobile < 768px)
+  // 2. Layout Mobile Nativo (em smartphone real ou navegador em modo responsivo < 768px)
   return (
     <View style={styles.appContainer}>
       <StatusBar barStyle="light-content" backgroundColor={Colors.background} />
@@ -98,39 +292,23 @@ interface ErrorBoundaryState {
 }
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, ErrorBoundaryState> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+  state: ErrorBoundaryState = { hasError: false, error: null };
 
-  static getDerivedStateFromError(error: Error) {
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, errorInfo: any) {
-    console.error('App ErrorBoundary caught:', error, errorInfo);
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('ErrorBoundary caught:', error, errorInfo);
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <View style={{ flex: 1, backgroundColor: '#0B0F19', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-          <Text style={{ color: '#00E5FF', fontSize: 20, fontWeight: '800', marginBottom: 12 }}>VertiCam PRO</Text>
-          <Text style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '700', textAlign: 'center', marginBottom: 8 }}>
-            Si è verificato un errore imprevisto
+        <View style={styles.appContainer}>
+          <Text style={{ color: '#EF4444', padding: 20, textAlign: 'center', marginTop: 40 }}>
+            Algo deu errado: {this.state.error?.message}
           </Text>
-          <Text style={{ color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 24, maxWidth: 400 }}>
-            {this.state.error?.message || 'Ricarica la pagina per continuare.'}
-          </Text>
-          <TouchableOpacity
-            style={{ backgroundColor: '#00E5FF', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 }}
-            onPress={() => {
-              this.setState({ hasError: false, error: null });
-              if (typeof window !== 'undefined') window.location.reload();
-            }}
-          >
-            <Text style={{ color: '#090D1A', fontWeight: '800' }}>Ricarica l'App</Text>
-          </TouchableOpacity>
         </View>
       );
     }
@@ -158,14 +336,203 @@ const styles = StyleSheet.create({
   },
 });
 
-// Web / Desktop styles
+// Web / Desktop Simulator styles
 const webStyles = StyleSheet.create({
+  simulatorContainer: {
+    flex: 1,
+    height: '100vh' as any,
+    overflowY: 'auto' as any,
+    backgroundColor: '#050507',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  } as any,
+
+  simControlBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 880,
+    backgroundColor: '#121216',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginBottom: 14,
+    gap: 12,
+    flexWrap: 'wrap',
+  } as any,
+
+  simTitleBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  simTitleText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+  },
+
+  simNavPills: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  simPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#070709',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  simPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  simPillWarning: {
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+  },
+  simPillSuccess: {
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+  },
+  simPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+  },
+  simPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+
+  simModeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#1A1A22',
+  },
+  simModeToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+  },
+
+  // Smartphone Moldura (iPhone 15 Pro — adaptado para telas de notebook)
+  phoneBezel: {
+    width: 372,
+    height: 'calc(100vh - 76px)' as any,
+    maxHeight: 800,
+    minHeight: 460,
+    backgroundColor: '#070709',
+    borderRadius: 42,
+    borderWidth: 8,
+    borderColor: '#18181E',
+    overflow: 'hidden',
+    position: 'relative',
+    flexShrink: 0,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.85,
+    shadowRadius: 40,
+    elevation: 25,
+  } as any,
+
+  dynamicIsland: {
+    position: 'absolute',
+    top: 8,
+    alignSelf: 'center',
+    width: 108,
+    height: 26,
+    backgroundColor: '#000000',
+    borderRadius: 13,
+    zIndex: 9999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingRight: 10,
+  } as any,
+
+  cameraLens: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#0C0C12',
+    borderWidth: 1,
+    borderColor: '#1D1D28',
+  },
+
+  phoneScreenInner: {
+    flex: 1,
+    backgroundColor: '#070709',
+    paddingTop: 18,
+    overflow: 'hidden' as any,
+  } as any,
+
+  homeIndicatorBox: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 9999,
+    backgroundColor: 'transparent',
+    pointerEvents: 'none' as any,
+  } as any,
+
+  homeIndicatorBar: {
+    width: 130,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.35)',
+  },
+
+  // Desktop Shell (Quando em Tela Cheia)
   appShell: {
     flex: 1,
     flexDirection: 'row',
     minHeight: '100vh' as any,
     backgroundColor: Colors.background,
+    position: 'relative',
   } as any,
+
+  floatingMobileSwitch: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    zIndex: 9999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 10,
+  } as any,
+
+  floatingMobileSwitchText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
 
   mainArea: {
     flex: 1,
@@ -177,23 +544,6 @@ const webStyles = StyleSheet.create({
   screenWrapper: {
     flex: 1,
     height: '100%' as any,
-    overflow: 'auto' as any,
-  } as any,
-
-  centeredLayout: {
-    flex: 1,
-    minHeight: '100vh' as any,
-    backgroundColor: '#000000',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    width: '100%' as any,
-  } as any,
-
-  onboardingCard: {
-    flex: 1,
-    width: '100%' as any,
-    minHeight: '100vh' as any,
-    backgroundColor: '#000000',
     overflow: 'auto' as any,
   } as any,
 });

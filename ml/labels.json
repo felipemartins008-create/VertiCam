@@ -1,0 +1,35 @@
+{
+  "notes": "Adicione cada vídeo novo aqui com os tempos (em segundos) de decolagem e pouso de cada salto. Use split='val' em ~20-30% dos vídeos para medir a precisão real em cenários inéditos.",
+  "videos": [
+    {
+      "id": "IMG_9681",
+      "video": "E:/APLICATIVOS/IMPULSÃO/public/IMG_9681.MOV",
+      "split": "train",
+      "jumps": [
+        { "takeoff": 10.693, "landing": 11.204 },
+        { "takeoff": 14.367, "landing": 14.888 },
+        { "takeoff": 18.521, "landing": 19.038 }
+      ]
+    },
+    {
+      "id": "IMG_9749",
+      "video": "E:/APLICATIVOS/IMPULSÃO/public/assets/iPhone de Felipe Image/IMG_9749.MOV",
+      "split": "train",
+      "jumps": [
+        { "takeoff": 13.300, "landing": 16.133 },
+        { "takeoff": 30.133, "landing": 32.933 },
+        { "takeoff": 47.767, "landing": 48.100 }
+      ]
+    },
+    {
+      "id": "IMG_9750",
+      "video": "E:/APLICATIVOS/IMPULSÃO/public/assets/iPhone de Felipe Image/IMG_9750.MOV",
+      "split": "val",
+      "jumps": [
+        { "takeoff": 4.167, "landing": 8.200 },
+        { "takeoff": 29.300, "landing": 33.567 },
+        { "takeoff": 55.033, "landing": 59.400 }
+      ]
+    }
+  ]
+}

@@ -288,9 +288,9 @@ export const ActivateAccountScreen: React.FC = () => {
             <>
               {/* PASSO 2: DADOS BIOMÉTRICOS */}
               <View style={styles.headerBox}>
-                <View style={[styles.shieldPill, { backgroundColor: 'rgba(0, 229, 255, 0.12)', borderColor: 'rgba(0, 229, 255, 0.3)' }]}>
+                <View style={[styles.shieldPill, { backgroundColor: 'rgba(255, 30, 39, 0.12)', borderColor: 'rgba(255, 30, 39, 0.3)' }]}>
                   <Activity size={14} color={Colors.primary} strokeWidth={2.5} />
-                  <Text style={styles.shieldPillText}>METODO LOTURCO & BOSCO</Text>
+                  <Text style={styles.shieldPillText}>PROTOCOLO VERTICAM</Text>
                 </View>
                 <Text style={styles.title}>Parametri Biometrici</Text>
                 <Text style={styles.subtitle}>
@@ -366,7 +366,7 @@ export const ActivateAccountScreen: React.FC = () => {
 
                   {showLegHelp && (
                     <View style={styles.legHelpCard}>
-                      <Text style={styles.legHelpTitle}>📐 Misurazione Standard Loturco/Bosco:</Text>
+                      <Text style={styles.legHelpTitle}>📐 Medição Padrão VertiCam:</Text>
                       <Text style={styles.legHelpBody}>
                         In piedi con scarpe sportive, misura con un metro a nastro la distanza tra il <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>grande trocantere</Text> (l'osso laterale sporgente dell'anca) e il <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>suolo</Text>.
                       </Text>
@@ -458,7 +458,7 @@ export const ActivateAccountScreen: React.FC = () => {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#05070F',
+    backgroundColor: '#070709',
   },
   scrollContent: {
     flexGrow: 1,
@@ -470,12 +470,12 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 520,
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 24,
-    shadowColor: '#00E5FF',
+    shadowColor: '#FF1E27',
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.08,
     shadowRadius: 32,
@@ -528,12 +528,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     marginBottom: 10,
   },
   shieldPillText: {
@@ -602,11 +602,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   legHelpCard: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
+    borderColor: 'rgba(255, 30, 39, 0.2)',
     marginTop: 6,
     gap: 4,
   },
@@ -694,8 +694,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   equipmentItemSelected: {
-    borderColor: 'rgba(0, 229, 255, 0.4)',
-    backgroundColor: 'rgba(0, 229, 255, 0.06)',
+    borderColor: 'rgba(255, 30, 39, 0.4)',
+    backgroundColor: 'rgba(255, 30, 39, 0.06)',
   },
   radioCircle: {
     width: 18,

@@ -6,11 +6,14 @@ import { useApp } from '../context/AppContext';
 import { t } from '../services/i18n';
 
 export const BottomNavBar: React.FC = () => {
-  const { width } = useWindowDimensions();
-  // Mostra em todas as resoluções no mobile e desktop compacto
-  if (width >= 1024) return null;
+  const { dashboardTab, setDashboardTab, navigate, userProfile, jumpHistory } = useApp();
 
-  const { dashboardTab, setDashboardTab, navigate, language } = useApp();
+  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
+
+  // Antes do atleta responder e concluir a avaliação, os botões inferiores NÃO devem aparecer
+  if (!isCalibrated) {
+    return null;
+  }
 
   const tabs = [
     {
@@ -47,9 +50,9 @@ export const BottomNavBar: React.FC = () => {
           >
             <View style={[styles.iconWrapper, active && styles.iconWrapperActive]}>
               <tab.Icon
-                size={22}
-                color={active ? '#000000' : '#8A8D9B'}
-                strokeWidth={active ? 2.6 : 2.0}
+                size={20}
+                color={active ? '#FFFFFF' : '#71717A'}
+                strokeWidth={active ? 2.5 : 2.0}
               />
             </View>
             <Text style={[styles.label, active && styles.labelActive]}>
@@ -65,7 +68,7 @@ export const BottomNavBar: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     height: 72,
-    backgroundColor: '#090D1A',
+    backgroundColor: '#070709',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
@@ -75,8 +78,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
     elevation: 20,
   },
   tabItem: {
@@ -97,14 +100,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 6,
   },
   label: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8A8D9B',
+    color: '#71717A',
     letterSpacing: 0.2,
   },
   labelActive: {

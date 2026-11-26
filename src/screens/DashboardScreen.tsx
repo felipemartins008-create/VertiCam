@@ -15,10 +15,13 @@ export const DashboardScreen: React.FC = () => {
   const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
   const hasWorkoutDays = Boolean(userProfile.workoutDays && userProfile.workoutDays.length > 0);
 
+  // ANTES DA AVALIAÇÃO: Bloqueado!
+  // O usuário não acessa qualquer outra tela nem a barra inferior antes de responder e fazer a avaliação.
   if (!isCalibrated) {
     return hasWorkoutDays ? <BaselineEvaluationScreen /> : <OnboardingTutorialScreen />;
   }
 
+  // DEPOIS DA AVALIAÇÃO: Acesso liberado ao aplicativo completo com barra inferior
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.tabContent}>

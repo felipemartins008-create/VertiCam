@@ -6,18 +6,18 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#080C14",
+    "backgroundColor": "#070709",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "VertiCam richiede l'accesso alla fotocamera per misurare scientificamente il tempo di volo e l'altezza del tuo salto.",
-        "NSMicrophoneUsageDescription": "Utilizzato per rilevare l'impatto con il suolo durante il salto.",
-        "NSPhotoLibraryUsageDescription": "Consente di selezionare video di salti registrati dalla galleria per l'analisi biomeccanica."
+        "NSCameraUsageDescription": "IMPULSÃO requer acesso à câmera para medir cientificamente o tempo de voo e a altura do seu salto.",
+        "NSMicrophoneUsageDescription": "Utilizado para detectar o impacto com o solo durante o salto.",
+        "NSPhotoLibraryUsageDescription": "Permite selecionar vídeos de saltos da galeria para análise biomecânica."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#080C14",
+        "backgroundColor": "#070709",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

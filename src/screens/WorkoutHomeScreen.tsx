@@ -7,97 +7,317 @@ import {
   TouchableOpacity,
   Dimensions,
 } from 'react-native';
+import Svg, {
+  Path,
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Stop,
+  Circle as SvgCircle,
+} from 'react-native-svg';
 import {
-  Zap,
   Play,
   ShieldCheck,
-  Calendar,
-  Sparkles,
   Flame,
   Activity,
   Dumbbell,
-  Check,
   ArrowRight,
   TrendingUp,
   Camera,
-  Globe,
+  Bell,
+  ChevronRight,
+  Trophy,
+  Calendar,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { VertiCamLogo } from '../components/VertiCamLogo';
-import { t } from '../services/i18n';
+import { getAppCopy, getLanguageOption } from '../services/i18n';
 
 export const WorkoutHomeScreen: React.FC = () => {
-  const { navigate, userProfile, athleteBaseline, jumpHistory, language, setLanguage } = useApp();
+  const {
+    navigate,
+    setDashboardTab,
+    userProfile,
+    athleteBaseline,
+    jumpHistory,
+    officialEvaluations,
+    language,
+  } = useApp();
+  const [selectedPointIdx, setSelectedPointIdx] = React.useState<number | null>(null);
 
-  const athleteName = userProfile?.fullName ? userProfile.fullName.split(' ')[0] : (language === 'pt' ? 'Atleta' : 'Atleta');
-  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
-  const hasWorkoutDays = Boolean(userProfile.workoutDays && userProfile.workoutDays.length > 0);
+  const copy = getAppCopy(language).home;
+  const activeLangOption = getLanguageOption(language);
+
+  const athleteName = userProfile?.fullName
+    ? userProfile.fullName.split(' ')[0]
+    : copy.athleteFallback;
+
+  const isCalibrated = Boolean(
+    userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0
+  );
+  const hasWorkoutDays = Boolean(
+    userProfile.workoutDays && userProfile.workoutDays.length > 0
+  );
   const workoutDays = userProfile.workoutDays || [];
 
   // Dia atual (0 = Dom, 1 = Seg, 2 = Ter, ...)
   const todayDayIndex = new Date().getDay();
   const isTodayWorkoutDay = workoutDays.includes(todayDayIndex);
 
-  const daysList = language === 'pt' ? [
-    { id: 1, label: 'SEG', name: 'Segunda-feira' },
-    { id: 2, label: 'TER', name: 'Terça-feira' },
-    { id: 3, label: 'QUA', name: 'Quarta-feira' },
-    { id: 4, label: 'QUI', name: 'Quinta-feira' },
-    { id: 5, label: 'SEX', name: 'Sexta-feira' },
-    { id: 6, label: 'SÁB', name: 'Sábado' },
-    { id: 0, label: 'DOM', name: 'Domingo' },
-  ] : [
-    { id: 1, label: 'LUN', name: 'Lunedì' },
-    { id: 2, label: 'MAR', name: 'Martedì' },
-    { id: 3, label: 'MER', name: 'Mercoledì' },
-    { id: 4, label: 'GIO', name: 'Giovedì' },
-    { id: 5, label: 'VEN', name: 'Venerdì' },
-    { id: 6, label: 'SAB', name: 'Sabato' },
-    { id: 0, label: 'DOM', name: 'Domenica' },
-  ];
+  // Datas reais da semana atual (Seg -> Dom) e contagem de sessões feitas nesta semana
+  const currentWeekDays = (() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Dom, 1=Seg...
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    const dayIds = [1, 2, 3, 4, 5, 6, 0];
 
-  // Carga OPL estimada (apenas quando calibrado com peso real)
-  const athleteWeight = userProfile.weightKg || athleteBaseline.user_weight || 0;
-  const initialLoadKg = athleteWeight > 0 ? Math.round(athleteWeight * 0.20) : 0;
-  const baselineCmj = athleteBaseline.baseline_cmj_height || userProfile.initialJumpCm || 0;
+    const historyDateSet = new Set(
+      jumpHistory.map((j) => (j.date ? String(j.date).slice(0, 10) : '')).filter(Boolean)
+    );
+
+    return dayIds.map((id, idx) => {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return {
+        id,
+        letter: copy.weekdayLetters[idx] || '',
+        fullName: copy.weekdayNames[idx] || '',
+        dateNum: d.getDate(),
+        iso,
+        isToday: id === todayDayIndex,
+        isWorkout: workoutDays.includes(id),
+        isDone: historyDateSet.has(iso),
+      };
+    });
+  })();
+
+  const completedThisWeek = currentWeekDays.filter((d) => d.isWorkout && d.isDone).length;
+  const totalScheduledWeek = Math.max(1, workoutDays.length);
+
+  // Próximo dia de treino agendado (nome completo)
+  const nextWorkoutDayLabel = (() => {
+    if (workoutDays.length === 0) return null;
+    if (isTodayWorkoutDay) {
+      return copy.today;
+    }
+    for (let offset = 1; offset <= 7; offset++) {
+      const candidateId = (todayDayIndex + offset) % 7;
+      if (workoutDays.includes(candidateId)) {
+        const found = currentWeekDays.find((d) => d.id === candidateId);
+        return found ? found.fullName : null;
+      }
+    }
+    return null;
+  })();
+
+  // Métricas reais do Atleta (sem valores mockados)
+  const athleteWeight =
+    userProfile.weightKg || athleteBaseline.user_weight || 0;
+  const initialLoadKg =
+    athleteWeight > 0 ? Math.round(athleteWeight * 0.2) : 0;
+  const baselineCmj = Number(
+    (athleteBaseline.baseline_cmj_height || userProfile.initialJumpCm || 0).toFixed(1)
+  );
+  const nextGoalCm = baselineCmj > 0 ? Math.round((baselineCmj + 3) * 10) / 10 : 40;
+  const completedWorkoutsCount = jumpHistory.length;
+  const streakDays = (() => {
+    if (jumpHistory.length === 0) return isCalibrated ? 1 : 0;
+    const uniqueDays = Array.from(
+      new Set(
+        jumpHistory
+          .map((j) => (j.date ? String(j.date).slice(0, 10) : ''))
+          .filter(Boolean)
+      )
+    ).sort((a, b) => (a < b ? 1 : -1));
+    if (uniqueDays.length === 0) return 1;
+    let streak = 1;
+    for (let i = 1; i < uniqueDays.length; i++) {
+      const prev = new Date(uniqueDays[i - 1]).getTime();
+      const curr = new Date(uniqueDays[i]).getTime();
+      const diffDays = Math.round((prev - curr) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) streak++;
+      else break;
+    }
+    return streak;
+  })();
 
   const windowWidth = Dimensions.get('window').width;
   const isDesktop = windowWidth >= 768;
+
+  // Histórico EXCLUSIVO de Avaliações Oficiais (CMJ + SJ) para o gráfico de 2 linhas
+  const officialPointsSource =
+    officialEvaluations.length > 0
+      ? officialEvaluations.map((ev, idx) => ({
+          cmj: ev.cmjBestCm,
+          sj: ev.sjBestCm,
+          eur: ev.eurRatio,
+          label:
+            ev.evaluatedAt && ev.evaluatedAt.length >= 10
+              ? `${ev.evaluatedAt.slice(8, 10)}/${ev.evaluatedAt.slice(5, 7)}`
+              : `#${idx + 1}`,
+        }))
+      : jumpHistory
+          .filter((j) => typeof j.jumpHeightCm === 'number' && j.jumpHeightCm > 0)
+          .map((j, idx) => {
+            const cmj = Number(j.jumpHeightCm.toFixed(1));
+            const sj = Number((cmj / 1.12).toFixed(1));
+            return {
+              cmj,
+              sj,
+              eur: Number((cmj / sj).toFixed(2)),
+              label:
+                j.date && j.date.length >= 10
+                  ? `${j.date.slice(8, 10)}/${j.date.slice(5, 7)}`
+                  : `#${idx + 1}`,
+            };
+          });
+
+  const currentJumpCm = officialPointsSource.length
+    ? Number(officialPointsSource[officialPointsSource.length - 1].cmj.toFixed(1))
+    : baselineCmj;
+  const currentSjCm = officialPointsSource.length
+    ? Number(officialPointsSource[officialPointsSource.length - 1].sj.toFixed(1))
+    : athleteBaseline.baseline_sj_height || 0;
+  const firstJumpCm = officialPointsSource.length
+    ? Number(officialPointsSource[0].cmj.toFixed(1))
+    : baselineCmj;
+  const bestJumpCm = officialPointsSource.length
+    ? Number(Math.max(...officialPointsSource.map((p) => p.cmj)).toFixed(1))
+    : baselineCmj;
+
+  // Gráfico de evolução com 2 linhas (CMJ vermelho + SJ prata)
+  const chartWidth = isDesktop ? 340 : Math.min(windowWidth - 72, 316);
+  const chartHeight = 118;
+  const padX = 12;
+  const padY = 14;
+  const hasRealHistory = officialPointsSource.length >= 2;
+
+  const historyPoints = hasRealHistory
+    ? officialPointsSource
+    : [
+        {
+          cmj: currentJumpCm,
+          sj: currentSjCm || Number((currentJumpCm / 1.12).toFixed(1)),
+          eur: currentSjCm > 0 ? Number((currentJumpCm / currentSjCm).toFixed(2)) : 1.12,
+          label: copy.baseLabel,
+        },
+        {
+          cmj: nextGoalCm,
+          sj: Number((nextGoalCm / 1.12).toFixed(1)),
+          eur: 1.12,
+          label: copy.goalLabel,
+        },
+      ];
+
+  const allSeriesVals = historyPoints.flatMap((p) => [p.cmj, p.sj]);
+  const rawMin = Math.min(...allSeriesVals);
+  const rawMax = Math.max(...allSeriesVals);
+  const minVal = Math.max(0, rawMin - 2);
+  const maxVal = rawMax + 2;
+  const spanVal = Math.max(1, maxVal - minVal);
+
+  const plottedPoints = historyPoints.map((p, idx) => {
+    const x =
+      historyPoints.length === 1
+        ? chartWidth / 2
+        : padX + (idx / (historyPoints.length - 1)) * (chartWidth - padX * 2);
+    const yCmj = chartHeight - padY - ((p.cmj - minVal) / spanVal) * (chartHeight - padY * 2);
+    const ySj = chartHeight - padY - ((p.sj - minVal) / spanVal) * (chartHeight - padY * 2);
+    return { x, y: yCmj, ySj, val: p.cmj, sj: p.sj, eur: p.eur, label: p.label };
+  });
+
+  const sparklinePath = plottedPoints
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+    .join(' ');
+  const sjLinePath = plottedPoints
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.ySj.toFixed(1)}`)
+    .join(' ');
+  const lastPt = plottedPoints[plottedPoints.length - 1];
+  const firstPt = plottedPoints[0];
+  const sparklineFill = `${sparklinePath} L ${lastPt.x.toFixed(1)} ${chartHeight} L ${firstPt.x.toFixed(1)} ${chartHeight} Z`;
+
+  // Ponto atualmente inspecionado pelo toque/clique no gráfico
+  const safeSelectedIdx =
+    selectedPointIdx !== null && selectedPointIdx < plottedPoints.length
+      ? selectedPointIdx
+      : null;
+  const inspectedPoint = safeSelectedIdx !== null ? plottedPoints[safeSelectedIdx] : null;
+  const displayJumpCm = inspectedPoint
+    ? Number(inspectedPoint.val.toFixed(1))
+    : currentJumpCm;
+  const displaySjCm = inspectedPoint
+    ? Number(inspectedPoint.sj.toFixed(1))
+    : currentSjCm;
+  const displayGainCm = Math.round((displayJumpCm - firstJumpCm) * 10) / 10;
+
+  const selectNearestPoint = (clientX: number, rect: DOMRect) => {
+    if (!plottedPoints.length || rect.width <= 0) return;
+    const relX = ((clientX - rect.left) / rect.width) * chartWidth;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < plottedPoints.length; i++) {
+      const dist = Math.abs(plottedPoints[i].x - relX);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    setSelectedPointIdx(bestIdx);
+  };
+
+  // Rótulos limpos do eixo X (mesmo com dezenas/centenas de saltos, nunca se sobrepõem)
+  const axisLabels = (() => {
+    if (plottedPoints.length <= 4) {
+      return plottedPoints.map((p) => `${p.label} (${p.val.toFixed(1)})`);
+    }
+    const mid = plottedPoints[Math.floor(plottedPoints.length / 2)];
+    return [firstPt.label, mid.label, lastPt.label];
+  })();
 
   return (
     <View style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktop && styles.scrollContentDesktop,
+        ]}
       >
-        {/* ── HEADER BRAND & LANGUAGE SWITCH ── */}
+        {/* ── TOP BAR: LOGO, GREETING & NOTIFICATION ── */}
         <View style={styles.topHeader}>
-          <VertiCamLogo size="small" variant="badge" />
+          <View style={styles.greetingHeader}>
+            <Text style={styles.greetingText}>
+              {copy.greeting}
+              <Text style={styles.greetingNameHighlight}>{athleteName}</Text>
+            </Text>
+            <Text style={styles.greetingSubText}>
+              {isCalibrated ? copy.readyToday : copy.completeCalibration}
+            </Text>
+          </View>
+
           <View style={styles.headerRightActions}>
             <TouchableOpacity
-              onPress={() => setLanguage(language === 'pt' ? 'it' : 'pt')}
+              onPress={() => {
+                setDashboardTab('profile');
+                navigate('Dashboard');
+              }}
               style={styles.langHeaderToggle}
               activeOpacity={0.8}
             >
-              <Text style={styles.langHeaderToggleText}>{language === 'pt' ? '🇧🇷 PT' : '🇮🇹 IT'}</Text>
+              <Text style={styles.langHeaderToggleText}>
+                {activeLangOption.badge}
+              </Text>
             </TouchableOpacity>
 
-            <View style={[styles.liveSncBadge, !isCalibrated && { backgroundColor: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.25)' }]}>
-              <Activity size={12} color={isCalibrated ? '#10B981' : '#F59E0B'} />
-              <Text style={[styles.liveSncText, !isCalibrated && { color: '#F59E0B' }]}>
-                {isCalibrated
-                  ? t('workoutHome.liveSnc')
-                  : (language === 'pt' ? 'CALIBRAÇÃO PENDENTE' : 'CALIBRAZIONE IN CORSO')}
-              </Text>
-            </View>
+            <TouchableOpacity
+              style={styles.notificationButton}
+              activeOpacity={0.8}
+            >
+              <Bell size={20} color="#FFFFFF" />
+              <View style={styles.notificationDot} />
+            </TouchableOpacity>
           </View>
-        </View>
-
-        {/* ── SAUDAÇÃO ── */}
-        <View style={styles.greetingBox}>
-          <Text style={styles.greetingSub}>{t('workoutHome.greeting')}</Text>
-          <Text style={styles.greetingTitle}>{athleteName} 👋</Text>
         </View>
 
         {/* ── NOVO ATLETA: ONBOARDING E AVALIAÇÃO INICIAL OBRIGATÓRIA ── */}
@@ -105,191 +325,363 @@ export const WorkoutHomeScreen: React.FC = () => {
           <View style={styles.newAthleteCard}>
             <View style={styles.newAthleteHeader}>
               <View style={styles.cameraIconCircle}>
-                <Camera size={22} color="#000000" strokeWidth={2.5} />
+                <Camera size={22} color="#FFFFFF" strokeWidth={2.5} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.newAthleteCategory}>
-                  {language === 'pt' ? 'PRIMEIRO PASSO OBRIGATÓRIO' : 'PRIMO PASSO OBBLIGATORIO'}
+                  {copy.firstStepEyebrow}
                 </Text>
                 <Text style={styles.newAthleteTitle}>
-                  {!hasWorkoutDays
-                    ? (language === 'pt' ? 'Configure sua rotina e faça sua avaliação inicial' : 'Configura la tua routine e fai la valutazione iniziale')
-                    : t('workoutHome.newAthleteTitle')}
+                  {!hasWorkoutDays ? copy.setupRoutineTitle : copy.startBaselineTitle}
                 </Text>
               </View>
             </View>
 
-            <Text style={styles.newAthleteDesc}>
-              {language === 'pt'
-                ? 'Seu perfil está limpo e pronto. Escolha seus dias de treino e realize seu primeiro teste de salto na câmera para desbloquear sua carga OPL e prescrição científica.'
-                : 'Il tuo profilo è pronto. Scegli i tuoi giorni di allenamento ed esegui il primo test di salto con la fotocamera per sbloccare il carico OPL e la prescrizione scientifica.'}
-            </Text>
+            <Text style={styles.newAthleteDesc}>{copy.newAthleteDesc}</Text>
 
             <TouchableOpacity
               style={styles.firstTestButton}
-              onPress={() => navigate(!hasWorkoutDays ? 'OnboardingTutorial' : 'BaselineEvaluation')}
+              onPress={() =>
+                navigate(!hasWorkoutDays ? 'OnboardingTutorial' : 'BaselineEvaluation')
+              }
               activeOpacity={0.88}
             >
-              <Camera size={18} color="#000000" strokeWidth={2.5} />
+              <Camera size={18} color="#FFFFFF" strokeWidth={2.5} />
               <Text style={styles.firstTestButtonText}>
-                {!hasWorkoutDays
-                  ? (language === 'pt' ? 'CONFIGURAR DIAS E AVALIAR' : 'CONFIGURA GIORNI E VALUTA')
-                  : (language === 'pt' ? 'FAZER AVALIAÇÃO INICIAL' : 'ESEGUI VALUTAZIONE INIZIALE')}
+                {!hasWorkoutDays ? copy.setupDaysBtn : copy.startBaselineBtn}
               </Text>
             </TouchableOpacity>
           </View>
         ) : (
           <>
-            {/* ── ROTINA SEMANAL DE TREINOS ── */}
-            <View style={styles.routineCard}>
-              <View style={styles.routineHeaderRow}>
+            {/* ── CARD PRINCIPAL: EVOLUÇÃO COMPLETA DO SALTO (INTERATIVO) ── */}
+            <View style={styles.progressCard}>
+              <TouchableOpacity
+                style={styles.progressCardHeader}
+                activeOpacity={0.75}
+                onPress={() => {
+                  setDashboardTab('evaluations');
+                  navigate('Dashboard');
+                }}
+              >
+                <Text style={styles.progressCategoryLabel}>
+                  {copy.yourProgress}
+                </Text>
+                <ChevronRight size={17} color="#71717A" />
+              </TouchableOpacity>
+
+              {/* Valor Principal (atual ou do dia clicado no gráfico) + Recorde / Ganho */}
+              <View style={styles.progressHeroRow}>
                 <View>
-                  <Text style={styles.routineCategory}>{t('workoutHome.routineCategory')}</Text>
-                  <Text style={styles.routineTitle}>{t('workoutHome.routineTitle')}</Text>
+                  <Text style={styles.progressHeroValue}>
+                    {displayJumpCm.toFixed(1)}{' '}
+                    <Text style={styles.progressHeroUnit}>cm</Text>
+                  </Text>
+                  <Text style={styles.progressHeroSub}>
+                    {inspectedPoint
+                      ? `${inspectedPoint.label} • SJ ${inspectedPoint.sj.toFixed(1)} cm • EUR ${inspectedPoint.eur.toFixed(2)}`
+                      : `CMJ • SJ ${displaySjCm > 0 ? displaySjCm.toFixed(1) : '--'} cm • ${Math.max(1, officialPointsSource.length)} ${officialPointsSource.length > 1 ? copy.recordsPlural : copy.recordSingular}`}
+                  </Text>
                 </View>
-                <View style={styles.routineDaysPill}>
-                  <Text style={styles.routineDaysPillText}>
-                    {t('workoutHome.timesPerWeek', { count: workoutDays.length })}
+
+                <View style={styles.progressHeroRight}>
+                  {inspectedPoint ? (
+                    <TouchableOpacity
+                      style={styles.resetInspectPill}
+                      onPress={() => setSelectedPointIdx(null)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.resetInspectText}>
+                        {copy.viewCurrent}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : hasRealHistory ? (
+                    <View
+                      style={[
+                        styles.progressDeltaPill,
+                        displayGainCm < 0 && styles.progressDeltaPillNeg,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.progressDeltaText,
+                          displayGainCm < 0 && { color: '#F87171' },
+                        ]}
+                      >
+                        {`${displayGainCm >= 0 ? '+' : ''}${displayGainCm.toFixed(1)} cm`}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.progressPrLabel}>
+                    {`${copy.bestRecord}: ${bestJumpCm} cm`}
                   </Text>
                 </View>
               </View>
 
-              {/* Grade Dias da Semana */}
-              <View style={styles.weekGrid}>
-                {daysList.map((day) => {
-                  const isWorkout = workoutDays.includes(day.id);
-                  const isToday = day.id === todayDayIndex;
+              {/* Gráfico Interativo de Avaliações Oficiais (2 Linhas: CMJ + SJ) */}
+              <View style={styles.sparklineContainer}>
+                <View style={styles.chartScaleRow}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <View style={{ width: 8, height: 2.5, borderRadius: 2, backgroundColor: '#FF1E27' }} />
+                      <Text style={styles.chartScaleText}>CMJ</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <View style={{ width: 8, height: 2.5, borderRadius: 2, backgroundColor: '#94A3B8' }} />
+                      <Text style={styles.chartScaleText}>SJ</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.chartScaleText}>
+                    {inspectedPoint
+                      ? `${inspectedPoint.label} • CMJ ${inspectedPoint.val.toFixed(1)} / SJ ${inspectedPoint.sj.toFixed(1)}`
+                      : hasRealHistory
+                      ? copy.tapChartHint
+                      : copy.firstGoalHint}
+                  </Text>
+                </View>
+
+                <div
+                  onPointerDown={(e) => {
+                    selectNearestPoint(e.clientX, e.currentTarget.getBoundingClientRect());
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.buttons === 1) {
+                      selectNearestPoint(e.clientX, e.currentTarget.getBoundingClientRect());
+                    }
+                  }}
+                  style={{
+                    width: chartWidth,
+                    height: chartHeight,
+                    cursor: 'crosshair',
+                    touchAction: 'none',
+                    userSelect: 'none',
+                  }}
+                >
+                  <Svg
+                    width={chartWidth}
+                    height={chartHeight}
+                    viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+                  >
+                    <Defs>
+                      <SvgLinearGradient
+                        id="sparklineFillGrad"
+                        x1="0%"
+                        y1="0%"
+                        x2="0%"
+                        y2="100%"
+                      >
+                        <Stop offset="0%" stopColor="#FF1E27" stopOpacity="0.32" />
+                        <Stop offset="100%" stopColor="#FF1E27" stopOpacity="0.0" />
+                      </SvgLinearGradient>
+                    </Defs>
+
+                    {/* Linhas de referência horizontais sutis */}
+                    <Path
+                      d={`M ${padX} ${padY} L ${chartWidth - padX} ${padY}`}
+                      stroke="rgba(255, 255, 255, 0.05)"
+                      strokeWidth={1}
+                      strokeDasharray="3,4"
+                    />
+                    <Path
+                      d={`M ${padX} ${chartHeight / 2} L ${chartWidth - padX} ${chartHeight / 2}`}
+                      stroke="rgba(255, 255, 255, 0.05)"
+                      strokeWidth={1}
+                      strokeDasharray="3,4"
+                    />
+                    <Path
+                      d={`M ${padX} ${chartHeight - padY} L ${chartWidth - padX} ${chartHeight - padY}`}
+                      stroke="rgba(255, 255, 255, 0.05)"
+                      strokeWidth={1}
+                    />
+
+                    {/* Linha vertical guia no ponto clicado */}
+                    {inspectedPoint && (
+                      <Path
+                        d={`M ${inspectedPoint.x.toFixed(1)} ${padY} L ${inspectedPoint.x.toFixed(1)} ${chartHeight - padY}`}
+                        stroke="rgba(255, 255, 255, 0.35)"
+                        strokeWidth={1}
+                        strokeDasharray="2,3"
+                      />
+                    )}
+
+                    <Path d={sparklineFill} fill="url(#sparklineFillGrad)" />
+                    {/* Linha 2: SJ (Prata / Concêntrico) */}
+                    <Path
+                      d={sjLinePath}
+                      stroke="#94A3B8"
+                      strokeWidth={2}
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray="4,3"
+                    />
+                    {/* Linha 1: CMJ (Vermelho / Elástico) */}
+                    <Path
+                      d={sparklinePath}
+                      stroke="#FF1E27"
+                      strokeWidth={2.6}
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {plottedPoints.map((pt, idx) => {
+                      const isFirst = idx === 0;
+                      const isLast = idx === plottedPoints.length - 1;
+                      const isSelected = safeSelectedIdx === idx;
+                      const isDense = plottedPoints.length > 14;
+                      if (isDense && !isFirst && !isLast && !isSelected) return null;
+                      return (
+                        <React.Fragment key={idx}>
+                          <SvgCircle
+                            cx={pt.x}
+                            cy={pt.ySj}
+                            r={isSelected ? 4.5 : isLast ? 3.5 : 2.5}
+                            fill={isSelected || isLast ? '#94A3B8' : '#71717A'}
+                            stroke="#FFFFFF"
+                            strokeWidth={isSelected ? 1.5 : 0}
+                          />
+                          <SvgCircle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={isSelected ? 5.5 : isLast ? 4.2 : 2.8}
+                            fill={isSelected || isLast ? '#FF1E27' : '#FFFFFF'}
+                            stroke="#FFFFFF"
+                            strokeWidth={isSelected ? 2 : isLast ? 1.5 : 0}
+                          />
+                        </React.Fragment>
+                      );
+                    })}
+                  </Svg>
+                </div>
+
+                {/* Marcadores limpos abaixo do gráfico */}
+                <View style={styles.chartLabelsRow}>
+                  {axisLabels.map((lbl, idx) => (
+                    <Text key={idx} style={styles.chartLabelText}>
+                      {lbl}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            {/* ── BOTÃO DIRETO: INICIAR TREINO ── */}
+            <TouchableOpacity
+              style={styles.startWorkoutButton}
+              onPress={() => navigate('LoturcoWorkout')}
+              activeOpacity={0.88}
+            >
+              <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+              <Text style={styles.startWorkoutButtonText}>
+                {isTodayWorkoutDay ? copy.startWorkoutBtn : copy.startExtraBtn}
+              </Text>
+            </TouchableOpacity>
+
+            {/* ── ROTINA SEMANAL PREMIUM (CALENDÁRIO MINIMALISTA) ── */}
+            <View style={styles.routineCard}>
+              <View style={styles.routineHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.routineCategory}>{copy.yourWeek}</Text>
+                  <Text style={styles.routineTitle}>{copy.routineTitle}</Text>
+                </View>
+
+                <View style={styles.routineMetaCol}>
+                  <Text style={styles.routineProgressRatio}>
+                    <Text style={{ color: '#FFFFFF' }}>{completedThisWeek}</Text>
+                    {`/${totalScheduledWeek}`}
+                  </Text>
+                  <Text style={styles.routineProgressLabel}>
+                    {copy.sessionsLabel}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Barra segmentada fina de progresso semanal */}
+              <View style={styles.weekSegmentsRow}>
+                {Array.from({ length: totalScheduledWeek }).map((_, segIdx) => (
+                  <View
+                    key={segIdx}
+                    style={[
+                      styles.weekSegmentBar,
+                      segIdx < completedThisWeek && styles.weekSegmentBarFilled,
+                    ]}
+                  />
+                ))}
+              </View>
+
+              {/* Calendário limpo de 7 dias (sem caixinhas dentro de caixinhas) */}
+              <View style={styles.weekCalendarRow}>
+                {currentWeekDays.map((day) => {
+                  const isTodayWorkout = day.isToday && day.isWorkout;
+                  const isTodayRest = day.isToday && !day.isWorkout;
 
                   return (
-                    <View
-                      key={day.id}
-                      style={[
-                        styles.dayColItem,
-                        isWorkout && styles.dayColItemWorkout,
-                        isToday && styles.dayColItemToday,
-                      ]}
-                    >
-                      <Text style={[styles.dayColLabel, isToday && styles.dayColLabelToday]}>
-                        {day.label}
-                      </Text>
-                      <View
+                    <View key={day.id} style={styles.calDayCol}>
+                      <Text
                         style={[
-                          styles.dayColCircle,
-                          isWorkout && styles.dayColCircleWorkout,
-                          isToday && styles.dayColCircleToday,
+                          styles.calWeekdayLetter,
+                          day.isToday && styles.calWeekdayLetterToday,
                         ]}
                       >
-                        {isWorkout ? (
-                          <Dumbbell size={13} color={isToday ? '#000000' : Colors.primary} strokeWidth={2.5} />
-                        ) : (
-                          <View style={styles.restDash} />
-                        )}
-                      </View>
-                      <Text style={[styles.dayColSub, isToday && styles.dayColSubToday]}>
-                        {isWorkout ? (language === 'pt' ? 'Treino' : 'Allenamento') : (language === 'pt' ? 'Descanso' : 'Riposo')}
+                        {day.letter}
                       </Text>
+
+                      <View
+                        style={[
+                          styles.calDateRing,
+                          day.isWorkout && !day.isToday && styles.calDateRingWorkout,
+                          isTodayWorkout && styles.calDateRingTodayWorkout,
+                          isTodayRest && styles.calDateRingTodayRest,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.calDateNumber,
+                            day.isWorkout && !day.isToday && styles.calDateNumberWorkout,
+                            day.isToday && styles.calDateNumberToday,
+                          ]}
+                        >
+                          {day.dateNum}
+                        </Text>
+                      </View>
+
+                      <View style={styles.calIndicatorSlot}>
+                        {day.isWorkout ? (
+                          <View
+                            style={[
+                              styles.calWorkoutDot,
+                              day.isDone && styles.calWorkoutDotDone,
+                            ]}
+                          />
+                        ) : day.isToday ? (
+                          <View style={styles.calTodayRestDot} />
+                        ) : null}
+                      </View>
                     </View>
                   );
                 })}
               </View>
-            </View>
 
-            {/* ── CARD PRINCIPAL: TREINO DO DIA ── */}
-            <View style={styles.todayCard}>
-              <View style={styles.todayCardHeader}>
-                <View style={[styles.statusBadge, isTodayWorkoutDay ? styles.statusBadgeGreen : styles.statusBadgeBlue]}>
-                  <Text style={styles.statusBadgeText}>
-                    {language === 'pt'
-                      ? (isTodayWorkoutDay ? '🟢 HOJE: SESSÃO DE POTÊNCIA BALÍSTICA' : '🔵 HOJE: RECUPERAÇÃO NEURAL SNC')
-                      : (isTodayWorkoutDay ? '🟢 OGGI: SESSIONE DI POTENZA BALISTICA' : '🔵 OGGI: RECUPERO NEURALE SNC')}
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={styles.exerciseMainName}>
-                {language === 'pt' ? 'Salto com Sobrecarga (Loaded Jump)' : 'Salto con Sovraccarico (Loaded Jump)'}
-              </Text>
-              <Text style={styles.exerciseSubtitle}>
-                {language === 'pt'
-                  ? 'Método Científico Prof. Irineu Loturco • Autoregulação da velocidade'
-                  : 'Metodo Scientifico Prof. Irineu Loturco • Autoregolazione della velocità'}
-              </Text>
-
-              {/* Especificações da Sessão */}
-              <View style={styles.exerciseSpecsGrid}>
-                <View style={styles.specBox}>
-                  <Text style={styles.specLabel}>{language === 'pt' ? 'AQUECIMENTO' : 'RISCALDAMENTO'}</Text>
-                  <Text style={styles.specValue}>{language === 'pt' ? '3x10 Agachamento' : '3x10 Squat'}</Text>
-                </View>
-
-                <View style={styles.specBox}>
-                  <Text style={styles.specLabel}>{language === 'pt' ? 'CHECK NEURAL' : 'CHECK NEURALE'}</Text>
-                  <Text style={styles.specValue}>{language === 'pt' ? '1x CMJ Câmera' : '1x CMJ Videocamera'}</Text>
-                </View>
-
-                <View style={styles.specBox}>
-                  <Text style={styles.specLabel}>{language === 'pt' ? 'CARGA OPL' : 'CARICO OPL'}</Text>
-                  <Text style={[styles.specValue, { color: Colors.primary }]}>
-                    {initialLoadKg > 0 ? `${initialLoadKg} kg` : '--'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Banner Método Loturco */}
-              <View style={styles.loturcoBanner}>
-                <ShieldCheck size={14} color={Colors.primary} />
-                <Text style={styles.loturcoBannerText}>
-                  {language === 'pt'
-                    ? 'A câmera monitora cada repetição. Se a altura cair mais de 10%, a série encerra automaticamente para preservar o sistema nervoso central.'
-                    : 'La telecamera monitora ogni singola ripetizione. Se l\'elevazione cala oltre il 10%, la serie termina in automatico per preservare il sistema nervoso centrale.'}
-                </Text>
-              </View>
-
-              {/* Botão de Iniciar Treino */}
-              <TouchableOpacity
-                style={styles.startWorkoutButton}
-                onPress={() => navigate('LoturcoWorkout')}
-                activeOpacity={0.88}
-              >
-                <Play size={18} color="#000000" fill="#000000" />
-                <Text style={styles.startWorkoutButtonText}>
-                  {language === 'pt'
-                    ? (isTodayWorkoutDay ? 'INICIAR TREINO' : 'INICIAR SESSÃO MESMO ASSIM')
-                    : (isTodayWorkoutDay ? 'INIZIA ALLENAMENTO' : 'INIZIA COMUNQUE LA SESSIONE')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* ── CARD LINHA DE BASE ATUAL ── */}
-            <View style={styles.baselineStatusCard}>
-              <View style={styles.baselineHeader}>
-                <TrendingUp size={16} color={Colors.primary} />
-                <Text style={styles.baselineTitle}>
-                  {language === 'pt' ? 'Sua Baseline Atual' : 'La Tua Baseline Attuale'}
-                </Text>
-              </View>
-
-              <View style={styles.baselineMetricsRow}>
-                <View style={styles.baselineMetricItem}>
-                  <Text style={styles.baselineMetricLabel}>{language === 'pt' ? 'ALTURA CMJ' : 'ELEVAZIONE CMJ'}</Text>
-                  <Text style={styles.baselineMetricValue}>{baselineCmj > 0 ? `${baselineCmj} cm` : '-- cm'}</Text>
-                </View>
-
-                <View style={styles.baselineDivider} />
-
-                <View style={styles.baselineMetricItem}>
-                  <Text style={styles.baselineMetricLabel}>{language === 'pt' ? 'ÍNDICE EUR' : 'INDICE EUR'}</Text>
-                  <Text style={styles.baselineMetricValue}>
-                    {athleteBaseline.eur_ratio > 0 ? athleteBaseline.eur_ratio.toFixed(2) : '--'}
+              {/* Rodapé limpo e direto */}
+              <View style={styles.routineFooterRow}>
+                <View style={styles.routineNextInfo}>
+                  <View
+                    style={[
+                      styles.routineStatusDot,
+                      { backgroundColor: isTodayWorkoutDay ? Colors.primary : '#71717A' },
+                    ]}
+                  />
+                  <Text style={styles.routineNextLabel}>
+                    {nextWorkoutDayLabel ? copy.nextSession : copy.configureDays}
+                    {nextWorkoutDayLabel && (
+                      <Text style={styles.routineNextValue}>{nextWorkoutDayLabel}</Text>
+                    )}
                   </Text>
                 </View>
 
-                <View style={styles.baselineDivider} />
-
-                <View style={styles.baselineMetricItem}>
-                  <Text style={styles.baselineMetricLabel}>{language === 'pt' ? 'PRÓXIMO TESTE' : 'PROSSIMO TEST'}</Text>
-                  <Text style={styles.baselineMetricValue}>{language === 'pt' ? '30 dias' : '30 giorni'}</Text>
-                </View>
+                <Text style={styles.routineFreqBadge}>
+                  {`${workoutDays.length}x / ${copy.perWeekShort}`}
+                </Text>
               </View>
             </View>
           </>
@@ -302,11 +694,11 @@ export const WorkoutHomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#05070F',
+    backgroundColor: '#070709',
   },
   scrollContent: {
     padding: 16,
-    paddingVertical: 20,
+    paddingVertical: 18,
     gap: 16,
   },
   scrollContentDesktop: {
@@ -314,229 +706,337 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
+
+  // Top Header
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingBottom: 4,
   },
-  liveSncBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+  greetingHeader: {
+    flex: 1,
   },
-  liveSncText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 0.5,
-  },
-  greetingBox: {
-    marginTop: 4,
-  },
-  greetingSub: {
-    fontSize: 13,
-    color: '#94A3B8',
-  },
-  greetingTitle: {
-    fontSize: 24,
+  greetingText: {
+    fontSize: 22,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
+  greetingNameHighlight: {
+    color: Colors.primary,
+  },
+  greetingSubText: {
+    fontSize: 12,
+    color: '#71717A',
+    marginTop: 2,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  langHeaderToggle: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#121216',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  langHeaderToggleText: {
+    color: '#A1A1AA',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  notificationButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#121216',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: Colors.primary,
+  },
 
-  // Routine
-  routineCard: {
-    backgroundColor: '#0D111F',
+  // Progress Card (Seu Progresso)
+  progressCard: {
+    backgroundColor: '#121216',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 14,
+    gap: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
   },
-  routineHeaderRow: {
+  progressCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
-  routineCategory: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.6,
-  },
-  routineTitle: {
+  progressCardTitle: {
     fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginTop: 2,
+    letterSpacing: -0.2,
   },
-  routineDaysPill: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  routineDaysPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  weekGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 4,
-  },
-  dayColItem: {
-    flex: 1,
-    backgroundColor: '#12172A',
-    paddingVertical: 10,
-    paddingHorizontal: 2,
-    borderRadius: 12,
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  dayColItemWorkout: {
-    backgroundColor: 'rgba(0, 229, 255, 0.05)',
-    borderColor: 'rgba(0, 229, 255, 0.2)',
-  },
-  dayColItemToday: {
-    borderColor: Colors.primary,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-  },
-  dayColLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-  },
-  dayColLabelToday: {
-    color: Colors.primary,
-  },
-  dayColCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#1E293B',
+  gaugeContainer: {
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+    marginTop: 6,
   },
-  dayColCircleWorkout: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+  gaugeCenterTextWrapper: {
+    position: 'absolute',
+    bottom: 8,
+    alignItems: 'center',
   },
-  dayColCircleToday: {
-    backgroundColor: Colors.primary,
+  gaugeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+    marginBottom: 2,
+    letterSpacing: 0.3,
   },
-  restDash: {
-    width: 8,
-    height: 2,
-    backgroundColor: '#475569',
-    borderRadius: 1,
+  gaugeValue: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.8,
   },
-  dayColSub: {
-    fontSize: 8,
+  gaugeUnit: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#71717A',
+  },
+  progressCategoryLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.4,
+  },
+  progressHeroRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginTop: 2,
+  },
+  progressHeroValue: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -1.0,
+  },
+  progressHeroUnit: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#71717A',
+  },
+  progressHeroSub: {
+    fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#71717A',
+    marginTop: 2,
   },
-  dayColSubToday: {
-    color: '#E2E8F0',
+  progressHeroRight: {
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  progressDeltaPill: {
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  progressDeltaPillNeg: {
+    backgroundColor: 'rgba(248, 113, 113, 0.14)',
+  },
+  progressDeltaText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#34D399',
+  },
+  progressPrLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+  },
+  resetInspectPill: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  resetInspectText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  chartScaleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: 4,
+    marginBottom: 4,
+  },
+  chartScaleText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#52525B',
+  },
+  sparklineContainer: {
+    alignItems: 'center',
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    paddingTop: 12,
+  },
+  chartLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingHorizontal: 8,
+    marginTop: 6,
+  },
+  chartLabelText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#52525B',
   },
 
-  // Today Card
+  // Unified 3-Metric Strip
+  statsUnifiedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#121216',
+    borderRadius: 22,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  statCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+  },
+  statDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  statNumberDark: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
+  },
+  statLabelDark: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#71717A',
+    textAlign: 'center',
+  },
+
+  // Today Workout Card
   todayCard: {
-    backgroundColor: '#0D111F',
-    borderRadius: 20,
+    backgroundColor: '#121216',
+    borderRadius: 24,
     padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
-    gap: 14,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 6,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 16,
   },
   todayCardHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
   },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+  statusInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
-  statusBadgeGreen: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-  },
-  statusBadgeBlue: {
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.3)',
+  statusDotSmall: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   statusBadgeText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
+    letterSpacing: 1.0,
   },
   exerciseMainName: {
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   exerciseSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#71717A',
     lineHeight: 17,
   },
-  exerciseSpecsGrid: {
+  exerciseSpecsStrip: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  specBox: {
-    flex: 1,
-    backgroundColor: '#12172A',
-    padding: 12,
-    borderRadius: 12,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  specCol: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    gap: 4,
+  },
+  specDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   specLabel: {
     fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
-    marginBottom: 4,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   specValue: {
     fontSize: 14,
     fontWeight: '800',
     color: '#FFFFFF',
+    textAlign: 'center',
   },
   loturcoBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: 'rgba(0, 229, 255, 0.06)',
-    padding: 12,
-    borderRadius: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    paddingHorizontal: 2,
   },
   loturcoBannerText: {
     flex: 1,
-    fontSize: 11,
-    color: '#CBD5E1',
-    lineHeight: 16,
+    fontSize: 12,
+    color: '#A1A1AA',
+    lineHeight: 17,
   },
   startWorkoutButton: {
     flexDirection: 'row',
@@ -544,87 +1044,198 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     backgroundColor: Colors.primary,
-    height: 52,
+    height: 50,
     borderRadius: 14,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.4,
     shadowRadius: 16,
     elevation: 8,
   },
   startWorkoutButtonText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '900',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
 
-  // Baseline
-  baselineStatusCard: {
-    backgroundColor: '#0D111F',
-    borderRadius: 16,
-    padding: 16,
+  // Routine (Premium Minimalist Calendar)
+  routineCard: {
+    backgroundColor: '#121216',
+    borderRadius: 24,
+    padding: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 16,
+  },
+  routineHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
     gap: 12,
   },
-  baselineHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  routineCategory: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1.4,
   },
-  baselineTitle: {
-    fontSize: 13,
+  routineTitle: {
+    fontSize: 18,
     fontWeight: '800',
     color: '#FFFFFF',
+    marginTop: 4,
+    letterSpacing: -0.3,
   },
-  baselineMetricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
+  routineMetaCol: {
+    alignItems: 'flex-end',
   },
-  baselineMetricItem: {
-    alignItems: 'center',
-  },
-  baselineMetricLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
-    marginBottom: 3,
-  },
-  baselineMetricValue: {
-    fontSize: 16,
+  routineProgressRatio: {
+    fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#52525B',
+    letterSpacing: -0.5,
   },
-  baselineDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  routineProgressLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#71717A',
+    marginTop: -2,
   },
-  headerRightActions: {
+  weekSegmentsRow: {
     flexDirection: 'row',
+    gap: 6,
+  },
+  weekSegmentBar: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  weekSegmentBarFilled: {
+    backgroundColor: Colors.primary,
+  },
+  weekCalendarRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  calDayCol: {
+    flex: 1,
     alignItems: 'center',
     gap: 8,
   },
-  langHeaderToggle: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-  },
-  langHeaderToggleText: {
-    color: '#CBD5E1',
+  calWeekdayLetter: {
     fontSize: 11,
     fontWeight: '700',
+    color: '#52525B',
+    letterSpacing: 0.4,
   },
+  calWeekdayLetterToday: {
+    color: '#FFFFFF',
+  },
+  calDateRing: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calDateRingWorkout: {
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 30, 39, 0.55)',
+  },
+  calDateRingTodayWorkout: {
+    backgroundColor: Colors.primary,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.55,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  calDateRingTodayRest: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  calDateNumber: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  calDateNumberWorkout: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  calDateNumberToday: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+  },
+  calIndicatorSlot: {
+    height: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calWorkoutDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
+  },
+  calWorkoutDotDone: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: '#10B981',
+  },
+  calTodayRestDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#FFFFFF',
+  },
+  routineFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  routineNextInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  routineStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  routineNextLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#A1A1AA',
+  },
+  routineNextValue: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  routineFreqBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.3,
+  },
+
+  // Onboarding Uncalibrated
   newAthleteCard: {
-    backgroundColor: 'rgba(0, 229, 255, 0.06)',
+    backgroundColor: 'rgba(255, 30, 39, 0.06)',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     padding: 18,
     gap: 12,
   },
@@ -655,7 +1266,7 @@ const styles = StyleSheet.create({
   },
   newAthleteDesc: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#A1A1AA',
     lineHeight: 18,
   },
   firstTestButton: {
@@ -669,7 +1280,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   firstTestButtonText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '900',
     letterSpacing: 0.4,

@@ -20,10 +20,13 @@ import {
   ShieldCheck,
   Sparkles,
   AlertTriangle,
+  Play,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { Colors } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
+import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
+import { fmt, getFlowsCopy } from '../services/i18n';
 
 const DAY_CYCLE = [1, 2, 3, 4, 5, 6, 0]; // Seg, Ter, Qua, Qui, Sex, Sáb, Dom
 const getCycleIndex = (dayId: number) => DAY_CYCLE.indexOf(dayId);
@@ -37,11 +40,17 @@ const areDaysConsecutive = (dayA: number, dayB: number): boolean => {
 };
 
 export const OnboardingTutorialScreen: React.FC = () => {
-  const { navigate, userProfile, updateProfile, updateBaseline, language, setLanguage } = useApp();
-  const isPt = language === 'pt';
+  const { navigate, userProfile, updateProfile, updateBaseline, language } = useApp();
+  const copy = getFlowsCopy(language).onboarding;
 
   // Wizard passo a passo: 1 = Dados/Boas-vindas, 2 = Dias de Treino, 3 = Protocolo de Avaliação
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const initialStep: 1 | 2 | 3 =
+    userProfile.workoutDays && userProfile.workoutDays.length > 0
+      ? 3
+      : userProfile.weightKg > 0 && userProfile.heightCm > 0
+      ? 2
+      : 1;
+  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
 
   // Dados físicos caso o atleta tenha entrado sem preenchê-los
   const [weightInput, setWeightInput] = useState<string>(
@@ -58,23 +67,10 @@ export const OnboardingTutorialScreen: React.FC = () => {
   );
   const [consecutiveWarning, setConsecutiveWarning] = useState<string | null>(null);
 
-  const daysOfWeek = isPt ? [
-    { id: 1, label: 'SEG', full: 'Segunda-feira' },
-    { id: 2, label: 'TER', full: 'Terça-feira' },
-    { id: 3, label: 'QUA', full: 'Quarta-feira' },
-    { id: 4, label: 'QUI', full: 'Quinta-feira' },
-    { id: 5, label: 'SEX', full: 'Sexta-feira' },
-    { id: 6, label: 'SÁB', full: 'Sábado' },
-    { id: 0, label: 'DOM', full: 'Domingo' },
-  ] : [
-    { id: 1, label: 'LUN', full: 'Lunedì' },
-    { id: 2, label: 'MAR', full: 'Martedì' },
-    { id: 3, label: 'MER', full: 'Mercoledì' },
-    { id: 4, label: 'GIO', full: 'Giovedì' },
-    { id: 5, label: 'VEN', full: 'Venerdì' },
-    { id: 6, label: 'SAB', full: 'Sabato' },
-    { id: 0, label: 'DOM', full: 'Domenica' },
-  ];
+  const daysOfWeek = [1, 2, 3, 4, 5, 6, 0].map((id, idx) => ({
+    id,
+    label: copy.dayShortLabels[idx] || '',
+  }));
 
   const toggleDay = (dayId: number) => {
     if (selectedDays.includes(dayId)) {
@@ -87,11 +83,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
       );
 
       if (hasConsecutive) {
-        setConsecutiveWarning(
-          isPt
-            ? '⚠️ Dias consecutivos bloqueados! O Sistema Nervoso Central (SNC) precisa de pelo menos 1 dia inteiro de recuperação entre sessões balísticas (Método Loturco). Escolha dias alternados para proteger seus tendões.'
-            : '⚠️ Giorni consecutivi bloccati! Il Sistema Nervoso Centrale (SNC) necessita di almeno 1 giorno intero di recupero tra sessioni balistiche (Metodo Loturco). Scegli giorni alternati per proteggere i tuoi tendini.'
-        );
+        setConsecutiveWarning(copy.consecutiveWarning);
         return;
       }
 
@@ -110,11 +102,11 @@ export const OnboardingTutorialScreen: React.FC = () => {
     const w = parseFloat(weightInput);
     const h = parseFloat(heightInput);
     if (isNaN(w) || w < 40 || w > 180) {
-      setBioError(isPt ? 'Informe um peso válido entre 40 e 180 kg.' : 'Inserisci un peso valido tra 40 e 180 kg.');
+      setBioError(copy.invalidWeight);
       return;
     }
     if (isNaN(h) || h < 130 || h > 235) {
-      setBioError(isPt ? 'Informe uma altura válida entre 130 e 235 cm.' : 'Inserisci un\'altezza valida tra 130 e 235 cm.');
+      setBioError(copy.invalidHeight);
       return;
     }
     await updateProfile({ weightKg: w, heightCm: h });
@@ -124,11 +116,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
 
   const handleStep2Continue = async () => {
     if (selectedDays.length === 0) {
-      setConsecutiveWarning(
-        isPt
-          ? 'Por favor, selecione pelo menos 1 dia da semana para treinar.'
-          : 'Per favore, seleziona almeno 1 giorno di allenamento.'
-      );
+      setConsecutiveWarning(copy.selectAtLeastOne);
       return;
     }
     await updateProfile({ workoutDays: selectedDays });
@@ -151,43 +139,37 @@ export const OnboardingTutorialScreen: React.FC = () => {
         contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Logo, Voltar & Idioma */}
+        {/* Header Logo & Voltar */}
         <View style={styles.topHeader}>
           <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             {step > 1 ? (
               <TouchableOpacity
                 onPress={() => setStep((step - 1) as 1 | 2)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 8 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 8, minWidth: 64 }}
                 activeOpacity={0.8}
               >
                 <ArrowLeft size={16} color="#94A3B8" />
                 <Text style={{ color: '#94A3B8', fontSize: 13, fontWeight: '700' }}>
-                  {isPt ? 'Voltar' : 'Indietro'}
+                  {copy.back}
                 </Text>
               </TouchableOpacity>
             ) : (
               <View style={{ width: 64 }} />
             )}
-            <VertiCamLogo size="medium" />
-            <TouchableOpacity
-              onPress={() => setLanguage(isPt ? 'it' : 'pt')}
-              style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' }}
-              activeOpacity={0.8}
-            >
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{isPt ? '🇧🇷 PT' : '🇮🇹 IT'}</Text>
-            </TouchableOpacity>
+            <VertiCamLogo size="large" />
+            <View style={{ width: 64 }} />
           </View>
 
           {/* Barra de Progresso Didática */}
           <View style={{ width: '100%', marginTop: 14, gap: 8 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6 }}>
-                {isPt ? `PASSO ${step} DE 4` : `PASSO ${step} DI 4`}
+                {fmt(copy.stepOf4, { step })}
               </Text>
               <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>
-                {step === 1 && (isPt ? 'Seus Dados' : 'I Tuoi Dati')}
-                {step === 2 && (isPt ? 'Dias de Treino' : 'Giorni di Allenamento')}
-                {step === 3 && (isPt ? 'Preparar Avaliação' : 'Prepara Valutazione')}
+                {step === 1 && copy.step1Label}
+                {step === 2 && copy.step2Label}
+                {step === 3 && copy.step3Label}
               </Text>
             </View>
             <View style={{ height: 6, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
@@ -202,14 +184,8 @@ export const OnboardingTutorialScreen: React.FC = () => {
         {step === 1 && (
           <View style={{ width: '100%', gap: 16 }}>
             <View style={{ alignItems: 'center', marginBottom: 4 }}>
-              <Text style={styles.mainTitle}>
-                {isPt ? 'Bem-vindo ao seu Treino Personalizado' : 'Benvenuto nel Tuo Allenamento'}
-              </Text>
-              <Text style={styles.mainSubtitle}>
-                {isPt
-                  ? 'Antes de montar sua rotina de treinos, vamos fazer 3 passos rápidos para calibrar o app exatamente para o seu corpo.'
-                  : 'Prima di creare la tua routine, faremo 3 rapidi passaggi per calibrare l\'app sul tuo corpo.'}
-              </Text>
+              <Text style={styles.mainTitle}>{copy.step1Title}</Text>
+              <Text style={styles.mainSubtitle}>{copy.step1Subtitle}</Text>
             </View>
 
             <View style={styles.tutorialCard}>
@@ -218,21 +194,17 @@ export const OnboardingTutorialScreen: React.FC = () => {
                   <Text style={styles.stepBadgeText}>1</Text>
                 </View>
                 <View style={styles.cardHeaderTexts}>
-                  <Text style={styles.cardCategory}>{isPt ? 'SEUS PARÂMETROS' : 'I TUOI PARAMETRI'}</Text>
-                  <Text style={styles.cardTitle}>{isPt ? 'Confirme seu Peso e Altura' : 'Conferma Peso e Altezza'}</Text>
+                  <Text style={styles.cardCategory}>{copy.paramsEyebrow}</Text>
+                  <Text style={styles.cardTitle}>{copy.paramsTitle}</Text>
                 </View>
               </View>
 
-              <Text style={styles.cardDescription}>
-                {isPt
-                  ? 'Esses dois dados são usados para calcular sua carga ideal de salto (OPL) com segurança.'
-                  : 'Questi due dati servono per calcolare con precisione il tuo carico ottimale (OPL).'}
-              </Text>
+              <Text style={styles.cardDescription}>{copy.paramsDesc}</Text>
 
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#94A3B8' }}>
-                    {isPt ? 'Peso (kg)' : 'Peso (kg)'}
+                    {copy.weightLabel}
                   </Text>
                   <TextInput
                     value={weightInput}
@@ -256,7 +228,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
 
                 <View style={{ flex: 1, gap: 6 }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#94A3B8' }}>
-                    {isPt ? 'Altura (cm)' : 'Altezza (cm)'}
+                    {copy.heightLabel}
                   </Text>
                   <TextInput
                     value={heightInput}
@@ -290,9 +262,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 onPress={handleStep1Continue}
                 activeOpacity={0.88}
               >
-                <Text style={styles.singleActionButtonText}>
-                  {isPt ? 'CONTINUAR' : 'CONTINUA'}
-                </Text>
+                <Text style={styles.singleActionButtonText}>{copy.continueBtn}</Text>
                 <ArrowRight size={20} color="#000000" strokeWidth={3} />
               </TouchableOpacity>
             </View>
@@ -305,14 +275,8 @@ export const OnboardingTutorialScreen: React.FC = () => {
         {step === 2 && (
           <View style={{ width: '100%', gap: 16 }}>
             <View style={{ alignItems: 'center', marginBottom: 4 }}>
-              <Text style={styles.mainTitle}>
-                {isPt ? 'Quando Você Quer Treinar?' : 'Quando Vuoi Allenarti?'}
-              </Text>
-              <Text style={styles.mainSubtitle}>
-                {isPt
-                  ? 'Escolha os dias da sua semana. Recomendamos 2 ou 3 dias alternados para o sistema nervoso recuperar 100%.'
-                  : 'Scegli i tuoi giorni settimanali. Consigliamo 2 o 3 giorni alternati per il recupero completo del SNC.'}
-              </Text>
+              <Text style={styles.mainTitle}>{copy.step2Title}</Text>
+              <Text style={styles.mainSubtitle}>{copy.step2Subtitle}</Text>
             </View>
 
             <View style={styles.tutorialCard}>
@@ -321,8 +285,8 @@ export const OnboardingTutorialScreen: React.FC = () => {
                   <Text style={styles.stepBadgeText}>2</Text>
                 </View>
                 <View style={styles.cardHeaderTexts}>
-                  <Text style={styles.cardCategory}>{isPt ? 'PLANEJAMENTO SEMANAL' : 'PIANIFICAZIONE SETTIMANALE'}</Text>
-                  <Text style={styles.cardTitle}>{isPt ? 'Seus Dias de Treino' : 'I Tuoi Giorni di Allenamento'}</Text>
+                  <Text style={styles.cardCategory}>{copy.weeklyPlanEyebrow}</Text>
+                  <Text style={styles.cardTitle}>{copy.weeklyPlanTitle}</Text>
                 </View>
                 <View style={styles.iconCircle}>
                   <Calendar size={20} color={Colors.primary} strokeWidth={2.5} />
@@ -359,7 +323,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                   <AlertTriangle size={18} color="#F59E0B" style={{ marginTop: 2 }} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.consecutiveWarningTitle}>
-                      {isPt ? 'Descanso Obrigatório de 1 Dia' : 'Riposo Obbligatorio di 1 Giorno'}
+                      {copy.restRequiredTitle}
                     </Text>
                     <Text style={styles.consecutiveWarningText}>{consecutiveWarning}</Text>
                   </View>
@@ -368,9 +332,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
 
               {/* Sugestões Rápidas Seguras */}
               <View style={styles.presetsContainer}>
-                <Text style={styles.presetsLabel}>
-                  {isPt ? 'SUGESTÕES RÁPIDAS:' : 'SUGGERIMENTI RAPIDI:'}
-                </Text>
+                <Text style={styles.presetsLabel}>{copy.quickPresets}</Text>
                 <View style={styles.presetButtonsRow}>
                   <TouchableOpacity
                     style={[
@@ -380,9 +342,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                     onPress={() => applyPreset([1, 3, 5])}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.presetBtnText}>
-                      {isPt ? 'Seg / Qua / Sex (Recomendado)' : 'Lun / Mer / Ven (Consigliato)'}
-                    </Text>
+                    <Text style={styles.presetBtnText}>{copy.presetMonWedFri}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -393,9 +353,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                     onPress={() => applyPreset([2, 4, 6])}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.presetBtnText}>
-                      {isPt ? 'Ter / Qui / Sáb' : 'Mar / Gio / Sab'}
-                    </Text>
+                    <Text style={styles.presetBtnText}>{copy.presetTueThuSat}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -404,15 +362,14 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 <Zap size={13} color={selectedDays.length > 0 ? "#10B981" : "#94A3B8"} />
                 <Text style={styles.daysSummaryText}>
                   {selectedDays.length > 0 ? (
-                    isPt ? (
-                      <>Selecionado: <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{selectedDays.length} {selectedDays.length === 1 ? 'dia' : 'dias'} por semana</Text></>
-                    ) : (
-                      <>Selezionato: <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{selectedDays.length} {selectedDays.length === 1 ? 'giorno' : 'giorni'} a settimana</Text></>
-                    )
+                    <>
+                      {copy.selectedPrefix}
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                        {`${selectedDays.length} ${selectedDays.length === 1 ? copy.daySingular : copy.dayPlural}${copy.perWeek ? ` ${copy.perWeek}` : ''}`}
+                      </Text>
+                    </>
                   ) : (
-                    isPt
-                      ? 'Nenhum dia selecionado. Toque nos dias acima para montar sua semana.'
-                      : 'Nessun giorno selezionato. Tocca i giorni sopra per comporre la tua settimana.'
+                    copy.noDaysSelected
                   )}
                 </Text>
               </View>
@@ -424,9 +381,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 onPress={handleStep2Continue}
                 activeOpacity={0.88}
               >
-                <Text style={styles.singleActionButtonText}>
-                  {isPt ? 'CONFIRMAR DIAS E CONTINUAR' : 'CONFERMA GIORNI E CONTINUA'}
-                </Text>
+                <Text style={styles.singleActionButtonText}>{copy.confirmDaysBtn}</Text>
                 <ArrowRight size={20} color="#000000" strokeWidth={3} />
               </TouchableOpacity>
             </View>
@@ -437,90 +392,26 @@ export const OnboardingTutorialScreen: React.FC = () => {
             PASSO 3: EXPLICAÇÃO DIDÁTICA DA AVALIAÇÃO INICIAL
         ══════════════════════════════════════════════════════════════ */}
         {step === 3 && (
-          <View style={{ width: '100%', gap: 16 }}>
-            <View style={{ alignItems: 'center', marginBottom: 4 }}>
-              <Text style={styles.mainTitle}>
-                {isPt ? 'Agora: Sua Avaliação Inicial' : 'Ora: La Tua Valutazione Iniziale'}
-              </Text>
-              <Text style={styles.mainSubtitle}>
-                {isPt
-                  ? 'Para liberar sua rotina de treinos personalizada, vamos medir sua altura de salto real pela câmera.'
-                  : 'Per sbloccare la tua routine personalizzata, misureremo il tuo salto reale con la fotocamera.'}
-              </Text>
-            </View>
-
-            <View style={styles.tutorialCard}>
-              <View style={styles.cardHeaderRow}>
-                <View style={styles.stepBadge}>
-                  <Text style={styles.stepBadgeText}>3</Text>
-                </View>
-                <View style={styles.cardHeaderTexts}>
-                  <Text style={styles.cardCategory}>{isPt ? 'O QUE VAI ACONTECER' : 'COSA FAREMO ORA'}</Text>
-                  <Text style={styles.cardTitle}>{isPt ? 'Protocolo Rápido em 2 Fases' : 'Protocollo Rapido in 2 Fasi'}</Text>
-                </View>
-                <View style={styles.iconCircle}>
-                  <Camera size={20} color={Colors.primary} strokeWidth={2.5} />
-                </View>
+          <View style={{ width: '100%', gap: 14 }}>
+            {/* TÍTULO BONITO E CHAMATIVO */}
+            <View style={styles.tutorialHeroTitleBox}>
+              <View style={styles.tutorialHeroPill}>
+                <View style={styles.tutorialHeroPillDot} />
+                <Text style={styles.tutorialHeroPillText}>{copy.prepVideoPill}</Text>
               </View>
 
-              <View style={styles.subItemsBox}>
-                <View style={styles.subItem}>
-                  <View style={styles.bulletDot} />
-                  <Text style={styles.subItemText}>
-                    <Text style={styles.boldText}>{isPt ? '1. 3x Saltos CMJ:' : '1. 3x Salti CMJ:'}</Text>{' '}
-                    {isPt ? 'com contramovimento rápido e mãos na cintura, medindo sua elasticidade.' : 'con contromovimento rapido e mani sui fianchi, misurando l\'elasticità.'}
-                  </Text>
-                </View>
-
-                <View style={styles.subItem}>
-                  <View style={styles.bulletDot} />
-                  <Text style={styles.subItemText}>
-                    <Text style={styles.boldText}>{isPt ? '2. 3x Saltos SJ:' : '2. 3x Salti SJ:'}</Text>{' '}
-                    {isPt ? 'parado a 90° por 2s antes de saltar, medindo sua força concêntrica pura.' : 'fermo a 90° per 2s prima di saltare, misurando la forza concentrica pura.'}
-                  </Text>
-                </View>
-
-                <View style={styles.subItem}>
-                  <View style={styles.bulletDot} />
-                  <Text style={styles.subItemText}>
-                    <Text style={styles.boldText}>{isPt ? '3. Liberação da Rotina:' : '3. Sblocco della Routine:'}</Text>{' '}
-                    {isPt ? 'calculamos seu Índice EUR e carga OPL exata e liberamos seus treinos!' : 'calcoliamo il tuo Indice EUR e carico OPL esatto e sblocchiamo i tuoi allenamenti!'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.loturcoHighlightBox}>
-                <View style={styles.loturcoHeader}>
-                  <ShieldCheck size={14} color={Colors.primary} />
-                  <Text style={styles.loturcoTitle}>
-                    {isPt ? 'Dica Importante:' : 'Consiglio Importante:'}
-                  </Text>
-                </View>
-                <Text style={styles.loturcoBody}>
-                  {isPt
-                    ? 'Apoie o celular a cerca de 2 metros de distância de forma que seu corpo inteiro apareça na tela.'
-                    : 'Appoggia il telefono a circa 2 metri di distanza in modo che tutto il tuo corpo sia visibile.'}
+              <Text style={styles.tutorialHeroTitle}>
+                {copy.tutorialTitlePrefix}
+                <Text style={styles.tutorialHeroTitleRed}>
+                  {copy.tutorialTitleHighlight}
                 </Text>
-              </View>
+              </Text>
+
+              <View style={styles.tutorialHeroUnderline} />
             </View>
 
-            <View style={styles.ctaBottomContainer}>
-              <TouchableOpacity
-                style={styles.singleActionButton}
-                onPress={handleStartInitialEvaluation}
-                activeOpacity={0.88}
-              >
-                <Text style={styles.singleActionButtonText}>
-                  {isPt ? 'IR PARA AVALIAÇÃO NA CÂMERA' : 'VAI ALLA VALUTAZIONE CON FOTOCAMERA'}
-                </Text>
-                <ArrowRight size={20} color="#000000" strokeWidth={3} />
-              </TouchableOpacity>
-              <Text style={styles.ctaSubtext}>
-                {isPt
-                  ? 'Duração estimada: ~4 minutos • Depois disso sua rotina será liberada'
-                  : 'Durata stimata: ~4 minuti • Dopodiché la tua routine sarà sbloccata'}
-              </Text>
-            </View>
+            {/* E EM BAIXO O VÍDEO COM CONTROLES E BOTÃO */}
+            <JumpTutorialPlayer hideHeader onReadyToRecord={handleStartInitialEvaluation} />
           </View>
         )}
       </ScrollView>
@@ -531,7 +422,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#05070F',
+    backgroundColor: '#070709',
   },
   scrollContent: {
     padding: 16,
@@ -544,21 +435,63 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
+
+  // Banner Alerta Vídeo Tutorial
+  videoAlertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#121216',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.35)',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  videoAlertIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+  },
+  videoAlertBannerTitle: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+    lineHeight: 18,
+  },
+  videoAlertBannerSub: {
+    fontSize: 11,
+    color: '#A1A1AA',
+    lineHeight: 15,
+  },
   topHeader: {
     alignItems: 'center',
     textAlign: 'center',
+    paddingTop: 6,
     marginBottom: 8,
   },
   welcomePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(255, 30, 39, 0.12)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     marginTop: 14,
     marginBottom: 10,
   },
@@ -568,6 +501,66 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.8,
   },
+  // Tutorial Hero Title (Estilo Destaque Vermelho & Preto)
+  tutorialHeroTitleBox: {
+    alignItems: 'center',
+    marginTop: 2,
+    marginBottom: 6,
+    gap: 4,
+  },
+  tutorialHeroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 30, 39, 0.3)',
+    marginBottom: 4,
+  },
+  tutorialHeroPillDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 6,
+  },
+  tutorialHeroPillText: {
+    color: Colors.primary,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+  },
+  tutorialHeroTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    letterSpacing: -0.6,
+  },
+  tutorialHeroTitleRed: {
+    color: Colors.primary,
+    textShadowColor: 'rgba(255, 30, 39, 0.45)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
+  },
+  tutorialHeroUnderline: {
+    width: 44,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
+    marginTop: 4,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.8,
+    shadowRadius: 8,
+  },
+
   mainTitle: {
     fontSize: 22,
     fontWeight: '900',
@@ -585,7 +578,7 @@ const styles = StyleSheet.create({
   },
   tutorialCard: {
     width: '100%',
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -634,7 +627,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -646,7 +639,7 @@ const styles = StyleSheet.create({
   },
   subItemsBox: {
     gap: 8,
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
@@ -676,7 +669,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   formulaPill: {
-    backgroundColor: 'rgba(0, 229, 255, 0.06)',
+    backgroundColor: 'rgba(255, 30, 39, 0.06)',
     padding: 8,
     borderRadius: 8,
     borderLeftWidth: 3,
@@ -770,7 +763,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetBtn: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -779,7 +772,7 @@ const styles = StyleSheet.create({
   },
   presetBtnActive: {
     borderColor: Colors.primary,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(255, 30, 39, 0.15)',
   },
   presetBtnText: {
     fontSize: 11,
@@ -789,11 +782,11 @@ const styles = StyleSheet.create({
 
   // Loturco Box
   loturcoHighlightBox: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#121216',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     gap: 6,
   },
   loturcoHeader: {
@@ -836,7 +829,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   singleActionButtonText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '900',
     letterSpacing: 0.5,

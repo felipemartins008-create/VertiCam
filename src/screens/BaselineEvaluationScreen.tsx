@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {
   ArrowRight,
+  ArrowLeft,
   Activity,
   Calendar,
   Sparkles,
@@ -19,6 +20,13 @@ import { Colors } from '../theme/colors';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { RealJumpCamera } from '../components/RealJumpCamera';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
+import { VertiCamLogo } from '../components/VertiCamLogo';
+import { getFlowsCopy } from '../services/i18n';
+import {
+  clearEvalDraft,
+  loadEvalDraft,
+  saveEvalDraft,
+} from '../utils/sessionDraftStorage';
 
 const { width } = Dimensions.get('window');
 const isDesktop = width >= 768;
@@ -27,18 +35,64 @@ type EvalPhase = 'tutorial' | 'camera_test' | 'results';
 type JumpType = 'CMJ' | 'SJ';
 
 export const BaselineEvaluationScreen: React.FC = () => {
-  const { navigate, updateProfile, updateBaseline, language } = useApp();
-  const isPt = language === 'pt';
+  const {
+    navigate,
+    updateProfile,
+    updateBaseline,
+    saveOfficialEvaluation,
+    isRecalibratingEvaluation,
+    language,
+    userProfile,
+  } = useApp();
+  const copy = getFlowsCopy(language).baseline;
 
-  const [phase, setPhase] = useState<EvalPhase>('camera_test');
+  // Restaura avaliação em andamento se o celular recarregou a aba ao abrir a câmera (validade 2h)
+  const initialDraft = React.useMemo(() => loadEvalDraft(), []);
+
+  const [phase, setPhase] = useState<EvalPhase>(initialDraft?.phase ?? 'camera_test');
 
   // Avaliação: 3 CMJ + 3 SJ
-  const [currentJumpType, setCurrentJumpType] = useState<JumpType>('CMJ');
-  const [currentAttempt, setCurrentAttempt] = useState<number>(1); // 1, 2, 3
+  const [currentJumpType, setCurrentJumpType] = useState<JumpType>(
+    initialDraft?.currentJumpType ?? 'CMJ'
+  );
+  const [currentAttempt, setCurrentAttempt] = useState<number>(initialDraft?.currentAttempt ?? 1); // 1, 2, 3
 
   // Resultados registrados (salvos diretamente da câmera real)
-  const [cmjScores, setCmjScores] = useState<number[]>([]);
-  const [sjScores, setSjScores] = useState<number[]>([]);
+  const [cmjScores, setCmjScores] = useState<number[]>(initialDraft?.cmjScores ?? []);
+  const [sjScores, setSjScores] = useState<number[]>(initialDraft?.sjScores ?? []);
+
+  useEffect(() => {
+    saveEvalDraft({
+      phase,
+      currentJumpType,
+      currentAttempt,
+      cmjScores,
+      sjScores,
+      isRecalibrating: isRecalibratingEvaluation,
+    });
+  }, [phase, currentJumpType, currentAttempt, cmjScores, sjScores, isRecalibratingEvaluation]);
+
+  const handleGoBack = () => {
+    if (currentAttempt > 1) {
+      setCurrentAttempt(currentAttempt - 1);
+      if (currentJumpType === 'CMJ') {
+        setCmjScores((prev) => prev.slice(0, -1));
+      } else {
+        setSjScores((prev) => prev.slice(0, -1));
+      }
+    } else if (currentJumpType === 'SJ') {
+      setCurrentJumpType('CMJ');
+      setCurrentAttempt(3);
+      setCmjScores((prev) => prev.slice(0, 2));
+    } else {
+      clearEvalDraft();
+      if (userProfile?.hasCompletedInitialEvaluation) {
+        navigate('Dashboard');
+      } else {
+        navigate('OnboardingTutorial');
+      }
+    }
+  };
 
   // Lote de saltos detectados em um único vídeo (ex: 3 CMJ ou 3 SJ)
   const handleBatchJumpsRecorded = (heightsCm: number[]) => {
@@ -90,34 +144,37 @@ export const BaselineEvaluationScreen: React.FC = () => {
   };
 
   const finishEvaluation = async (finalCmj: number[], finalSj: number[]) => {
-    const avgCmj = finalCmj.length > 0 ? Math.round((finalCmj.reduce((a, b) => a + b, 0) / finalCmj.length) * 10) / 10 : 0;
-    const avgSj = finalSj.length > 0 ? Math.round((finalSj.reduce((a, b) => a + b, 0) / finalSj.length) * 10) / 10 : 0;
-    const eur = PrescriptionEngine.calculateEUR(avgCmj, avgSj);
+    const bestCmj = finalCmj.length > 0 ? Math.round(Math.max(...finalCmj) * 10) / 10 : 0;
+    const bestSj = finalSj.length > 0 ? Math.round(Math.max(...finalSj) * 10) / 10 : 0;
+    const eur = PrescriptionEngine.calculateEUR(bestCmj, bestSj);
 
-    // Próxima avaliação: hoje + 30 dias
+    // Próxima avaliação: hoje + 30 dias (formato ISO YYYY-MM-DD para compatibilidade universal)
     const nextDate = new Date();
     nextDate.setDate(nextDate.getDate() + 30);
-    const nextDateString = nextDate.toLocaleDateString(isPt ? 'pt-BR' : 'it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+    const nextDateString = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
+
+    await saveOfficialEvaluation(finalCmj, finalSj, isRecalibratingEvaluation);
 
     await updateProfile({
       hasCompletedInitialEvaluation: true,
       nextEvaluationDate: nextDateString,
-      initialJumpCm: avgCmj,
-      currentJumpCm: avgCmj,
+      initialJumpCm: userProfile.initialJumpCm || bestCmj,
+      currentJumpCm: bestCmj,
     });
 
     updateBaseline({
-      baseline_cmj_height: avgCmj,
-      baseline_sj_height: avgSj,
+      baseline_cmj_height: bestCmj,
+      baseline_sj_height: bestSj,
       eur_ratio: eur,
     });
 
+    clearEvalDraft();
     setPhase('results');
   };
 
-  const avgCmj = cmjScores.length > 0 ? Math.round((cmjScores.reduce((a, b) => a + b, 0) / cmjScores.length) * 10) / 10 : 0;
-  const avgSj = sjScores.length > 0 ? Math.round((sjScores.reduce((a, b) => a + b, 0) / sjScores.length) * 10) / 10 : 0;
-  const eurRatio = avgCmj > 0 && avgSj > 0 ? PrescriptionEngine.calculateEUR(avgCmj, avgSj) : 0;
+  const bestCmj = cmjScores.length > 0 ? Math.round(Math.max(...cmjScores) * 10) / 10 : 0;
+  const bestSj = sjScores.length > 0 ? Math.round(Math.max(...sjScores) * 10) / 10 : 0;
+  const eurRatio = bestCmj > 0 && bestSj > 0 ? PrescriptionEngine.calculateEUR(bestCmj, bestSj) : 0;
 
   const getDiagnosisText = (eur: number) => {
     return PrescriptionEngine.getEURDiagnostic(eur, language).recommendation;
@@ -130,18 +187,10 @@ export const BaselineEvaluationScreen: React.FC = () => {
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.topBadge}>
             <Activity size={12} color={Colors.primary} />
-            <Text style={styles.topBadgeText}>
-              {isPt ? 'PROTOCOLO CIENTÍFICO LOTURCO' : 'PROTOCOLLO SCIENTIFICO LOTURCO'}
-            </Text>
+            <Text style={styles.topBadgeText}>{copy.protocolBadge}</Text>
           </View>
-          <Text style={styles.screenHeading}>
-            {isPt ? 'Regras da Avaliação Inicial' : 'Regole della Valutazione Iniziale'}
-          </Text>
-          <Text style={styles.screenSubheading}>
-            {isPt
-              ? 'Para garantir uma medição milimétrica precisa e padronizada, siga estas 2 regras biomecânicas:'
-              : 'Per garantire una misurazione millimetrica precisa e standardizzata, segui queste 2 regole biomeccaniche:'}
-          </Text>
+          <Text style={styles.screenHeading}>{copy.rulesHeading}</Text>
+          <Text style={styles.screenSubheading}>{copy.rulesSubheading}</Text>
 
           {/* Regra 1 */}
           <View style={styles.ruleCard}>
@@ -149,14 +198,8 @@ export const BaselineEvaluationScreen: React.FC = () => {
               <Text style={styles.ruleNumber}>1</Text>
             </View>
             <View style={styles.ruleTextContent}>
-              <Text style={styles.ruleTitle}>
-                {isPt ? 'Mãos sempre firmes na cintura' : 'Mani sempre salde sui fianchi'}
-              </Text>
-              <Text style={styles.ruleDescription}>
-                {isPt
-                  ? 'Mantenha as mãos apoiadas na cintura durante todo o teste. Isso isola o impulso dos braços, medindo 100% da potência real das pernas.'
-                  : 'Mantieni le mani appoggiate sui fianchi per l\'intera durata del test. Questo esclude la spinta delle braccia, isolando al 100% la reale potenza delle gambe.'}
-              </Text>
+              <Text style={styles.ruleTitle}>{copy.rule1Title}</Text>
+              <Text style={styles.ruleDescription}>{copy.rule1Desc}</Text>
             </View>
           </View>
 
@@ -166,14 +209,8 @@ export const BaselineEvaluationScreen: React.FC = () => {
               <Text style={styles.ruleNumber}>2</Text>
             </View>
             <View style={styles.ruleTextContent}>
-              <Text style={styles.ruleTitle}>
-                {isPt ? 'Joelhos e pernas estendidos no voo' : 'Ginocchia e gambe distese in volo'}
-              </Text>
-              <Text style={styles.ruleDescription}>
-                {isPt
-                  ? 'Empurre com os tornozelos e mantenha as pernas estendidas no ar até a aterrissagem. Dobrar os joelhos no ar altera o tempo de voo real.'
-                  : 'Spingi con le caviglie e mantieni le gambe perfettamente distese in volo fino all\'atterraggio. Flettere le ginocchia in aria altera il tempo di volo reale.'}
-              </Text>
+              <Text style={styles.ruleTitle}>{copy.rule2Title}</Text>
+              <Text style={styles.ruleDescription}>{copy.rule2Desc}</Text>
             </View>
           </View>
 
@@ -182,24 +219,18 @@ export const BaselineEvaluationScreen: React.FC = () => {
 
           {/* Sequência do Teste */}
           <View style={styles.sequenceCard}>
-            <Text style={styles.sequenceTitle}>
-              {isPt ? 'SEQUÊNCIA DO TESTE:' : 'SEQUENZA DEL TEST:'}
-            </Text>
+            <Text style={styles.sequenceTitle}>{copy.sequenceTitle}</Text>
             <View style={styles.sequenceRow}>
               <View style={styles.sequenceBadge}>
-                <Text style={styles.sequenceBadgeLabel}>{isPt ? 'FASE 1' : 'FASE 1'}</Text>
-                <Text style={styles.sequenceBadgeName}>{isPt ? '3x Saltos CMJ' : '3x Salti CMJ'}</Text>
-                <Text style={styles.sequenceBadgeSub}>
-                  {isPt ? 'Com contramovimento rápido' : 'Con contromovimento rapido'}
-                </Text>
+                <Text style={styles.sequenceBadgeLabel}>{copy.phase1}</Text>
+                <Text style={styles.sequenceBadgeName}>{copy.cmjName}</Text>
+                <Text style={styles.sequenceBadgeSub}>{copy.cmjSub}</Text>
               </View>
               <ArrowRight size={18} color="#64748B" />
               <View style={styles.sequenceBadge}>
-                <Text style={styles.sequenceBadgeLabel}>{isPt ? 'FASE 2' : 'FASE 2'}</Text>
-                <Text style={styles.sequenceBadgeName}>{isPt ? '3x Saltos SJ' : '3x Salti SJ'}</Text>
-                <Text style={styles.sequenceBadgeSub}>
-                  {isPt ? 'Parado a 90° por 2s antes de saltar' : 'Fermo a 90° per 2s prima di saltare'}
-                </Text>
+                <Text style={styles.sequenceBadgeLabel}>{copy.phase2}</Text>
+                <Text style={styles.sequenceBadgeName}>{copy.sjName}</Text>
+                <Text style={styles.sequenceBadgeSub}>{copy.sjSub}</Text>
               </View>
             </View>
           </View>
@@ -210,9 +241,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
             onPress={() => setPhase('camera_test')}
             activeOpacity={0.88}
           >
-            <Text style={styles.mainActionBtnText}>
-              {isPt ? 'INICIAR TESTES DE SALTO (CMJ & SJ)' : 'INIZIA TEST DI SALTO (CMJ & SJ)'}
-            </Text>
+            <Text style={styles.mainActionBtnText}>{copy.startTestsBtn}</Text>
             <ArrowRight size={18} color="#000000" strokeWidth={3} />
           </TouchableOpacity>
         </ScrollView>
@@ -221,6 +250,45 @@ export const BaselineEvaluationScreen: React.FC = () => {
       {/* ── FASE 2: TESTE COM CÂMERA REAL EM 240FPS & SCRUBBER REAL ── */}
       {phase === 'camera_test' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Header com Logo, Botão Voltar e Progresso */}
+          <View style={styles.topHeader}>
+            <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <TouchableOpacity
+                onPress={handleGoBack}
+                style={styles.backBtn}
+                activeOpacity={0.8}
+              >
+                <ArrowLeft size={16} color="#94A3B8" />
+                <Text style={styles.backBtnText}>{copy.back}</Text>
+              </TouchableOpacity>
+              <VertiCamLogo size="large" />
+              <View style={{ width: 64 }} />
+            </View>
+
+            {/* Barra de Progresso Didática */}
+            {!userProfile?.hasCompletedInitialEvaluation ? (
+              <View style={{ width: '100%', marginTop: 14, gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6 }}>
+                    {copy.step4Of4}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>
+                    {copy.cameraEvalLabel}
+                  </Text>
+                </View>
+                <View style={{ height: 6, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: '100%', backgroundColor: Colors.primary, borderRadius: 3 }} />
+                </View>
+              </View>
+            ) : (
+              <View style={{ width: '100%', marginTop: 10 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6, textAlign: 'center' }}>
+                  {copy.officialEvalLabel}
+                </Text>
+              </View>
+            )}
+          </View>
+
           <RealJumpCamera
             key={`${currentJumpType}-${currentAttempt}`}
             jumpType={currentJumpType}
@@ -228,50 +296,43 @@ export const BaselineEvaluationScreen: React.FC = () => {
             totalAttempts={3}
             onJumpConfirmed={handleJumpRecorded}
             onBatchJumpsConfirmed={handleBatchJumpsRecorded}
+            onBack={handleGoBack}
           />
         </ScrollView>
       )}
 
-      {/* ── FASE 4: RESULTADOS & LINHA DE BASE LOTURCO ── */}
+      {/* ── FASE 4: RESULTADOS & LINHA DE BASE ── */}
       {phase === 'results' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.topBadge}>
             <Sparkles size={12} color="#10B981" />
             <Text style={[styles.topBadgeText, { color: '#10B981' }]}>
-              {isPt ? 'AVALIAÇÃO CONCLUÍDA' : 'VALUTAZIONE COMPLETATA'}
+              {copy.evalCompleted}
             </Text>
           </View>
 
-          <Text style={styles.screenHeading}>
-            {isPt ? 'Sua Baseline Neuromuscular' : 'La Tua Baseline Neuromuscolare'}
-          </Text>
-          <Text style={styles.screenSubheading}>
-            {isPt
-              ? 'Perfil validado pelo teste de dupla curva (CMJ vs SJ) do Prof. Dr. Irineu Loturco.'
-              : 'Profilo validato tramite il test a doppia curva (CMJ vs SJ) del Prof. Dott. Irineu Loturco.'}
-          </Text>
+          <Text style={styles.screenHeading}>{copy.baselineHeading}</Text>
+          <Text style={styles.screenSubheading}>{copy.baselineSub}</Text>
 
           {/* Grid Resultados CMJ e SJ */}
           <View style={styles.resultsGrid}>
             <View style={styles.resultMetricBox}>
-              <Text style={styles.resultMetricLabel}>{isPt ? 'MÉDIA CMJ (Elástico)' : 'MEDIA CMJ (Elastico)'}</Text>
-              <Text style={styles.resultMetricValue}>{avgCmj} <Text style={{ fontSize: 16 }}>cm</Text></Text>
-              <Text style={styles.resultMetricSub}>{isPt ? '3 tentativas registradas' : '3 tentativi registrati'}</Text>
+              <Text style={styles.resultMetricLabel}>{copy.bestCmjLabel}</Text>
+              <Text style={styles.resultMetricValue}>{bestCmj} <Text style={{ fontSize: 16 }}>cm</Text></Text>
+              <Text style={styles.resultMetricSub}>{copy.bestOf3}</Text>
             </View>
 
             <View style={styles.resultMetricBox}>
-              <Text style={styles.resultMetricLabel}>{isPt ? 'MÉDIA SJ (Concêntrico)' : 'MEDIA SJ (Concentrico)'}</Text>
-              <Text style={styles.resultMetricValue}>{avgSj} <Text style={{ fontSize: 16 }}>cm</Text></Text>
-              <Text style={styles.resultMetricSub}>{isPt ? '3 tentativas registradas' : '3 tentativi registrati'}</Text>
+              <Text style={styles.resultMetricLabel}>{copy.bestSjLabel}</Text>
+              <Text style={styles.resultMetricValue}>{bestSj} <Text style={{ fontSize: 16 }}>cm</Text></Text>
+              <Text style={styles.resultMetricSub}>{copy.bestOf3}</Text>
             </View>
           </View>
 
           {/* Índice EUR */}
           <View style={styles.eurCard}>
             <View style={styles.eurHeaderRow}>
-              <Text style={styles.eurCardTitle}>
-                {isPt ? 'Índice EUR (Utilização Elástica)' : 'Indice EUR (Utilizzo Elastico)'}
-              </Text>
+              <Text style={styles.eurCardTitle}>{copy.eurCardTitle}</Text>
               <View style={styles.eurBadge}>
                 <Text style={styles.eurBadgeValue}>{eurRatio.toFixed(2)}</Text>
               </View>
@@ -283,15 +344,9 @@ export const BaselineEvaluationScreen: React.FC = () => {
           <View style={styles.nextEvalCard}>
             <View style={styles.nextEvalHeader}>
               <Calendar size={18} color={Colors.primary} />
-              <Text style={styles.nextEvalTitle}>
-                {isPt ? 'Próxima Avaliação: em 30 dias' : 'Prossima Valutazione: tra 30 giorni'}
-              </Text>
+              <Text style={styles.nextEvalTitle}>{copy.nextEvalTitle}</Text>
             </View>
-            <Text style={styles.nextEvalText}>
-              {isPt
-                ? 'O sistema nervoso central precisa de 4 semanas de treinos balísticos e recuperação para consolidar os ganhos de impulsão antes do próximo teste oficial.'
-                : 'Il sistema nervoso centrale necessita di 4 settimane di allenamenti balistici e recupero per consolidare i guadagni di elevazione prima del prossimo test ufficiale.'}
-            </Text>
+            <Text style={styles.nextEvalText}>{copy.nextEvalDesc}</Text>
           </View>
 
           {/* Botão Único Final */}
@@ -300,9 +355,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
             onPress={() => navigate('Dashboard')}
             activeOpacity={0.88}
           >
-            <Text style={styles.mainActionBtnText}>
-              {isPt ? 'VER MEU PLANO DE TREINOS' : 'VEDI IL MIO PIANO DI ALLENAMENTO'}
-            </Text>
+            <Text style={styles.mainActionBtnText}>{copy.viewPlanBtn}</Text>
             <ArrowRight size={20} color="#000000" strokeWidth={3} />
           </TouchableOpacity>
         </ScrollView>
@@ -314,7 +367,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#05070F',
+    backgroundColor: '#070709',
   },
   scrollContent: {
     padding: 16,
@@ -324,17 +377,37 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 16,
   },
+  topHeader: {
+    alignItems: 'center',
+    textAlign: 'center',
+    paddingTop: 6,
+    marginBottom: 8,
+    width: '100%',
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    minWidth: 64,
+  },
+  backBtnText: {
+    color: '#94A3B8',
+    fontSize: 13,
+    fontWeight: '700',
+  },
   topBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(255, 30, 39, 0.1)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
   },
   topBadgeText: {
     color: Colors.primary,
@@ -357,7 +430,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 14,
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -391,11 +464,11 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   sequenceCard: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
+    borderColor: 'rgba(255, 30, 39, 0.2)',
     gap: 10,
   },
   sequenceTitle: {
@@ -412,7 +485,7 @@ const styles = StyleSheet.create({
   },
   sequenceBadge: {
     flex: 1,
-    backgroundColor: '#090D1A',
+    backgroundColor: '#0C0C10',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -458,7 +531,7 @@ const styles = StyleSheet.create({
 
   // Aquecimento
   warmupProgressCard: {
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
@@ -484,7 +557,7 @@ const styles = StyleSheet.create({
   restTimerBox: {
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(255, 30, 39, 0.08)',
     padding: 16,
     borderRadius: 14,
     width: '100%',
@@ -537,7 +610,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
@@ -685,11 +758,11 @@ const styles = StyleSheet.create({
   scrubberCard: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(255, 30, 39, 0.3)',
     gap: 16,
   },
   scrubberHeader: {
@@ -710,7 +783,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     padding: 12,
     borderRadius: 12,
   },
@@ -750,7 +823,7 @@ const styles = StyleSheet.create({
   },
   resultMetricBox: {
     flex: 1,
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -773,11 +846,11 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   eurCard: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181D',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(255, 30, 39, 0.25)',
     gap: 8,
   },
   eurHeaderRow: {
@@ -791,7 +864,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   eurBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    backgroundColor: 'rgba(255, 30, 39, 0.15)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -809,7 +882,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   nextEvalCard: {
-    backgroundColor: '#0D111F',
+    backgroundColor: '#121216',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,

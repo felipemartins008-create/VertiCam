@@ -11,6 +11,18 @@ import { INITIAL_USER_PROFILE, WORKOUT_MODULES } from '../data/mockData';
 import { JumpService, AuthService } from '../services/supabase';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { getLanguage, setLanguage as setI18nLanguage, SupportedLanguage, subscribeLanguageChange } from '../services/i18n';
+import { OfficialEvaluationRecord, TrainingSupabaseService } from '../services/trainingSupabaseService';
+import { classifyEurProfile, classifyExperienceStage } from '../services/trainingEngine';
+import {
+  AdaptiveStrategyCode,
+  AdaptiveStrategyService,
+  MonthlyForensicAuditResult,
+} from '../services/adaptiveStrategyEngine';
+import {
+  clearEvalDraft,
+  loadEvalDraft,
+  loadWorkoutDraft,
+} from '../utils/sessionDraftStorage';
 
 export type ScreenName =
   | 'Welcome'
@@ -45,6 +57,11 @@ interface AppContextType {
   dashboardTab: 'workouts' | 'evaluations' | 'profile';
   userProfile: UserProfile;
   jumpHistory: JumpTestResult[];
+  officialEvaluations: OfficialEvaluationRecord[];
+  isRecalibratingEvaluation: boolean;
+  completedSessionsCount: number;
+  activeStrategy: AdaptiveStrategyCode;
+  latestAudit: MonthlyForensicAuditResult | null;
   latestJumpResult: JumpTestResult | null;
   activeWorkoutModule: WorkoutModule | null;
   isSubscribed: boolean;
@@ -55,10 +72,14 @@ interface AppContextType {
   updateProfile: (profile: Partial<UserProfile>) => Promise<void>;
   updateBaseline: (baseline: Partial<AthleteBaseline>) => void;
   saveNewJump: (flightTimeSec: number, standingReachCm?: number, videoUri?: string) => Promise<JumpTestResult>;
+  saveOfficialEvaluation: (cmjAttempts: number[], sjAttempts: number[], isRecalibration?: boolean) => Promise<OfficialEvaluationRecord>;
+  startRecalibration: () => void;
+  incrementCompletedSessions: () => Promise<void>;
   setSubscribed: (status: boolean) => void;
   startWorkout: (module: WorkoutModule) => void;
   runDailyCheckin: (dailyCMJHeightCm: number) => PrescriptionOutput;
   reloadUserData: () => Promise<{ profile: UserProfile | null; history: JumpTestResult[] }>;
+  seedDemoJumpHistory: () => void;
   language: SupportedLanguage;
   setLanguage: (lang: SupportedLanguage) => void;
 }
@@ -70,6 +91,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dashboardTab, setDashboardTab] = useState<'workouts' | 'evaluations' | 'profile'>('workouts');
   const [userProfile, setUserProfile] = useState<UserProfile>(INITIAL_USER_PROFILE);
   const [jumpHistory, setJumpHistory] = useState<JumpTestResult[]>([]);
+  const [officialEvaluations, setOfficialEvaluations] = useState<OfficialEvaluationRecord[]>([]);
+  const [isRecalibratingEvaluation, setIsRecalibratingEvaluation] = useState<boolean>(false);
+  const [completedSessionsCount, setCompletedSessionsCount] = useState<number>(0);
+  const [activeStrategy, setActiveStrategy] = useState<AdaptiveStrategyCode>('opl_standard');
+  const [latestAudit, setLatestAudit] = useState<MonthlyForensicAuditResult | null>(null);
   const [latestJumpResult, setLatestJumpResult] = useState<JumpTestResult | null>(null);
   const [activeWorkoutModule, setActiveWorkoutModule] = useState<WorkoutModule | null>(null);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
@@ -85,10 +111,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const params = new URLSearchParams(window.location.search);
         const isPaymentSuccess = params.get('payment') === 'success' || !!params.get('session_id') || params.get('activate') === 'true';
+        const savedScreen = window.localStorage?.getItem('verticam_active_screen');
         if (isPaymentSuccess) {
           setIsSubscribed(true);
           setCurrentScreen('ActivateAccount');
-        } else if (params.get('dashboard') === 'true' || params.get('test') === 'true') {
+        } else if (savedScreen === 'LoturcoWorkout' && loadWorkoutDraft()) {
+          // Restaura treino em andamento se o celular recarregou a aba ao abrir a câmera
+          setIsSubscribed(true);
+          setCurrentScreen('LoturcoWorkout');
+        } else if (savedScreen === 'BaselineEvaluation' && loadEvalDraft()) {
+          // Restaura avaliação oficial CMJ/SJ se o celular recarregou a aba ao gravar vídeo
+          const evalDraft = loadEvalDraft();
+          setIsSubscribed(true);
+          if (evalDraft?.isRecalibrating) {
+            setIsRecalibratingEvaluation(true);
+          }
+          setCurrentScreen('BaselineEvaluation');
+        } else if (
+          params.get('dashboard') === 'true' ||
+          params.get('test') === 'true' ||
+          params.get('app') === 'true' ||
+          params.get('mobile') === 'true' ||
+          savedScreen === 'Dashboard' ||
+          savedScreen === 'LoturcoWorkout' ||
+          savedScreen === 'BaselineEvaluation'
+        ) {
           setIsSubscribed(true);
           setCurrentScreen('Dashboard');
         }
@@ -141,16 +188,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }));
         }
 
-        // 2. Carrega perfil do banco (se existir)
+        // 2. Carrega perfil do banco (se existir) + restaura estratégia ativa, expiração e contagem de sessões
         const profile = await JumpService.getUserProfile();
         if (profile) {
           setUserProfile(profile);
+          if (profile.completedSessionsCount != null) {
+            setCompletedSessionsCount(profile.completedSessionsCount);
+          }
+          const resolvedStrat = AdaptiveStrategyService.resolveEffectiveStrategy(
+            profile.activeStrategy,
+            profile.strategyExpiresAt
+          );
+          setActiveStrategy(resolvedStrat);
         }
 
-        // 3. Carrega histórico de saltos do banco
-        const history = await JumpService.getJumpHistory();
+        // 3. Carrega histórico de saltos, avaliações oficiais, última auditoria e reenvia fila offline
+        const [history, evals, savedAudit] = await Promise.all([
+          JumpService.getJumpHistory(),
+          TrainingSupabaseService.getOfficialEvaluations(),
+          AdaptiveStrategyService.getLatestAdaptationAudit(),
+          TrainingSupabaseService.flushPendingSets(),
+        ]);
         setJumpHistory(history);
+        setOfficialEvaluations(evals);
+        if (savedAudit) setLatestAudit(savedAudit);
         applyLoadedData(profile, history);
+        if (evals.length > 0) {
+          const lastEval = evals[evals.length - 1];
+          setAthleteBaseline((prev) => ({
+            ...prev,
+            baseline_cmj_height: lastEval.cmjBestCm,
+            baseline_sj_height: lastEval.sjBestCm,
+            eur_ratio: lastEval.eurRatio,
+          }));
+        }
       } catch (e) {
         console.warn('Aviso: Erro silencioso ao inicializar dados:', e);
       }
@@ -214,6 +285,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const navigate = (screen: ScreenName) => {
     setCurrentScreen(screen);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.localStorage?.setItem('verticam_active_screen', screen);
+      } catch (e) {}
+    }
   };
 
   const updateProfile = async (partial: Partial<UserProfile>) => {
@@ -287,6 +363,138 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentScreen('WorkoutPlayer');
   };
 
+  const saveOfficialEvaluation = async (
+    cmjAttempts: number[],
+    sjAttempts: number[],
+    isRecalibration?: boolean
+  ): Promise<OfficialEvaluationRecord> => {
+    const useRecal = isRecalibration ?? isRecalibratingEvaluation;
+    const saved = await TrainingSupabaseService.saveOfficialEvaluation({
+      cmjAttemptsCm: cmjAttempts,
+      sjAttemptsCm: sjAttempts,
+      isRecalibration: useRecal,
+    });
+
+    const prevEval = officialEvaluations.length > 0
+      ? officialEvaluations[officialEvaluations.length - 1]
+      : null;
+
+    setOfficialEvaluations((prev) =>
+      useRecal && prev.length > 0 ? [...prev.slice(0, -1), saved] : [...prev, saved]
+    );
+    setIsRecalibratingEvaluation(false);
+    updateBaseline({
+      baseline_cmj_height: saved.cmjBestCm,
+      baseline_sj_height: saved.sjBestCm,
+      eur_ratio: saved.eurRatio,
+    });
+
+    // Roda Auditoria Forense dos últimos 30 dias automaticamente quando há avaliação anterior (e não é recalibração)
+    if (!useRecal && prevEval) {
+      const audit = await AdaptiveStrategyService.runAndPersistMonthlyAudit({
+        prevEval,
+        currEval: saved,
+        stage: classifyExperienceStage(completedSessionsCount),
+        language,
+      });
+      if (audit) {
+        setLatestAudit(audit);
+        setActiveStrategy(audit.nextStrategy);
+      }
+    }
+
+    return saved;
+  };
+
+  const startRecalibration = () => {
+    clearEvalDraft();
+    setIsRecalibratingEvaluation(true);
+    navigate('BaselineEvaluation');
+  };
+
+  const incrementCompletedSessions = async () => {
+    const nextCount = completedSessionsCount + 1;
+    setCompletedSessionsCount(nextCount);
+    setUserProfile((prev) => ({
+      ...prev,
+      completedSessionsCount: nextCount,
+      lastSessionCompletedAt: new Date().toISOString(),
+    }));
+
+    // Microauditoria automática a cada 8 sessões (caso o atleta atrase a reavaliação oficial de 30 dias)
+    const microAudit = await AdaptiveStrategyService.runMicroAuditIfDue({
+      completedSessionsCount: nextCount,
+      baselineCmjCm: athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || 38,
+      baselineSjCm: athleteBaseline.baseline_sj_height || 34,
+      eurRatio: athleteBaseline.eur_ratio || 1.12,
+      stage: classifyExperienceStage(nextCount),
+      language,
+    });
+    if (microAudit) {
+      setLatestAudit(microAudit);
+      setActiveStrategy(microAudit.nextStrategy);
+    }
+  };
+
+  const seedDemoJumpHistory = () => {
+    const heights = [
+      32.4, 33.1, 32.8, 34.0, 34.6,
+      35.2, 34.9, 36.1, 36.8, 37.5,
+      37.2, 38.4, 39.6, 40.5, 41.8,
+    ];
+    const sjHeights = [
+      29.8, 30.2, 30.1, 31.0, 31.4,
+      31.9, 31.7, 32.5, 33.0, 33.4,
+      33.2, 34.1, 34.9, 35.6, 36.4,
+    ];
+    const now = new Date();
+    let bestSoFar = 0;
+    const demoHistory: JumpTestResult[] = heights.map((h, idx) => {
+      const daysAgo = (heights.length - 1 - idx) * 30;
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const flightSec = Math.round(Math.sqrt((8 * (h / 100)) / 9.80665) * 1000) / 1000;
+      const isRecord = h > bestSoFar;
+      if (h > bestSoFar) bestSoFar = h;
+      return {
+        id: `demo-jump-${idx + 1}`,
+        flightTimeSeconds: flightSec,
+        jumpHeightCm: h,
+        standingReachCm: 235,
+        attackReachCm: Math.round((235 + h) * 10) / 10,
+        date: iso,
+        isRecord,
+      };
+    });
+
+    const demoOfficialEvals: OfficialEvaluationRecord[] = heights.map((cmj, idx) => {
+      const sj = sjHeights[idx];
+      const eur = Math.round((cmj / sj) * 100) / 100;
+      return {
+        id: `demo-eval-${idx + 1}`,
+        evaluatedAt: demoHistory[idx].date,
+        cmjBestCm: cmj,
+        sjBestCm: sj,
+        eurRatio: eur,
+        eurProfile: classifyEurProfile(eur),
+        cmjAttemptsCm: [Number((cmj - 0.8).toFixed(1)), cmj, Number((cmj - 0.4).toFixed(1))],
+        sjAttemptsCm: [Number((sj - 0.6).toFixed(1)), sj, Number((sj - 0.3).toFixed(1))],
+        cmjFlightSec: demoHistory[idx].flightTimeSeconds,
+        sjFlightSec: Math.round(Math.sqrt((8 * (sj / 100)) / 9.80665) * 1000) / 1000,
+      };
+    });
+
+    setJumpHistory(demoHistory);
+    setOfficialEvaluations(demoOfficialEvals);
+    setCompletedSessionsCount(12);
+    setLatestJumpResult(demoHistory[demoHistory.length - 1]);
+    updateBaseline({
+      baseline_cmj_height: heights[heights.length - 1],
+      baseline_sj_height: sjHeights[sjHeights.length - 1],
+      eur_ratio: Number((heights[heights.length - 1] / sjHeights[sjHeights.length - 1]).toFixed(2)),
+    });
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -294,6 +502,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         dashboardTab,
         userProfile,
         jumpHistory,
+        officialEvaluations,
+        isRecalibratingEvaluation,
+        completedSessionsCount,
+        activeStrategy,
+        latestAudit,
         latestJumpResult,
         activeWorkoutModule,
         isSubscribed,
@@ -304,10 +517,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProfile,
         updateBaseline,
         saveNewJump,
+        saveOfficialEvaluation,
+        startRecalibration,
+        incrementCompletedSessions,
         setSubscribed: setSubscribedStatus,
         startWorkout,
         runDailyCheckin,
         reloadUserData,
+        seedDemoJumpHistory,
         language,
         setLanguage: handleSetLanguage,
       }}
