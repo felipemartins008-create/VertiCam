@@ -232,7 +232,7 @@ export const AuthService = {
             user: {
               id: data.user.id,
               email: data.user.email,
-              fullName: data.user.user_metadata?.full_name || 'Felipe Martins',
+              fullName: data.user.user_metadata?.full_name || 'Atleta VertiCam',
               isSubscribed: true,
             },
           };
@@ -243,19 +243,6 @@ export const AuthService = {
       } catch (err: any) {
         console.warn('Supabase auth network issue:', err);
       }
-    }
-
-    // 2. Conta Master VIP Offline Garantida
-    if (cleanEmail === 'felipemartins008@gmail.com' && cleanPassword === 'house123') {
-      return {
-        success: true,
-        user: {
-          id: '06107c1a-5c29-496e-8b7b-cee3ae881772',
-          email: 'felipemartins008@gmail.com',
-          fullName: 'Felipe Martins',
-          isSubscribed: true,
-        },
-      };
     }
 
     return { success: false, error: 'Credenziali non valide. Riprova con email e password corrette.' };

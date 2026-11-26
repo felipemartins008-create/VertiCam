@@ -272,7 +272,7 @@ export const QuizScreen: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<'1_month' | '3_months' | '6_months'>('3_months');
   const [isCheckoutModalVisible, setIsCheckoutModalVisible] = useState<boolean>(false);
   const [isLoginModalVisible, setIsLoginModalVisible] = useState<boolean>(false);
-  const [loginEmail, setLoginEmail] = useState<string>('felipemartins008@gmail.com');
+  const [loginEmail, setLoginEmail] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [showLoginPassword, setShowLoginPassword] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -2701,7 +2701,7 @@ export const QuizScreen: React.FC = () => {
                 style={styles.loginInput}
                 value={loginEmail}
                 onChangeText={setLoginEmail}
-                placeholder="felipemartins008@gmail.com"
+                placeholder="atleta@email.com"
                 placeholderTextColor="#475569"
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -2753,13 +2753,10 @@ export const QuizScreen: React.FC = () => {
 
             <TouchableOpacity
               style={styles.loginSecondaryBtn}
-              onPress={() => {
-                setLoginEmail('felipemartins008@gmail.com');
-                setLoginPassword('house123');
-              }}
-              activeOpacity={0.7}
+              onPress={handleStartActivation}
+              activeOpacity={0.8}
             >
-              <Text style={styles.loginSecondaryBtnText}>⚡ Usa credenziali autorizzate (Felipe)</Text>
+              <Text style={styles.loginSecondaryBtnText}>Criar nova conta</Text>
             </TouchableOpacity>
           </View>
         </View>
