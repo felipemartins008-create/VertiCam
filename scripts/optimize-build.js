@@ -37,11 +37,19 @@ let html = fs.readFileSync(indexPath, 'utf8');
 // Set lang to it
 html = html.replace(/<html lang="[^"]*">/, '<html lang="it">');
 
-// Add performance head tags: instant dark background, preload LCP image
+// Lock mobile viewport so iOS Safari never auto-zooms on input focus or rapid taps
+const mobileViewport = '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />';
+if (/<meta name="viewport"[^>]*>/i.test(html)) {
+  html = html.replace(/<meta name="viewport"[^>]*>/i, mobileViewport);
+} else {
+  html = html.replace('</head>', `    ${mobileViewport}\n  </head>`);
+}
+
+// Add performance head tags: instant dark background, anti-zoom mobile rules, preload LCP image
 const preloadTags = [
-  '    <meta name="theme-color" content="#000000" />',
+  '    <meta name="theme-color" content="#07070A" />',
   '    <meta name="color-scheme" content="dark" />',
-  '    <style>html, body { background-color: #000000 !important; color: #FFFFFF; }</style>',
+  '    <style>html, body, #root { background-color: #07070A !important; color: #FFFFFF; touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } input, textarea, select { font-size: 16px !important; }</style>',
 ];
 
 if (proofAssetPath) {

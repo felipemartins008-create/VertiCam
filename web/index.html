@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>VertiCam - Vertical Jump Analysis</title>
   <meta name="description" content="Piattaforma di analisi biomeccanica del salto verticale, misurazione del tempo di volo e autoregolazione neuromuscolare dell'allenamento." />
-  <meta name="theme-color" content="#080C14" />
+  <meta name="theme-color" content="#07070A" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <style>
     * {
@@ -17,8 +17,14 @@
     html, body, #root {
       width: 100%;
       height: 100%;
-      background-color: #080C14;
+      background-color: #07070A;
       overflow: hidden;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-x: none;
+    }
+    input, textarea, select {
+      font-size: 16px !important;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

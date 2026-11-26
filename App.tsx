@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Platform,
   StatusBar,
@@ -48,6 +48,28 @@ const RootNavigator: React.FC = () => {
 
   // No desktop web, padrão é exibir a moldura mobile do smartphone
   const [useMobileFrame, setUseMobileFrame] = useState(true);
+
+  // Bloqueia zoom automático do iOS Safari ao tocar em campos ou botões
+  useEffect(() => {
+    if (!isWeb || typeof document === 'undefined') return;
+    const viewportContent =
+      'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+    let meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'viewport');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', viewportContent);
+
+    if (!document.getElementById('verticam-no-zoom-style')) {
+      const style = document.createElement('style');
+      style.id = 'verticam-no-zoom-style';
+      style.textContent =
+        'html, body, #root { touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } input, textarea, select { font-size: 16px !important; }';
+      document.head.appendChild(style);
+    }
+  }, []);
 
   const activateEvaluatedMode = async () => {
     if (!isCalibrated || jumpHistory.length < 2) {

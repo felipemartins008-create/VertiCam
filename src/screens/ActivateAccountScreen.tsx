@@ -812,7 +812,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     color: '#FAFAFA',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '500',
   },
   eyeBtn: {
