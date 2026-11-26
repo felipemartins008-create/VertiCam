@@ -49,10 +49,10 @@ export const ActivateAccountScreen: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
-  // Dados Biométricos essenciais para o motor VertiCam
-  const [weightKg, setWeightKg] = useState<string>('78');
-  const [heightCm, setHeightCm] = useState<string>('185');
-  const [legLengthCm, setLegLengthCm] = useState<string>('93');
+  // Dados Biométricos essenciais para o motor VertiCam (sempre começam vazios para o atleta preencher os reais)
+  const [weightKg, setWeightKg] = useState<string>('');
+  const [heightCm, setHeightCm] = useState<string>('');
+  const [legLengthCm, setLegLengthCm] = useState<string>('');
   const [position, setPosition] = useState<VolleyballPosition>('outside');
   const [equipment, setEquipment] = useState<'dumbbells' | 'barbell' | 'bodyweight'>('dumbbells');
   const [showLegHelp, setShowLegHelp] = useState<boolean>(false);
@@ -515,7 +515,7 @@ export const ActivateAccountScreen: React.FC = () => {
                       style={styles.input}
                       value={weightKg}
                       onChangeText={setWeightKg}
-                      placeholder="78"
+                      placeholder={isPt ? 'Ex: 78' : 'e.g. 78'}
                       placeholderTextColor="#52525B"
                       keyboardType="numeric"
                     />
@@ -530,7 +530,7 @@ export const ActivateAccountScreen: React.FC = () => {
                       style={styles.input}
                       value={heightCm}
                       onChangeText={setHeightCm}
-                      placeholder="185"
+                      placeholder={isPt ? 'Ex: 185' : 'e.g. 185'}
                       placeholderTextColor="#52525B"
                       keyboardType="numeric"
                     />
@@ -559,7 +559,7 @@ export const ActivateAccountScreen: React.FC = () => {
                     style={styles.input}
                     value={legLengthCm}
                     onChangeText={setLegLengthCm}
-                    placeholder="93"
+                    placeholder={isPt ? 'Ex: 93' : 'e.g. 93'}
                     placeholderTextColor="#52525B"
                     keyboardType="numeric"
                   />

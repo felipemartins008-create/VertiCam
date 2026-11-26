@@ -42,9 +42,11 @@ export const ProfileScreen: React.FC = () => {
 
   const [isEditingBiometrics, setIsEditingBiometrics] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
-  const [weight, setWeight] = useState<string>(String(userProfile.weightKg || 78));
-  const [height, setHeight] = useState<string>(String(userProfile.heightCm || 188));
-  const [legLength, setLegLength] = useState<string>(String(userProfile.legLengthCm || 94));
+  const [weight, setWeight] = useState<string>(userProfile.weightKg ? String(userProfile.weightKg) : '');
+  const [height, setHeight] = useState<string>(userProfile.heightCm ? String(userProfile.heightCm) : '');
+  const [legLength, setLegLength] = useState<string>(
+    userProfile.legLengthCm ? String(userProfile.legLengthCm) : ''
+  );
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
 
   const displayName = userProfile.fullName || copy.athleteFallback;
@@ -150,7 +152,14 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.sectionTitle}>{copy.biometricsTitle}</Text>
             </View>
             <TouchableOpacity
-              onPress={() => setIsEditingBiometrics(!isEditingBiometrics)}
+              onPress={() => {
+                if (!isEditingBiometrics) {
+                  setWeight(userProfile.weightKg ? String(userProfile.weightKg) : '');
+                  setHeight(userProfile.heightCm ? String(userProfile.heightCm) : '');
+                  setLegLength(userProfile.legLengthCm ? String(userProfile.legLengthCm) : '');
+                }
+                setIsEditingBiometrics(!isEditingBiometrics);
+              }}
               style={styles.editActionBtn}
               activeOpacity={0.75}
             >
@@ -213,8 +222,8 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.bioItem}>
                 <Weight size={15} color="#71717A" strokeWidth={2.2} />
                 <Text style={styles.bioValue}>
-                  {userProfile.weightKg || 78}
-                  <Text style={styles.bioUnit}> kg</Text>
+                  {userProfile.weightKg ? userProfile.weightKg : '--'}
+                  {userProfile.weightKg ? <Text style={styles.bioUnit}> kg</Text> : null}
                 </Text>
                 <Text style={styles.bioLabel}>{copy.weightShort}</Text>
               </View>
@@ -224,8 +233,8 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.bioItem}>
                 <Ruler size={15} color="#71717A" strokeWidth={2.2} />
                 <Text style={styles.bioValue}>
-                  {userProfile.heightCm || 188}
-                  <Text style={styles.bioUnit}> cm</Text>
+                  {userProfile.heightCm ? userProfile.heightCm : '--'}
+                  {userProfile.heightCm ? <Text style={styles.bioUnit}> cm</Text> : null}
                 </Text>
                 <Text style={styles.bioLabel}>{copy.heightShort}</Text>
               </View>
@@ -235,8 +244,8 @@ export const ProfileScreen: React.FC = () => {
               <View style={styles.bioItem}>
                 <Ruler size={15} color="#71717A" strokeWidth={2.2} />
                 <Text style={styles.bioValue}>
-                  {userProfile.legLengthCm || 94}
-                  <Text style={styles.bioUnit}> cm</Text>
+                  {userProfile.legLengthCm ? userProfile.legLengthCm : '--'}
+                  {userProfile.legLengthCm ? <Text style={styles.bioUnit}> cm</Text> : null}
                 </Text>
                 <Text style={styles.bioLabel}>{copy.legsShort}</Text>
               </View>
