@@ -19,6 +19,7 @@ import {
   MonthlyForensicAuditResult,
 } from '../services/adaptiveStrategyEngine';
 import {
+  clearAllLocalUserCaches,
   clearEvalDraft,
   loadEvalDraft,
   loadWorkoutDraft,
@@ -79,6 +80,7 @@ interface AppContextType {
   startWorkout: (module: WorkoutModule) => void;
   runDailyCheckin: (dailyCMJHeightCm: number) => PrescriptionOutput;
   reloadUserData: () => Promise<{ profile: UserProfile | null; history: JumpTestResult[] }>;
+  logout: () => Promise<void>;
   seedDemoJumpHistory: () => void;
   language: SupportedLanguage;
   setLanguage: (lang: SupportedLanguage) => void;
@@ -110,7 +112,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
-        const isPaymentSuccess = params.get('payment') === 'success' || !!params.get('session_id') || params.get('activate') === 'true';
+        const isPaymentSuccess =
+          params.get('payment') === 'success' ||
+          !!params.get('session_id') ||
+          params.get('activate') === 'true' ||
+          params.get('login') === 'true';
         const savedScreen = window.localStorage?.getItem('verticam_active_screen');
         if (isPaymentSuccess) {
           setIsSubscribed(true);
@@ -243,14 +249,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const reloadUserData = async (): Promise<{ profile: UserProfile | null; history: JumpTestResult[] }> => {
     try {
-      const profile = await JumpService.getUserProfile();
+      const [profile, history, evals, savedAudit] = await Promise.all([
+        JumpService.getUserProfile(),
+        JumpService.getJumpHistory(),
+        TrainingSupabaseService.getOfficialEvaluations(),
+        AdaptiveStrategyService.getLatestAdaptationAudit(),
+        TrainingSupabaseService.flushPendingSets(),
+      ]);
+
       if (profile) {
         setUserProfile(profile);
+        setCompletedSessionsCount(profile.completedSessionsCount ?? 0);
+        setActiveStrategy(
+          AdaptiveStrategyService.resolveEffectiveStrategy(
+            profile.activeStrategy,
+            profile.strategyExpiresAt
+          )
+        );
+      } else {
+        setUserProfile(INITIAL_USER_PROFILE);
+        setCompletedSessionsCount(0);
+        setActiveStrategy('opl_standard');
       }
-      const history = await JumpService.getJumpHistory();
-      setJumpHistory(history);
 
-      const baseCmj = profile?.initialJumpCm || (history.length > 0 ? history[0].jumpHeightCm : 0);
+      setJumpHistory(history);
+      setOfficialEvaluations(evals);
+      setLatestAudit(savedAudit);
+
+      const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
+      const baseCmj =
+        lastEval?.cmjBestCm ||
+        profile?.initialJumpCm ||
+        (history.length > 0 ? history[0].jumpHeightCm : 0);
+      const baseSj =
+        lastEval?.sjBestCm ||
+        (baseCmj > 0 ? Math.round((baseCmj / 1.08) * 10) / 10 : 0);
+      const eurRatio = lastEval?.eurRatio || (baseCmj > 0 ? 1.08 : 0);
+
       const nextBaseline: AthleteBaseline = {
         ...DEFAULT_BASELINE,
         user_weight: profile?.weightKg || 0,
@@ -258,8 +293,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user_leg_length_cm: profile?.legLengthCm,
         user_squat_1rm: profile?.squat1rmKg || 0,
         baseline_cmj_height: baseCmj,
-        baseline_sj_height: baseCmj > 0 ? Math.round((baseCmj / 1.08) * 10) / 10 : 0,
-        eur_ratio: baseCmj > 0 ? 1.08 : 0,
+        baseline_sj_height: baseSj,
+        eur_ratio: eurRatio,
       };
       setAthleteBaseline(nextBaseline);
 
@@ -281,6 +316,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Erro ao recarregar dados do usuário:', e);
       return { profile: null, history: [] };
     }
+  };
+
+  const logout = async (): Promise<void> => {
+    try {
+      await AuthService.signOut();
+    } catch {}
+    clearAllLocalUserCaches();
+    setUserProfile(INITIAL_USER_PROFILE);
+    setJumpHistory([]);
+    setOfficialEvaluations([]);
+    setIsRecalibratingEvaluation(false);
+    setCompletedSessionsCount(0);
+    setActiveStrategy('opl_standard');
+    setLatestAudit(null);
+    setLatestJumpResult(null);
+    setAthleteBaseline(DEFAULT_BASELINE);
+    setDailyPrescription(null);
+    setIsSubscribed(false);
+    setCurrentScreen('ActivateAccount');
   };
 
   const navigate = (screen: ScreenName) => {
@@ -524,6 +578,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         startWorkout,
         runDailyCheckin,
         reloadUserData,
+        logout,
         seedDemoJumpHistory,
         language,
         setLanguage: handleSetLanguage,

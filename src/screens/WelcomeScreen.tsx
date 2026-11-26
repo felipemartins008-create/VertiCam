@@ -152,7 +152,7 @@ export const WelcomeScreen: React.FC = () => {
 
             <TouchableOpacity
               style={styles.loginLink}
-              onPress={() => navigate('Dashboard')}
+              onPress={() => navigate('ActivateAccount')}
               activeOpacity={0.7}
             >
               <Text style={styles.loginLinkText}>{copy.alreadyHaveAccount}</Text>

@@ -13,120 +13,217 @@ import {
 import {
   Lock,
   Mail,
+  User,
   Eye,
   EyeOff,
   ArrowRight,
-  ShieldCheck,
   Check,
   Ruler,
   Weight,
   HelpCircle,
-  Activity,
-  Dumbbell,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { Colors } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { VolleyballPosition } from '../types';
 import { AuthService } from '../services/supabase';
+import { clearAllLocalUserCaches } from '../utils/sessionDraftStorage';
 
 export const ActivateAccountScreen: React.FC = () => {
-  const { navigate, setSubscribed, updateProfile, updateBaseline } = useApp();
+  const {
+    navigate,
+    setSubscribed,
+    updateProfile,
+    updateBaseline,
+    reloadUserData,
+    language,
+  } = useApp();
+  const isPt = language === 'pt';
 
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [step, setStep] = useState<'credentials' | 'biometrics'>('credentials');
 
-  // Step 1: Credenciais
+  // Credenciais
+  const [fullName, setFullName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
-  // Step 2: Dados Biométricos essenciais para Loturco
+  // Dados Biométricos essenciais para o motor VertiCam
   const [weightKg, setWeightKg] = useState<string>('78');
-  const [heightCm, setHeightCm] = useState<string>('188');
-  const [legLengthCm, setLegLengthCm] = useState<string>('94');
+  const [heightCm, setHeightCm] = useState<string>('185');
+  const [legLengthCm, setLegLengthCm] = useState<string>('93');
   const [position, setPosition] = useState<VolleyballPosition>('outside');
-  const [equipment, setEquipment] = useState<'dumbbells' | 'barbell' | 'weight_vest' | 'bodyweight'>('dumbbells');
+  const [equipment, setEquipment] = useState<'dumbbells' | 'barbell' | 'bodyweight'>('dumbbells');
   const [showLegHelp, setShowLegHelp] = useState<boolean>(false);
 
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
-  // Pré-carrega email da URL no ambiente Web
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const urlEmail = params.get('email') || params.get('customer_email') || params.get('prefilled_email');
-      if (urlEmail) {
-        setEmail(decodeURIComponent(urlEmail));
-      }
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlEmail =
+          params.get('email') || params.get('customer_email') || params.get('prefilled_email');
+        if (urlEmail) {
+          setEmail(decodeURIComponent(urlEmail));
+        }
+        if (params.get('login') === 'true') {
+          setMode('login');
+        }
+      } catch {}
     }
   }, []);
 
-  const handleCredentialsSubmit = () => {
+  const handleLoginSubmit = async () => {
     setErrorMessage(null);
+    setInfoMessage(null);
 
-    if (!email || !email.includes('@')) {
-      setErrorMessage('Inserisci un indirizzo email valido.');
+    if (!email.trim() || !email.includes('@')) {
+      setErrorMessage(isPt ? 'Digite um e-mail válido.' : 'Enter a valid email address.');
       return;
     }
-
     if (password.length < 6) {
-      setErrorMessage('La password deve contenere almeno 6 caratteri.');
+      setErrorMessage(
+        isPt ? 'A senha precisa ter pelo menos 6 caracteres.' : 'Password must be at least 6 characters.'
+      );
       return;
     }
 
+    setLoading(true);
+    try {
+      const authRes = await AuthService.signIn(email.trim(), password);
+      if (!authRes.success) {
+        setLoading(false);
+        setErrorMessage(
+          isPt
+            ? 'E-mail ou senha inválidos. Verifique seus dados ou crie uma conta.'
+            : 'Invalid email or password. Check your details or create an account.'
+        );
+        return;
+      }
+
+      clearAllLocalUserCaches();
+      setSubscribed(true);
+      await reloadUserData();
+      setLoading(false);
+      navigate('Dashboard');
+    } catch (err: any) {
+      setLoading(false);
+      setErrorMessage(err?.message || (isPt ? 'Erro ao entrar. Tente novamente.' : 'Sign-in failed. Try again.'));
+    }
+  };
+
+  const handleCredentialsNext = () => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    if (fullName.trim().length < 2) {
+      setErrorMessage(isPt ? 'Digite seu nome completo.' : 'Enter your full name.');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setErrorMessage(isPt ? 'Digite um e-mail válido.' : 'Enter a valid email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setErrorMessage(
+        isPt ? 'A senha deve ter pelo menos 6 caracteres.' : 'Password must be at least 6 characters.'
+      );
+      return;
+    }
     if (password !== confirmPassword) {
-      setErrorMessage('Le password non coincidono. Verifica e riprova.');
+      setErrorMessage(
+        isPt ? 'As senhas não conferem. Verifique e tente novamente.' : 'Passwords do not match.'
+      );
       return;
     }
 
-    // Passa al Passo 2 (Dati Biometrici)
     setStep('biometrics');
   };
 
-  const handleFinalSubmit = async () => {
+  const handleFinalSignupSubmit = async () => {
     setErrorMessage(null);
+    setInfoMessage(null);
 
     const weightNum = parseFloat(weightKg);
     const heightNum = parseFloat(heightCm);
     const legNum = parseFloat(legLengthCm);
 
     if (isNaN(weightNum) || weightNum < 40 || weightNum > 160) {
-      setErrorMessage('Inserisci un peso valido compreso tra 40 e 160 kg.');
+      setErrorMessage(isPt ? 'Informe um peso válido entre 40 e 160 kg.' : 'Enter a valid weight (40–160 kg).');
       return;
     }
-
     if (isNaN(heightNum) || heightNum < 140 || heightNum > 230) {
-      setErrorMessage('Inserisci un\'altezza valida compresa tra 140 e 230 cm.');
+      setErrorMessage(isPt ? 'Informe uma altura válida entre 140 e 230 cm.' : 'Enter a valid height (140–230 cm).');
       return;
     }
-
     if (isNaN(legNum) || legNum < 60 || legNum > 130) {
-      setErrorMessage('Inserisci una lunghezza delle gambe valida tra 60 e 130 cm.');
+      setErrorMessage(
+        isPt
+          ? 'Informe um comprimento de perna válido entre 60 e 130 cm.'
+          : 'Enter a valid leg length (60–130 cm).'
+      );
       return;
     }
 
     setLoading(true);
-
     try {
-      // 1. Registro do novo atleta no Supabase Oficial
-      const authResult = await AuthService.signUp(email.trim(), password);
-      if (!authResult.success && authResult.error && !authResult.error.includes('already registered')) {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = fullName.trim();
+
+      const authResult = await AuthService.signUp(cleanEmail, password, cleanName);
+
+      if (!authResult.success) {
+        const msg = authResult.error || '';
+        if (msg.toLowerCase().includes('already registered')) {
+          // Se o e-mail já existe, tenta autenticar com a mesma senha informada
+          const loginFallback = await AuthService.signIn(cleanEmail, password);
+          if (!loginFallback.success) {
+            setLoading(false);
+            setMode('login');
+            setStep('credentials');
+            setErrorMessage(
+              isPt
+                ? 'Este e-mail já tem conta cadastrada. Use a aba Entrar com sua senha.'
+                : 'This email is already registered. Sign in with your password.'
+            );
+            return;
+          }
+        } else {
+          setLoading(false);
+          setErrorMessage(msg || (isPt ? 'Erro ao criar conta.' : 'Error creating account.'));
+          return;
+        }
+      }
+
+      if (authResult.needsEmailConfirmation) {
         setLoading(false);
-        setErrorMessage(authResult.error);
+        setMode('login');
+        setStep('credentials');
+        setInfoMessage(
+          isPt
+            ? 'Conta criada! Confirme o link enviado no seu e-mail (ou desative "Confirm email" no Supabase Auth) e clique em Entrar.'
+            : 'Account created! Confirm the link sent to your email (or disable Confirm Email in Supabase Auth) and sign in.'
+        );
         return;
       }
 
-      // 2. Salva no perfil do atleta e na linha de base
+      // Garante isolamento total do novo usuário
+      clearAllLocalUserCaches();
+
       await updateProfile({
-        email: email.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
         weightKg: weightNum,
         heightCm: heightNum,
         legLengthCm: legNum,
-        position: position,
+        position,
         availableEquipment: equipment,
         isSubscribed: true,
+        hasCompletedInitialEvaluation: false,
       });
 
       updateBaseline({
@@ -136,32 +233,30 @@ export const ActivateAccountScreen: React.FC = () => {
       });
 
       setSubscribed(true);
-
-      // 3. Avanza al Tutorial di Onboarding
-      setTimeout(() => {
-        setLoading(false);
-        navigate('OnboardingTutorial');
-      }, 500);
+      await reloadUserData();
+      setLoading(false);
+      navigate('OnboardingTutorial');
     } catch (err: any) {
       setLoading(false);
-      setErrorMessage(err?.message || 'Si è verificato un errore durante il salvataggio. Riprova.');
+      setErrorMessage(
+        err?.message || (isPt ? 'Erro ao salvar perfil. Tente novamente.' : 'Error saving profile. Try again.')
+      );
     }
   };
 
   const positions: { id: VolleyballPosition; label: string }[] = [
-    { id: 'outside', label: 'Schiacciatore' },
-    { id: 'opposite', label: 'Opposto' },
-    { id: 'middle', label: 'Centrale' },
-    { id: 'setter', label: 'Palleggiatore' },
-    { id: 'libero', label: 'Libero' },
-    { id: 'beach', label: 'Beach Volley' },
+    { id: 'outside', label: isPt ? 'Ponteiro' : 'Outside Hitter' },
+    { id: 'opposite', label: isPt ? 'Oposto' : 'Opposite' },
+    { id: 'middle', label: isPt ? 'Central' : 'Middle Blocker' },
+    { id: 'setter', label: isPt ? 'Levantador' : 'Setter' },
+    { id: 'libero', label: isPt ? 'Líbero' : 'Libero' },
+    { id: 'beach', label: isPt ? 'Vôlei de Praia' : 'Beach Volley' },
   ];
 
-  const equipments: { id: 'dumbbells' | 'barbell' | 'weight_vest' | 'bodyweight'; label: string }[] = [
-    { id: 'dumbbells', label: 'Manubri / Pesi manuali' },
-    { id: 'barbell', label: 'Bilanciere con dischi' },
-    { id: 'weight_vest', label: 'Gilet zavorrato / Sovraccarico' },
-    { id: 'bodyweight', label: 'Corpo libero / Zavorre fai da te' },
+  const equipments: { id: 'dumbbells' | 'barbell' | 'bodyweight'; label: string }[] = [
+    { id: 'dumbbells', label: isPt ? 'Halteres (par)' : 'Dumbbells (pair)' },
+    { id: 'barbell', label: isPt ? 'Barra livre ou Smith' : 'Free barbell or Smith' },
+    { id: 'bodyweight', label: isPt ? 'Pesos caseiros (mochila / garrafas)' : 'Home weights (backpack / bottles)' },
   ];
 
   return (
@@ -180,274 +275,383 @@ export const ActivateAccountScreen: React.FC = () => {
             <VertiCamLogo size="medium" />
           </View>
 
-          {/* Indicador de Passos */}
-          <View style={styles.stepperRow}>
-            <View style={[styles.stepDot, styles.stepDotActive]}>
-              <Text style={styles.stepDotNumber}>1</Text>
-            </View>
-            <View style={[styles.stepLine, step === 'biometrics' && styles.stepLineActive]} />
-            <View style={[styles.stepDot, step === 'biometrics' && styles.stepDotActive]}>
-              <Text style={[styles.stepDotNumber, step !== 'biometrics' && styles.stepDotNumberInactive]}>2</Text>
-            </View>
+          {/* Alternador Criar Conta / Entrar */}
+          <View style={styles.modeToggleRow}>
+            <TouchableOpacity
+              style={[styles.modeTab, mode === 'signup' && styles.modeTabActive]}
+              onPress={() => {
+                setMode('signup');
+                setStep('credentials');
+                setErrorMessage(null);
+                setInfoMessage(null);
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
+                {isPt ? 'Criar Conta' : 'Create Account'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
+              onPress={() => {
+                setMode('login');
+                setErrorMessage(null);
+                setInfoMessage(null);
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
+                {isPt ? 'Entrar' : 'Sign In'}
+              </Text>
+            </TouchableOpacity>
           </View>
 
-          {step === 'credentials' ? (
-            <>
+          {infoMessage && (
+            <View style={styles.infoBox}>
+              <Text style={styles.infoText}>{infoMessage}</Text>
+            </View>
+          )}
+
+          {errorMessage && (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            </View>
+          )}
+
+          {/* ═══════════════════ MODO ENTRAR ═══════════════════ */}
+          {mode === 'login' ? (
+            <View style={styles.formSection}>
               <View style={styles.headerBox}>
-                <View style={styles.shieldPill}>
-                  <ShieldCheck size={14} color={Colors.primary} strokeWidth={2.5} />
-                  <Text style={styles.shieldPillText}>PAGAMENTO CONFERMATO</Text>
-                </View>
-                <Text style={styles.title}>Crea il tuo Accesso</Text>
+                <Text style={styles.title}>{isPt ? 'Acessar sua conta' : 'Sign in to VertiCam'}</Text>
                 <Text style={styles.subtitle}>
-                  Imposta la tua password per accedere a VertiCam Pro da qualsiasi smartphone o computer.
+                  {isPt
+                    ? 'Seus saltos, cargas OPL e evolução ficam sincronizados no seu perfil.'
+                    : 'Your jumps, OPL loads and progress stay synced to your profile.'}
                 </Text>
               </View>
 
-              {errorMessage && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{errorMessage}</Text>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'E-mail' : 'Email'}</Text>
+                <View style={styles.inputWrapper}>
+                  <Mail size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder="voce@exemplo.com"
+                    placeholderTextColor="#52525B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
                 </View>
-              )}
-
-              {/* Formulário de Credenciais */}
-              <View style={styles.formSection}>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Indirizzo Email</Text>
-                  <View style={styles.inputWrapper}>
-                    <Mail size={18} color="#64748B" style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      value={email}
-                      onChangeText={setEmail}
-                      placeholder="iltuonome@esempio.com"
-                      placeholderTextColor="#475569"
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Crea una Password</Text>
-                  <View style={styles.inputWrapper}>
-                    <Lock size={18} color="#64748B" style={styles.inputIcon} />
-                    <TextInput
-                      style={[styles.input, { paddingRight: 45 }]}
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="Minimo 6 caratteri"
-                      placeholderTextColor="#475569"
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    <TouchableOpacity
-                      style={styles.eyeBtn}
-                      onPress={() => setShowPassword(!showPassword)}
-                      activeOpacity={0.7}
-                    >
-                      {showPassword ? (
-                        <EyeOff size={18} color="#64748B" />
-                      ) : (
-                        <Eye size={18} color="#64748B" />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Conferma la Password</Text>
-                  <View style={styles.inputWrapper}>
-                    <Lock size={18} color="#64748B" style={styles.inputIcon} />
-                    <TextInput
-                      style={[styles.input, { paddingRight: 45 }]}
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      placeholder="Digita nuovamente la password"
-                      placeholderTextColor="#475569"
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.primaryBtn}
-                  onPress={handleCredentialsSubmit}
-                  activeOpacity={0.88}
-                >
-                  <Text style={styles.primaryBtnText}>Continua: Parametri Biometrici</Text>
-                  <ArrowRight size={18} color="#000000" strokeWidth={2.5} />
-                </TouchableOpacity>
               </View>
-            </>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'Senha' : 'Password'}</Text>
+                <View style={styles.inputWrapper}>
+                  <Lock size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={[styles.input, { paddingRight: 44 }]}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="••••••••"
+                    placeholderTextColor="#52525B"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeBtn}
+                    onPress={() => setShowPassword(!showPassword)}
+                    activeOpacity={0.7}
+                  >
+                    {showPassword ? <EyeOff size={16} color="#71717A" /> : <Eye size={16} color="#71717A" />}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
+                onPress={handleLoginSubmit}
+                disabled={loading}
+                activeOpacity={0.88}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Text style={styles.primaryBtnText}>{isPt ? 'ENTRAR NO APP' : 'SIGN IN'}</Text>
+                    <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : step === 'credentials' ? (
+            /* ═══════════════════ CRIAR CONTA — PASSO 1 ═══════════════════ */
+            <View style={styles.formSection}>
+              <View style={styles.stepperRow}>
+                <View style={[styles.stepRail, styles.stepRailActive]} />
+                <View style={styles.stepRail} />
+              </View>
+
+              <View style={styles.headerBox}>
+                <Text style={styles.title}>{isPt ? 'Criar perfil de atleta' : 'Create athlete profile'}</Text>
+                <Text style={styles.subtitle}>
+                  {isPt
+                    ? 'Cada atleta tem histórico, cargas e inteligência adaptativa 100% individuais.'
+                    : 'Every athlete gets fully isolated history, loads, and adaptive intelligence.'}
+                </Text>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'Nome Completo' : 'Full Name'}</Text>
+                <View style={styles.inputWrapper}>
+                  <User size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={fullName}
+                    onChangeText={setFullName}
+                    placeholder={isPt ? 'Seu nome' : 'Your name'}
+                    placeholderTextColor="#52525B"
+                    autoCapitalize="words"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'E-mail' : 'Email'}</Text>
+                <View style={styles.inputWrapper}>
+                  <Mail size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder="voce@exemplo.com"
+                    placeholderTextColor="#52525B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'Criar Senha' : 'Create Password'}</Text>
+                <View style={styles.inputWrapper}>
+                  <Lock size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={[styles.input, { paddingRight: 44 }]}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder={isPt ? 'Mínimo 6 caracteres' : 'Min 6 characters'}
+                    placeholderTextColor="#52525B"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    style={styles.eyeBtn}
+                    onPress={() => setShowPassword(!showPassword)}
+                    activeOpacity={0.7}
+                  >
+                    {showPassword ? <EyeOff size={16} color="#71717A" /> : <Eye size={16} color="#71717A" />}
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'Confirmar Senha' : 'Confirm Password'}</Text>
+                <View style={styles.inputWrapper}>
+                  <Lock size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    placeholder={isPt ? 'Repita a senha' : 'Re-enter password'}
+                    placeholderTextColor="#52525B"
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={handleCredentialsNext}
+                activeOpacity={0.88}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {isPt ? 'CONTINUAR: BIOMETRIA' : 'CONTINUE: BIOMETRICS'}
+                </Text>
+                <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
           ) : (
-            <>
-              {/* PASSO 2: DADOS BIOMÉTRICOS */}
+            /* ═══════════════════ CRIAR CONTA — PASSO 2 (BIOMETRIA) ═══════════════════ */
+            <View style={styles.formSection}>
+              <View style={styles.stepperRow}>
+                <View style={[styles.stepRail, styles.stepRailDone]} />
+                <View style={[styles.stepRail, styles.stepRailActive]} />
+              </View>
+
               <View style={styles.headerBox}>
-                <View style={[styles.shieldPill, { backgroundColor: 'rgba(255, 30, 39, 0.12)', borderColor: 'rgba(255, 30, 39, 0.3)' }]}>
-                  <Activity size={14} color={Colors.primary} strokeWidth={2.5} />
-                  <Text style={styles.shieldPillText}>PROTOCOLO VERTICAM</Text>
-                </View>
-                <Text style={styles.title}>Parametri Biometrici</Text>
+                <Text style={styles.title}>{isPt ? 'Seus dados biométricos' : 'Biometric profile'}</Text>
                 <Text style={styles.subtitle}>
-                  Questi dati sono essenziali per l'IA per calcolare con precisione la potenza meccanica (Watt) e prescrivere il sovraccarico esatto di salto.
+                  {isPt
+                    ? 'Usados para estimar sua carga inicial OPL e calibrar sua prescrição de impulsão.'
+                    : 'Used to estimate your initial OPL load and tailor your jump prescription.'}
                 </Text>
               </View>
 
-              {errorMessage && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{errorMessage}</Text>
-                </View>
-              )}
-
-              <View style={styles.formSection}>
-                {/* Peso e Altura em 2 colunas */}
-                <View style={styles.rowTwoCols}>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>Peso Corporeo (kg)</Text>
-                    <View style={styles.inputWrapper}>
-                      <Weight size={18} color="#64748B" style={styles.inputIcon} />
-                      <TextInput
-                        style={styles.input}
-                        value={weightKg}
-                        onChangeText={setWeightKg}
-                        placeholder="78"
-                        placeholderTextColor="#475569"
-                        keyboardType="numeric"
-                      />
-                    </View>
-                  </View>
-
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>Altezza (cm)</Text>
-                    <View style={styles.inputWrapper}>
-                      <Ruler size={18} color="#64748B" style={styles.inputIcon} />
-                      <TextInput
-                        style={styles.input}
-                        value={heightCm}
-                        onChangeText={setHeightCm}
-                        placeholder="188"
-                        placeholderTextColor="#475569"
-                        keyboardType="numeric"
-                      />
-                    </View>
-                  </View>
-                </View>
-
-                {/* Comprimento da Perna (Trocânter ao solo) */}
-                <View style={styles.inputGroup}>
-                  <View style={styles.labelWithHelp}>
-                    <Text style={styles.inputLabel}>Lunghezza Gamba (cm)</Text>
-                    <TouchableOpacity
-                      onPress={() => setShowLegHelp(!showLegHelp)}
-                      activeOpacity={0.7}
-                      style={styles.helpBtn}
-                    >
-                      <HelpCircle size={14} color={Colors.primary} />
-                      <Text style={styles.helpBtnText}>Come misurare?</Text>
-                    </TouchableOpacity>
-                  </View>
-
+              <View style={styles.rowTwoCols}>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.inputLabel}>{isPt ? 'Peso (kg)' : 'Weight (kg)'}</Text>
                   <View style={styles.inputWrapper}>
-                    <Ruler size={18} color="#64748B" style={styles.inputIcon} />
+                    <Weight size={16} color="#71717A" style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
-                      value={legLengthCm}
-                      onChangeText={setLegLengthCm}
-                      placeholder="94"
-                      placeholderTextColor="#475569"
+                      value={weightKg}
+                      onChangeText={setWeightKg}
+                      placeholder="78"
+                      placeholderTextColor="#52525B"
                       keyboardType="numeric"
                     />
                   </View>
-
-                  {showLegHelp && (
-                    <View style={styles.legHelpCard}>
-                      <Text style={styles.legHelpTitle}>📐 Medição Padrão VertiCam:</Text>
-                      <Text style={styles.legHelpBody}>
-                        In piedi con scarpe sportive, misura con un metro a nastro la distanza tra il <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>grande trocantere</Text> (l'osso laterale sporgente dell'anca) e il <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>suolo</Text>.
-                      </Text>
-                      <Text style={styles.legHelpSub}>Generalmente corrisponde a circa il 48% - 53% della tua altezza totale.</Text>
-                    </View>
-                  )}
                 </View>
 
-                {/* Posição em quadra */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Ruolo Principale</Text>
-                  <View style={styles.chipsGrid}>
-                    {positions.map((p) => {
-                      const selected = position === p.id;
-                      return (
-                        <TouchableOpacity
-                          key={p.id}
-                          style={[styles.chipItem, selected && styles.chipItemSelected]}
-                          onPress={() => setPosition(p.id)}
-                          activeOpacity={0.8}
-                        >
-                          {selected && <Check size={12} color="#000000" strokeWidth={3} />}
-                          <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                            {p.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.inputLabel}>{isPt ? 'Altura (cm)' : 'Height (cm)'}</Text>
+                  <View style={styles.inputWrapper}>
+                    <Ruler size={16} color="#71717A" style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      value={heightCm}
+                      onChangeText={setHeightCm}
+                      placeholder="185"
+                      placeholderTextColor="#52525B"
+                      keyboardType="numeric"
+                    />
                   </View>
                 </View>
-
-                {/* Equipamento disponível */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Attrezzatura Disponibile per Salti con Sovraccarico</Text>
-                  <View style={styles.equipmentColumn}>
-                    {equipments.map((eq) => {
-                      const selected = equipment === eq.id;
-                      return (
-                        <TouchableOpacity
-                          key={eq.id}
-                          style={[styles.equipmentItem, selected && styles.equipmentItemSelected]}
-                          onPress={() => setEquipment(eq.id)}
-                          activeOpacity={0.8}
-                        >
-                          <View style={[styles.radioCircle, selected && styles.radioCircleActive]}>
-                            {selected && <View style={styles.radioDot} />}
-                          </View>
-                          <Text style={[styles.equipmentLabel, selected && styles.equipmentLabelSelected]}>
-                            {eq.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <TouchableOpacity
-                  style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
-                  onPress={handleFinalSubmit}
-                  disabled={loading}
-                  activeOpacity={0.88}
-                >
-                  {loading ? (
-                    <ActivityIndicator size="small" color="#000000" />
-                  ) : (
-                    <>
-                      <Text style={styles.primaryBtnText}>Concludi e Inizia Tutorial</Text>
-                      <ArrowRight size={18} color="#000000" strokeWidth={2.5} />
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => setStep('credentials')}
-                  style={styles.backBtn}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.backBtnText}>Torna alle credenziali</Text>
-                </TouchableOpacity>
               </View>
-            </>
+
+              <View style={styles.inputGroup}>
+                <View style={styles.labelWithHelp}>
+                  <Text style={styles.inputLabel}>
+                    {isPt ? 'Comprimento da Perna (cm)' : 'Leg Length (cm)'}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setShowLegHelp(!showLegHelp)}
+                    activeOpacity={0.7}
+                    style={styles.helpBtn}
+                  >
+                    <HelpCircle size={13} color="#A1A1AA" />
+                    <Text style={styles.helpBtnText}>{isPt ? 'Como medir?' : 'How to measure?'}</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputWrapper}>
+                  <Ruler size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={legLengthCm}
+                    onChangeText={setLegLengthCm}
+                    placeholder="93"
+                    placeholderTextColor="#52525B"
+                    keyboardType="numeric"
+                  />
+                </View>
+
+                {showLegHelp && (
+                  <View style={styles.legHelpCard}>
+                    <Text style={styles.legHelpBody}>
+                      {isPt
+                        ? 'Em pé com tênis, meça do osso lateral do quadril (trocânter maior) até o chão. Normalmente equivale a ~50% da sua altura.'
+                        : 'Standing in athletic shoes, measure from the outer hip bone (greater trochanter) to the floor (~50% of total height).'}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{isPt ? 'Posição Principal' : 'Primary Position'}</Text>
+                <View style={styles.chipsGrid}>
+                  {positions.map((p) => {
+                    const selected = position === p.id;
+                    return (
+                      <TouchableOpacity
+                        key={p.id}
+                        style={[styles.chipItem, selected && styles.chipItemSelected]}
+                        onPress={() => setPosition(p.id)}
+                        activeOpacity={0.8}
+                      >
+                        {selected && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                          {p.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>
+                  {isPt ? 'Equipamento Principal' : 'Primary Equipment'}
+                </Text>
+                <View style={styles.equipmentColumn}>
+                  {equipments.map((eq) => {
+                    const selected = equipment === eq.id;
+                    return (
+                      <TouchableOpacity
+                        key={eq.id}
+                        style={[styles.equipmentItem, selected && styles.equipmentItemSelected]}
+                        onPress={() => setEquipment(eq.id)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={[styles.radioCircle, selected && styles.radioCircleActive]}>
+                          {selected && <Check size={10} color="#FFFFFF" strokeWidth={3} />}
+                        </View>
+                        <Text style={[styles.equipmentLabel, selected && styles.equipmentLabelSelected]}>
+                          {eq.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
+                onPress={handleFinalSignupSubmit}
+                disabled={loading}
+                activeOpacity={0.88}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Text style={styles.primaryBtnText}>
+                      {isPt ? 'CRIAR PERFIL E COMEÇAR' : 'CREATE PROFILE & START'}
+                    </Text>
+                    <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setStep('credentials')}
+                style={styles.backBtn}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.backBtnText}>
+                  {isPt ? 'Voltar para credenciais' : 'Back to credentials'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -458,138 +662,129 @@ export const ActivateAccountScreen: React.FC = () => {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#07070A',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
-    paddingVertical: 32,
+    paddingHorizontal: 20,
+    paddingTop: 36,
+    paddingBottom: 56,
   },
   card: {
     width: '100%',
-    maxWidth: 520,
-    backgroundColor: '#121216',
-    borderRadius: 24,
+    maxWidth: 480,
+    backgroundColor: '#111116',
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 24,
-    shadowColor: '#FF1E27',
-    shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.08,
-    shadowRadius: 32,
-    elevation: 12,
+    padding: 22,
+    gap: 16,
   },
   logoWrapper: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 2,
+  },
+  modeToggleRow: {
+    flexDirection: 'row',
+    backgroundColor: '#0A0A0E',
+    borderRadius: 12,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 4,
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  modeTabActive: {
+    backgroundColor: '#B91C1C',
+  },
+  modeTabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#8A8A95',
+  },
+  modeTabTextActive: {
+    color: '#FFFFFF',
   },
   stepperRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-    gap: 8,
+    gap: 6,
   },
-  stepDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#1E293B',
-    alignItems: 'center',
-    justifyContent: 'center',
+  stepRail: {
+    flex: 1,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  stepDotActive: {
-    backgroundColor: Colors.primary,
+  stepRailDone: {
+    backgroundColor: '#991B1B',
   },
-  stepDotNumber: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#000000',
-  },
-  stepDotNumberInactive: {
-    color: '#94A3B8',
-  },
-  stepLine: {
-    width: 40,
-    height: 2,
-    backgroundColor: '#1E293B',
-  },
-  stepLineActive: {
-    backgroundColor: Colors.primary,
+  stepRailActive: {
+    backgroundColor: '#DC2626',
   },
   headerBox: {
-    alignItems: 'center',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  shieldPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
-    marginBottom: 10,
-  },
-  shieldPillText: {
-    color: Colors.primary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+    gap: 4,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-    textAlign: 'center',
-    marginBottom: 6,
+    color: '#FAFAFA',
+    letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 13,
-    color: '#94A3B8',
-    textAlign: 'center',
+    fontSize: 12.5,
+    color: '#8A8A95',
     lineHeight: 18,
   },
-  errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+  infoBox: {
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderColor: 'rgba(16, 185, 129, 0.35)',
     borderRadius: 12,
     padding: 12,
-    marginBottom: 16,
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#6EE7B7',
+    lineHeight: 17,
+  },
+  errorBox: {
+    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.4)',
+    borderRadius: 12,
+    padding: 12,
   },
   errorText: {
-    color: '#F87171',
-    fontSize: 13,
-    fontWeight: '600',
-    textAlign: 'center',
+    fontSize: 12,
+    color: '#FCA5A5',
+    lineHeight: 17,
   },
   formSection: {
-    gap: 16,
+    gap: 14,
   },
   rowTwoCols: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
   },
   inputGroup: {
     gap: 6,
   },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#E2E8F0',
-    letterSpacing: 0.2,
-  },
   labelWithHelp: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  inputLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#D4D4D8',
   },
   helpBtn: {
     flexDirection: 'row',
@@ -598,87 +793,73 @@ const styles = StyleSheet.create({
   },
   helpBtnText: {
     fontSize: 11,
-    color: Colors.primary,
+    color: '#A1A1AA',
     fontWeight: '600',
-  },
-  legHelpCard: {
-    backgroundColor: '#18181D',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.2)',
-    marginTop: 6,
-    gap: 4,
-  },
-  legHelpTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
-  legHelpBody: {
-    fontSize: 11,
-    color: '#CBD5E1',
-    lineHeight: 16,
-  },
-  legHelpSub: {
-    fontSize: 10,
-    color: '#64748B',
-    fontStyle: 'italic',
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#13182C',
-    borderRadius: 12,
+    backgroundColor: '#0A0A0E',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    height: 48,
-    position: 'relative',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 46,
   },
   inputIcon: {
-    marginLeft: 14,
+    marginRight: 9,
   },
   input: {
     flex: 1,
-    height: '100%',
-    color: '#FFFFFF',
+    color: '#FAFAFA',
     fontSize: 14,
-    paddingHorizontal: 12,
+    fontWeight: '500',
   },
   eyeBtn: {
     position: 'absolute',
-    right: 14,
-    height: '100%',
-    justifyContent: 'center',
+    right: 12,
+    padding: 4,
+  },
+  legHelpCard: {
+    backgroundColor: '#0A0A0E',
+    borderRadius: 10,
+    padding: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  legHelpBody: {
+    fontSize: 11.5,
+    color: '#A1A1AA',
+    lineHeight: 16,
   },
   chipsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 7,
   },
   chipItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#13182C',
-    paddingHorizontal: 12,
+    gap: 5,
+    paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 10,
+    backgroundColor: '#0A0A0E',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   chipItemSelected: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: '#1B1316',
+    borderColor: '#B91C1C',
   },
   chipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   chipTextSelected: {
-    color: '#000000',
-    fontWeight: '800',
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   equipmentColumn: {
     gap: 8,
@@ -687,38 +868,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#13182C',
-    padding: 12,
-    borderRadius: 12,
+    backgroundColor: '#0A0A0E',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
   },
   equipmentItemSelected: {
-    borderColor: 'rgba(255, 30, 39, 0.4)',
-    backgroundColor: 'rgba(255, 30, 39, 0.06)',
+    backgroundColor: '#1B1316',
+    borderColor: '#B91C1C',
   },
   radioCircle: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    borderWidth: 2,
-    borderColor: '#475569',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioCircleActive: {
-    borderColor: Colors.primary,
-  },
-  radioDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.primary,
+    backgroundColor: '#B91C1C',
+    borderColor: '#DC2626',
   },
   equipmentLabel: {
     fontSize: 13,
-    color: '#94A3B8',
-    fontWeight: '500',
+    fontWeight: '600',
+    color: '#A1A1AA',
+    flex: 1,
   },
   equipmentLabelSelected: {
     color: '#FFFFFF',
@@ -728,30 +906,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary,
+    gap: 9,
+    backgroundColor: '#B91C1C',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     height: 50,
     borderRadius: 14,
-    marginTop: 8,
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 6,
+    marginTop: 4,
   },
   primaryBtnText: {
-    color: '#000000',
-    fontSize: 14,
+    color: '#FFFFFF',
+    fontSize: 12.5,
     fontWeight: '800',
-    letterSpacing: 0.3,
+    letterSpacing: 0.7,
   },
   backBtn: {
     alignItems: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   backBtnText: {
-    color: '#64748B',
-    fontSize: 12,
+    color: '#8A8A95',
+    fontSize: 12.5,
     fontWeight: '600',
   },
 });

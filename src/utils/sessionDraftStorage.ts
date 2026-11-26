@@ -118,3 +118,17 @@ export function clearEvalDraft(): void {
     window.localStorage.removeItem(EVAL_DRAFT_KEY);
   } catch {}
 }
+
+/**
+ * Limpa rascunhos e caches locais de sessão ao sair ou trocar de conta no mesmo aparelho.
+ */
+export function clearAllLocalUserCaches(): void {
+  if (!hasStorage()) return;
+  try {
+    window.localStorage.removeItem(WORKOUT_DRAFT_KEY);
+    window.localStorage.removeItem(EVAL_DRAFT_KEY);
+    window.localStorage.removeItem('verticam_active_screen');
+    window.localStorage.removeItem('verticam_official_evals_v1');
+    window.localStorage.removeItem('verticam_pending_sets_v1');
+  } catch {}
+}

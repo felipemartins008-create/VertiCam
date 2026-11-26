@@ -36,7 +36,7 @@ import {
 } from '../services/i18n';
 
 export const ProfileScreen: React.FC = () => {
-  const { userProfile, updateProfile, navigate, language, setLanguage } = useApp();
+  const { userProfile, updateProfile, logout, language, setLanguage } = useApp();
   const copy = getAppCopy(language).profile;
   const activeLangOption = getLanguageOption(language);
 
@@ -95,8 +95,8 @@ export const ProfileScreen: React.FC = () => {
     setIsLangModalOpen(false);
   };
 
-  const handleLogout = () => {
-    navigate('Welcome');
+  const handleLogout = async () => {
+    await logout();
   };
 
   const windowWidth = Dimensions.get('window').width;

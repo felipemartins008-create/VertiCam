@@ -24,6 +24,7 @@ export interface OfficialEvaluationRecord {
 }
 
 export interface LoggedSetPayload {
+  userId?: string;
   sessionId: string | null;
   exerciseSlug: string;
   exerciseId?: string;
@@ -42,8 +43,12 @@ export interface LoggedSetPayload {
   repsData?: Array<{ rep: number; height_cm: number; flight_ms: number; loss_pct: number; is_manual?: boolean }>;
 }
 
-const LOCAL_EVALS_KEY = 'verticam_official_evals_v1';
+const LOCAL_EVALS_PREFIX = 'verticam_official_evals_';
 const PENDING_SETS_KEY = 'verticam_pending_sets_v1';
+
+function getUserEvalsCacheKey(userId?: string | null): string {
+  return userId ? `${LOCAL_EVALS_PREFIX}${userId}` : `${LOCAL_EVALS_PREFIX}guest`;
+}
 
 /**
  * Formata YYYY-MM-DD usando o fuso horário LOCAL do atleta (evita virar o dia às 21h UTC no Brasil!).
@@ -79,6 +84,11 @@ export const TrainingSupabaseService = {
       const remaining: LoggedSetPayload[] = [];
       for (const item of queue) {
         if (!item.sessionId || !item.exerciseId) continue;
+        // Só reenvia séries que pertencem exatamente ao usuário autenticado atual
+        if (item.userId && item.userId !== user.id) {
+          remaining.push(item);
+          continue;
+        }
         const { error } = await supabase.from('workout_sets').insert([
           {
             session_id: item.sessionId,
@@ -144,10 +154,12 @@ export const TrainingSupabaseService = {
   },
 
   async getOfficialEvaluations(): Promise<OfficialEvaluationRecord[]> {
+    let activeUserId: string | null = null;
     if (isSupabaseConfigured) {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          activeUserId = user.id;
           const { data, error } = await supabase
             .from('official_evaluations')
             .select('*')
@@ -155,7 +167,8 @@ export const TrainingSupabaseService = {
             .eq('is_active', true)
             .order('evaluated_at', { ascending: true });
 
-          if (!error && data && data.length > 0) {
+          if (!error && Array.isArray(data)) {
+            // Retorna exatamente o que existe no banco para ESTE usuário (mesmo se vazio!)
             return data.map((row: any) => ({
               id: row.id,
               evaluatedAt: getLocalDateIso(new Date(row.evaluated_at)),
@@ -178,7 +191,7 @@ export const TrainingSupabaseService = {
 
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       try {
-        const raw = localStorage.getItem(LOCAL_EVALS_KEY);
+        const raw = localStorage.getItem(getUserEvalsCacheKey(activeUserId));
         if (raw) return JSON.parse(raw);
       } catch {}
     }
@@ -212,10 +225,12 @@ export const TrainingSupabaseService = {
       isRecalibration: Boolean(params.isRecalibration),
     };
 
+    let activeUserId: string | null = null;
     if (isSupabaseConfigured) {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          activeUserId = user.id;
           if (params.isRecalibration) {
             const { data: latest } = await supabase
               .from('official_evaluations')
@@ -264,15 +279,21 @@ export const TrainingSupabaseService = {
 
           await supabase
             .from('profiles')
-            .update({
-              baseline_cmj_cm: cmjBest,
-              baseline_sj_cm: sjBest,
-              current_eur_ratio: eurRatio,
-              has_completed_initial_evaluation: true,
-              next_evaluation_date: nextLocalIso,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', user.id);
+            .upsert(
+              [
+                {
+                  user_id: user.id,
+                  email: user.email,
+                  baseline_cmj_cm: cmjBest,
+                  baseline_sj_cm: sjBest,
+                  current_eur_ratio: eurRatio,
+                  has_completed_initial_evaluation: true,
+                  next_evaluation_date: nextLocalIso,
+                  updated_at: new Date().toISOString(),
+                },
+              ],
+              { onConflict: 'user_id' }
+            );
         }
       } catch (err) {
         console.warn('Erro ao salvar avaliação oficial no Supabase:', err);
@@ -281,12 +302,13 @@ export const TrainingSupabaseService = {
 
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       try {
-        const prev: OfficialEvaluationRecord[] = JSON.parse(localStorage.getItem(LOCAL_EVALS_KEY) || '[]');
+        const cacheKey = getUserEvalsCacheKey(activeUserId);
+        const prev: OfficialEvaluationRecord[] = JSON.parse(localStorage.getItem(cacheKey) || '[]');
         const nextList =
           params.isRecalibration && prev.length > 0
             ? [...prev.slice(0, -1), record]
             : [...prev, record];
-        localStorage.setItem(LOCAL_EVALS_KEY, JSON.stringify(nextList));
+        localStorage.setItem(cacheKey, JSON.stringify(nextList));
       } catch {}
     }
 
@@ -431,7 +453,7 @@ export const TrainingSupabaseService = {
         .single();
 
       if (error) {
-        enqueueOfflineSet(payload);
+        enqueueOfflineSet({ ...payload, userId: user.id });
         return null;
       }
       return data?.id || null;

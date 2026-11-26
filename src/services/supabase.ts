@@ -51,7 +51,7 @@ export const JumpService = {
             .eq('user_id', user.id)
             .order('created_at', { ascending: true });
 
-          if (!error && data && data.length > 0) {
+          if (!error && Array.isArray(data)) {
             return data.map((row: any) => ({
               id: row.id,
               flightTimeSeconds: Number(row.flight_time_seconds),
@@ -261,7 +261,11 @@ export const AuthService = {
     return { success: false, error: 'Credenziali non valide. Riprova con email e password corrette.' };
   },
 
-  async signUp(email: string, password: string, fullName?: string): Promise<{ success: boolean; user?: any; error?: string }> {
+  async signUp(
+    email: string,
+    password: string,
+    fullName?: string
+  ): Promise<{ success: boolean; user?: any; needsEmailConfirmation?: boolean; error?: string }> {
     const cleanEmail = email.trim().toLowerCase();
     const cleanPassword = password.trim();
 
@@ -283,8 +287,10 @@ export const AuthService = {
         }
 
         if (data?.user) {
+          const needsEmailConfirmation = !data.session;
           return {
             success: true,
+            needsEmailConfirmation,
             user: {
               id: data.user.id,
               email: data.user.email,
@@ -294,7 +300,7 @@ export const AuthService = {
           };
         }
       } catch (err: any) {
-        return { success: false, error: err?.message || 'Errore di registrazione' };
+        return { success: false, error: err?.message || 'Erro ao criar conta' };
       }
     }
 
@@ -310,6 +316,8 @@ export const AuthService = {
   },
 
   async signOut(): Promise<void> {
+    localJumpTests = [];
+    localProfile = null;
     if (isSupabaseConfigured) {
       await supabase.auth.signOut();
     }
