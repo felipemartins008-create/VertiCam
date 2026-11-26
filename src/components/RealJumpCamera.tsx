@@ -100,9 +100,16 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [noJumpWarning, setNoJumpWarning] = useState<boolean>(false);
 
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const autoDetectedSlotsRef = useRef<JumpSlot[]>([]);
   const pendingInitialSeekRef = useRef<number | null>(null);
+  const pendingSeekTargetRef = useRef<number | null>(null);
+  const videoPrimedRef = useRef<boolean>(false);
+  const primingPromiseRef = useRef<Promise<void> | null>(null);
+  const targetFrameIdxRef = useRef<number>(0);
+  const isPlayingRef = useRef<boolean>(false);
+  const [hasRenderedCanvasFrame, setHasRenderedCanvasFrame] = useState<boolean>(false);
 
   const [playbackFactorOverride, setPlaybackFactorOverride] = useState<number | null>(null);
   const [videoZoom, setVideoZoom] = useState<1 | 2.5 | 4>(1);
@@ -236,6 +243,13 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     setVideoZoom(1);
     setFootFocus({ x: 0.5, y: 0.78 });
     setVideoFps(30);
+    videoPrimedRef.current = false;
+    primingPromiseRef.current = null;
+    pendingSeekTargetRef.current = null;
+    targetFrameIdxRef.current = 0;
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+    setHasRenderedCanvasFrame(false);
     detectVideoFpsFromUrl(url).then((f) => setVideoFps(f)).catch(() => {});
     preloadPoseModel();
 
@@ -301,17 +315,91 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     ? Math.round(Math.max(...validStats.map((s) => s.height)) * 10) / 10
     : 0;
 
+  // Pinta o quadro decodificado no canvas (garante atualização visual real no iOS Safari mesmo em 120/240fps HEVC)
+  const paintCurrentFrameToCanvas = (video: HTMLVideoElement | null) => {
+    const canvas = frameCanvasRef.current;
+    if (!video || !canvas || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      return;
+    }
+    const maxDim = 720;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const targetW = Math.max(1, Math.round(video.videoWidth * scale));
+    const targetH = Math.max(1, Math.round(video.videoHeight * scale));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, targetW, targetH);
+      setHasRenderedCanvasFrame(true);
+    }
+  };
+
+  // Acorda o decoder de hardware do iOS Safari (muted + playsInline permite play/pause instantâneo sem travar)
+  const ensureVideoPrimed = async (video: HTMLVideoElement): Promise<void> => {
+    if (videoPrimedRef.current && video.readyState >= 2) return;
+    if (primingPromiseRef.current) return primingPromiseRef.current;
+    primingPromiseRef.current = (async () => {
+      try {
+        video.muted = true;
+        video.playsInline = true;
+        const p = video.play();
+        if (p && typeof p.then === 'function') {
+          await p;
+        }
+        video.pause();
+        videoPrimedRef.current = true;
+      } catch {
+        // Fallback silencioso caso o navegador ainda esteja carregando buffer
+      } finally {
+        primingPromiseRef.current = null;
+      }
+    })();
+    return primingPromiseRef.current;
+  };
+
+  // Serializa seeks sobrepostos para nunca travar o decoder AVFoundation no iPhone
+  const applyVideoSeek = (video: HTMLVideoElement, seekSec: number) => {
+    if (video.seeking) {
+      pendingSeekTargetRef.current = seekSec;
+      return;
+    }
+    pendingSeekTargetRef.current = null;
+    try {
+      if (Math.abs(video.currentTime - seekSec) < 0.0002) {
+        paintCurrentFrameToCanvas(video);
+        return;
+      }
+      video.currentTime = seekSec;
+    } catch {}
+  };
+
   const seekToFrameTime = (targetTimeSec: number, fpsOverride?: number) => {
     const f = fpsOverride || videoFps;
-    const maxFrame = Math.max(0, Math.floor(videoDuration * f) - 1);
+    const video = reviewVideoRef.current;
+    const dur =
+      video && isFinite(video.duration) && video.duration > 0 ? video.duration : videoDuration;
+    const maxFrame = Math.max(0, Math.floor(dur * f) - 1);
     const k = Math.max(0, Math.min(maxFrame, Math.round(targetTimeSec * f)));
     const canonicalTime = Math.round((k / f) * 1000) / 1000;
-    if (reviewVideoRef.current) {
-      reviewVideoRef.current.pause();
-      setIsPlaying(false);
-      reviewVideoRef.current.currentTime = Math.min(videoDuration - 0.0005, (k + 0.1) / f);
-    }
+    targetFrameIdxRef.current = k;
     setCurrentTime(canonicalTime);
+
+    if (video) {
+      video.pause();
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      // Mira no centro exato do quadro (k + 0.5)/f — evita cair no quadro anterior em vídeos VFR do iPhone
+      const seekSec = Math.min(Math.max(0, dur - 0.001), (k + 0.5) / f);
+      if (videoPrimedRef.current && video.readyState >= 2) {
+        applyVideoSeek(video, seekSec);
+      } else {
+        ensureVideoPrimed(video).then(() => {
+          applyVideoSeek(video, seekSec);
+        });
+      }
+    }
   };
 
   const handleSelectSlot = (idx: 0 | 1 | 2) => {
@@ -324,14 +412,23 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   };
 
   const togglePlayReview = () => {
-    if (!reviewVideoRef.current) return;
-    if (isPlaying) {
-      reviewVideoRef.current.pause();
+    const video = reviewVideoRef.current;
+    if (!video) return;
+    if (isPlayingRef.current) {
+      video.pause();
+      isPlayingRef.current = false;
       setIsPlaying(false);
+      paintCurrentFrameToCanvas(video);
     } else {
-      reviewVideoRef.current.playbackRate = playbackRate;
-      reviewVideoRef.current.play();
+      video.muted = true;
+      video.playbackRate = playbackRate;
+      videoPrimedRef.current = true;
+      isPlayingRef.current = true;
       setIsPlaying(true);
+      video.play().catch(() => {
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+      });
     }
   };
 
@@ -342,13 +439,21 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     }
   };
 
-  // Passo exato de 1 frame com base no FPS real do vídeo
-  const currentFrameIndex = () =>
-    reviewVideoRef.current ? Math.floor(reviewVideoRef.current.currentTime * videoFps + 1e-3) : 0;
+  // Índice exato do frame atual (usa targetFrameIdxRef quando pausado para evitar lag do iOS Safari)
+  const currentFrameIndex = () => {
+    if (!isPlayingRef.current) {
+      return targetFrameIdxRef.current;
+    }
+    return reviewVideoRef.current
+      ? Math.floor(reviewVideoRef.current.currentTime * videoFps + 1e-3)
+      : targetFrameIdxRef.current;
+  };
 
   const stepFrame = (deltaFrames: number) => {
-    if (!reviewVideoRef.current) return;
-    const maxFrame = Math.max(0, Math.floor(videoDuration * videoFps) - 1);
+    const video = reviewVideoRef.current;
+    if (!video) return;
+    const dur = isFinite(video.duration) && video.duration > 0 ? video.duration : videoDuration;
+    const maxFrame = Math.max(0, Math.floor(dur * videoFps) - 1);
     const k = Math.max(0, Math.min(maxFrame, currentFrameIndex() + deltaFrames));
     seekToFrameTime(k / videoFps);
   };
@@ -431,6 +536,13 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     ]);
     setActiveSlotIdx(0);
     setNoJumpWarning(false);
+    videoPrimedRef.current = false;
+    primingPromiseRef.current = null;
+    pendingSeekTargetRef.current = null;
+    targetFrameIdxRef.current = 0;
+    isPlayingRef.current = false;
+    setIsPlaying(false);
+    setHasRenderedCanvasFrame(false);
     setCameraMode('tutorial');
   };
 
@@ -981,6 +1093,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                 setIsPanning(false);
               }}
               style={{
+                position: 'relative',
                 width: '100%',
                 height: 240,
                 overflow: 'hidden',
@@ -994,7 +1107,10 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               <video
                 ref={reviewVideoRef as any}
                 src={recordedVideoUrl}
+                muted
                 playsInline
+                preload="auto"
+                disableRemotePlayback
                 draggable={false}
                 style={{
                   width: '100%',
@@ -1008,19 +1124,68 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   transition: isPanning ? 'none' : 'transform 0.2s ease-out',
                 }}
                 onLoadedMetadata={(e) => {
-                  const dur = e.currentTarget.duration;
+                  const v = e.currentTarget;
+                  const dur = v.duration;
                   if (isFinite(dur) && dur > 0) setVideoDuration(dur);
-                  if (pendingInitialSeekRef.current !== null) {
-                    const target = pendingInitialSeekRef.current;
-                    pendingInitialSeekRef.current = null;
-                    seekToFrameTime(target, videoFps);
+                }}
+                onLoadedData={(e) => {
+                  const v = e.currentTarget;
+                  ensureVideoPrimed(v).then(() => {
+                    if (pendingInitialSeekRef.current !== null) {
+                      const target = pendingInitialSeekRef.current;
+                      pendingInitialSeekRef.current = null;
+                      seekToFrameTime(target, videoFps);
+                    } else {
+                      paintCurrentFrameToCanvas(v);
+                    }
+                  });
+                }}
+                onSeeked={(e) => {
+                  const v = e.currentTarget;
+                  if (pendingSeekTargetRef.current !== null) {
+                    const nextTarget = pendingSeekTargetRef.current;
+                    pendingSeekTargetRef.current = null;
+                    applyVideoSeek(v, nextTarget);
+                    return;
+                  }
+                  if (!isPlayingRef.current) {
+                    paintCurrentFrameToCanvas(v);
                   }
                 }}
+                onPause={(e) => {
+                  isPlayingRef.current = false;
+                  setIsPlaying(false);
+                  paintCurrentFrameToCanvas(e.currentTarget);
+                }}
                 onTimeUpdate={(e) => {
+                  if (!isPlayingRef.current) return;
                   const k = Math.floor(e.currentTarget.currentTime * videoFps + 1e-3);
+                  targetFrameIdxRef.current = k;
                   setCurrentTime(Math.round((k / videoFps) * 1000) / 1000);
                 }}
-                onEnded={() => setIsPlaying(false)}
+                onEnded={() => {
+                  isPlayingRef.current = false;
+                  setIsPlaying(false);
+                }}
+              />
+              {/* Canvas espelho quando pausado: garante atualização visual imediata de cada frame no iOS Safari */}
+              <canvas
+                ref={frameCanvasRef as any}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: 240,
+                  objectFit: 'contain',
+                  backgroundColor: '#000000',
+                  borderRadius: 14,
+                  pointerEvents: 'none',
+                  opacity: !isPlaying && hasRenderedCanvasFrame ? 1 : 0,
+                  transform: videoZoom > 1 ? `scale(${videoZoom})` : 'none',
+                  transformOrigin: `${(footFocus.x * 100).toFixed(1)}% ${(footFocus.y * 100).toFixed(1)}%`,
+                  transition: isPanning ? 'none' : 'transform 0.2s ease-out',
+                }}
               />
             </div>
             <TouchableOpacity
