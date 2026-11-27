@@ -28,6 +28,7 @@ import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
 export const EvaluationScreen: React.FC = () => {
   const {
     jumpHistory,
+    officialEvaluations,
     latestJumpResult,
     userProfile,
     athleteBaseline,
@@ -50,7 +51,11 @@ export const EvaluationScreen: React.FC = () => {
     startRecalibration();
   };
 
-  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
+  const isCalibrated = Boolean(
+    userProfile.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
+  );
   const currentJump =
     latestJumpResult?.jumpHeightCm ||
     (isCalibrated ? athleteBaseline.baseline_cmj_height : 0) ||

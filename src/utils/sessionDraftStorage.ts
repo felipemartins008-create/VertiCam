@@ -3,7 +3,7 @@ import { EquipmentChoice, GeneratedWorkoutPlan, OplAdjustmentResult } from '../s
 const WORKOUT_DRAFT_KEY = 'verticam_workout_draft_v1';
 const EVAL_DRAFT_KEY = 'verticam_eval_draft_v1';
 const ACTIVE_SCREEN_KEY = 'verticam_active_screen';
-const DRAFT_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas
+const DRAFT_TTL_MS = 20 * 60 * 1000; // 20 minutos (tempo de gravar vídeo / olhar mensagem sem reter sessões antigas)
 
 export type SavedWorkoutStep =
   | 'pre_setup'

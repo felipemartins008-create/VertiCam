@@ -53,7 +53,9 @@ export const WorkoutHomeScreen: React.FC = () => {
     : copy.athleteFallback;
 
   const isCalibrated = Boolean(
-    userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0
+    userProfile.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
   );
   const hasWorkoutDays = Boolean(
     userProfile.workoutDays && userProfile.workoutDays.length > 0

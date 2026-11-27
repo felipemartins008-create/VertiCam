@@ -6,22 +6,11 @@ import { WorkoutHomeScreen } from './WorkoutHomeScreen';
 import { EvaluationScreen } from './EvaluationScreen';
 import { ProfileScreen } from './ProfileScreen';
 import { BottomNavBar } from '../components/BottomNavBar';
-import { OnboardingTutorialScreen } from './OnboardingTutorialScreen';
-import { BaselineEvaluationScreen } from './BaselineEvaluationScreen';
 
 export const DashboardScreen: React.FC = () => {
-  const { dashboardTab, userProfile, jumpHistory } = useApp();
+  const { dashboardTab } = useApp();
 
-  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
-  const hasWorkoutDays = Boolean(userProfile.workoutDays && userProfile.workoutDays.length > 0);
-
-  // ANTES DA AVALIAÇÃO: Bloqueado!
-  // O usuário não acessa qualquer outra tela nem a barra inferior antes de responder e fazer a avaliação.
-  if (!isCalibrated) {
-    return hasWorkoutDays ? <BaselineEvaluationScreen /> : <OnboardingTutorialScreen />;
-  }
-
-  // DEPOIS DA AVALIAÇÃO: Acesso liberado ao aplicativo completo com barra inferior
+  // Sempre abre limpo na Home (WorkoutHomeScreen já bloqueia os treinos até a avaliação inicial ser concluída)
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.tabContent}>
