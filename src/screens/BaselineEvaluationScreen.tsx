@@ -24,6 +24,7 @@ import { VertiCamLogo } from '../components/VertiCamLogo';
 import { getFlowsCopy } from '../services/i18n';
 import {
   clearEvalDraft,
+  clearOnboardingStep,
   loadEvalDraft,
   saveEvalDraft,
 } from '../utils/sessionDraftStorage';
@@ -43,6 +44,8 @@ export const BaselineEvaluationScreen: React.FC = () => {
     isRecalibratingEvaluation,
     language,
     userProfile,
+    jumpHistory,
+    officialEvaluations,
   } = useApp();
   const copy = getFlowsCopy(language).baseline;
 
@@ -86,7 +89,12 @@ export const BaselineEvaluationScreen: React.FC = () => {
       setCmjScores((prev) => prev.slice(0, 2));
     } else {
       clearEvalDraft();
-      if (userProfile?.hasCompletedInitialEvaluation) {
+      const isCalibrated = Boolean(
+        userProfile?.hasCompletedInitialEvaluation ||
+          jumpHistory.length > 0 ||
+          officialEvaluations.length > 0
+      );
+      if (isCalibrated) {
         navigate('Dashboard');
       } else {
         navigate('OnboardingTutorial');
@@ -169,6 +177,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
     });
 
     clearEvalDraft();
+    clearOnboardingStep();
     setPhase('results');
   };
 

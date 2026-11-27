@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -27,6 +27,7 @@ import { Colors } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { fmt, getFlowsCopy } from '../services/i18n';
+import { loadOnboardingStep, saveOnboardingStep } from '../utils/sessionDraftStorage';
 
 const DAY_CYCLE = [1, 2, 3, 4, 5, 6, 0]; // Seg, Ter, Qua, Qui, Sex, Sáb, Dom
 const getCycleIndex = (dayId: number) => DAY_CYCLE.indexOf(dayId);
@@ -44,15 +45,15 @@ export const OnboardingTutorialScreen: React.FC = () => {
   const copy = getFlowsCopy(language).onboarding;
 
   // Wizard passo a passo: 1 = Dados/Boas-vindas, 2 = Dias de Treino, 3 = Protocolo de Avaliação
-  const initialStep: 1 | 2 | 3 =
-    userProfile.workoutDays && userProfile.workoutDays.length > 0
-      ? 3
-      : userProfile.weightKg > 0 && userProfile.heightCm > 0
-      ? 2
-      : 1;
-  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
+  // Ao fechar o app do histórico (sessionStorage limpo), sempre inicia no Passo 1 de 4.
+  // Se apenas minimizou (WhatsApp/Câmera) ou voltou do Passo 4, mantém o passo da sessão atual.
+  const [step, setStep] = useState<1 | 2 | 3>(() => loadOnboardingStep() ?? 1);
 
-  // Dados físicos caso o atleta tenha entrado sem preenchê-los
+  const hasEditedWeightRef = useRef(false);
+  const hasEditedHeightRef = useRef(false);
+  const hasEditedDaysRef = useRef(false);
+
+  // Dados físicos do perfil (vazios se ainda não preenchidos)
   const [weightInput, setWeightInput] = useState<string>(
     userProfile.weightKg > 0 ? String(userProfile.weightKg) : ''
   );
@@ -61,11 +62,37 @@ export const OnboardingTutorialScreen: React.FC = () => {
   );
   const [bioError, setBioError] = useState<string | null>(null);
 
-  // Dias de treino selecionados: NENHUM pré-selecionado para deixar o aluno escolher
+  // Dias de treino selecionados
   const [selectedDays, setSelectedDays] = useState<number[]>(
     userProfile.workoutDays && userProfile.workoutDays.length > 0 ? userProfile.workoutDays : []
   );
   const [consecutiveWarning, setConsecutiveWarning] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveOnboardingStep(step);
+  }, [step]);
+
+  useEffect(() => {
+    if (!hasEditedWeightRef.current && userProfile.weightKg > 0) {
+      setWeightInput(String(userProfile.weightKg));
+    }
+  }, [userProfile.weightKg]);
+
+  useEffect(() => {
+    if (!hasEditedHeightRef.current && userProfile.heightCm > 0) {
+      setHeightInput(String(userProfile.heightCm));
+    }
+  }, [userProfile.heightCm]);
+
+  useEffect(() => {
+    if (
+      !hasEditedDaysRef.current &&
+      userProfile.workoutDays &&
+      userProfile.workoutDays.length > 0
+    ) {
+      setSelectedDays(userProfile.workoutDays);
+    }
+  }, [userProfile.workoutDays]);
 
   const daysOfWeek = [1, 2, 3, 4, 5, 6, 0].map((id, idx) => ({
     id,
@@ -73,6 +100,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
   }));
 
   const toggleDay = (dayId: number) => {
+    hasEditedDaysRef.current = true;
     if (selectedDays.includes(dayId)) {
       setSelectedDays(selectedDays.filter((d) => d !== dayId));
       setConsecutiveWarning(null);
@@ -93,6 +121,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
   };
 
   const applyPreset = (presetDays: number[]) => {
+    hasEditedDaysRef.current = true;
     setSelectedDays(presetDays);
     setConsecutiveWarning(null);
   };
@@ -208,7 +237,10 @@ export const OnboardingTutorialScreen: React.FC = () => {
                   </Text>
                   <TextInput
                     value={weightInput}
-                    onChangeText={setWeightInput}
+                    onChangeText={(val) => {
+                      hasEditedWeightRef.current = true;
+                      setWeightInput(val);
+                    }}
                     keyboardType="numeric"
                     placeholder="78"
                     placeholderTextColor="#475569"
@@ -232,7 +264,10 @@ export const OnboardingTutorialScreen: React.FC = () => {
                   </Text>
                   <TextInput
                     value={heightInput}
-                    onChangeText={setHeightInput}
+                    onChangeText={(val) => {
+                      hasEditedHeightRef.current = true;
+                      setHeightInput(val);
+                    }}
                     keyboardType="numeric"
                     placeholder="185"
                     placeholderTextColor="#475569"

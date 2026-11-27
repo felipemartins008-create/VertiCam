@@ -3,6 +3,7 @@ import { EquipmentChoice, GeneratedWorkoutPlan, OplAdjustmentResult } from '../s
 const WORKOUT_DRAFT_KEY = 'verticam_workout_draft_v1';
 const EVAL_DRAFT_KEY = 'verticam_eval_draft_v1';
 const ACTIVE_SCREEN_KEY = 'verticam_active_screen';
+const ONBOARDING_STEP_KEY = 'verticam_onboarding_step_v1';
 const DRAFT_TTL_MS = 20 * 60 * 1000; // 20 minutos (tempo de gravar vídeo / olhar mensagem sem reter sessões antigas)
 
 export type SavedWorkoutStep =
@@ -151,6 +152,43 @@ export function clearEvalDraft(): void {
   } catch {}
 }
 
+export function loadOnboardingStep(): 1 | 2 | 3 | null {
+  if (!hasSessionStorage()) return null;
+  try {
+    const raw = window.sessionStorage.getItem(ONBOARDING_STEP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { step?: number; savedAt?: number };
+    if (!parsed || typeof parsed.savedAt !== 'number') return null;
+    if (Date.now() - parsed.savedAt > DRAFT_TTL_MS) {
+      window.sessionStorage.removeItem(ONBOARDING_STEP_KEY);
+      return null;
+    }
+    if (parsed.step === 1 || parsed.step === 2 || parsed.step === 3) {
+      return parsed.step;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOnboardingStep(step: 1 | 2 | 3): void {
+  if (!hasSessionStorage()) return;
+  try {
+    window.sessionStorage.setItem(
+      ONBOARDING_STEP_KEY,
+      JSON.stringify({ step, savedAt: Date.now() })
+    );
+  } catch {}
+}
+
+export function clearOnboardingStep(): void {
+  if (!hasSessionStorage()) return;
+  try {
+    window.sessionStorage.removeItem(ONBOARDING_STEP_KEY);
+  } catch {}
+}
+
 /**
  * Limpa rascunhos e caches locais de sessão ao sair ou trocar de conta no mesmo aparelho.
  */
@@ -161,6 +199,7 @@ export function clearAllLocalUserCaches(): void {
       window.sessionStorage.removeItem(WORKOUT_DRAFT_KEY);
       window.sessionStorage.removeItem(EVAL_DRAFT_KEY);
       window.sessionStorage.removeItem(ACTIVE_SCREEN_KEY);
+      window.sessionStorage.removeItem(ONBOARDING_STEP_KEY);
     } catch {}
   }
   if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {

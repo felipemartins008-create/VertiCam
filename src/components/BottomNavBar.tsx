@@ -6,9 +6,13 @@ import { useApp } from '../context/AppContext';
 import { t } from '../services/i18n';
 
 export const BottomNavBar: React.FC = () => {
-  const { dashboardTab, setDashboardTab, navigate, userProfile, jumpHistory } = useApp();
+  const { dashboardTab, setDashboardTab, navigate, userProfile, jumpHistory, officialEvaluations } = useApp();
 
-  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
+  const isCalibrated = Boolean(
+    userProfile.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
+  );
 
   // Antes do atleta responder e concluir a avaliação, os botões inferiores NÃO devem aparecer
   if (!isCalibrated) {

@@ -23,6 +23,7 @@ import {
   clearEvalDraft,
   getSessionActiveScreen,
   loadEvalDraft,
+  loadOnboardingStep,
   loadWorkoutDraft,
   setSessionActiveScreen,
 } from '../utils/sessionDraftStorage';
@@ -68,6 +69,7 @@ interface AppContextType {
   latestJumpResult: JumpTestResult | null;
   activeWorkoutModule: WorkoutModule | null;
   isSubscribed: boolean;
+  isInitialDataReady: boolean;
   athleteBaseline: AthleteBaseline;
   dailyPrescription: PrescriptionOutput | null;
   navigate: (screen: ScreenName) => void;
@@ -103,6 +105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [latestJumpResult, setLatestJumpResult] = useState<JumpTestResult | null>(null);
   const [activeWorkoutModule, setActiveWorkoutModule] = useState<WorkoutModule | null>(null);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
+  const [isInitialDataReady, setIsInitialDataReady] = useState<boolean>(false);
   const [language, setLanguageState] = useState<SupportedLanguage>(getLanguage());
 
   // Motor de Prescrição
@@ -111,6 +114,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     let restoredActiveFlow = false;
+    let savedScreen: string | null = null;
 
     // Detecta retorno de pagamento da Stripe ou retomada na MESMA sessão aberta (sessionStorage)
     // Se o usuário fechou o app do histórico, sessionStorage é apagado pelo SO e o app reabre limpo no início!
@@ -122,11 +126,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           !!params.get('session_id') ||
           params.get('activate') === 'true' ||
           params.get('login') === 'true';
-        const savedScreen = getSessionActiveScreen();
+        savedScreen = getSessionActiveScreen();
         if (isPaymentSuccess) {
           restoredActiveFlow = true;
           setIsSubscribed(true);
           setCurrentScreen('ActivateAccount');
+          setIsInitialDataReady(true);
         } else if (savedScreen === 'LoturcoWorkout' && loadWorkoutDraft()) {
           // App minimizado (ex: foi gravar na câmera ou ver mensagem) → retoma exatamente onde parou
           restoredActiveFlow = true;
@@ -140,14 +145,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setIsRecalibratingEvaluation(true);
           }
           setCurrentScreen('BaselineEvaluation');
+        } else if (savedScreen === 'OnboardingTutorial' && loadOnboardingStep()) {
+          // App minimizado durante o passo 1, 2 ou 3 do onboarding → mantém o passo atual
+          restoredActiveFlow = true;
+          setIsSubscribed(true);
+          setCurrentScreen('OnboardingTutorial');
         } else if (
           params.get('dashboard') === 'true' ||
           params.get('test') === 'true' ||
           params.get('app') === 'true' ||
           params.get('mobile') === 'true' ||
-          savedScreen === 'Dashboard' ||
-          savedScreen === 'LoturcoWorkout' ||
-          savedScreen === 'BaselineEvaluation'
+          savedScreen === 'Dashboard'
         ) {
           restoredActiveFlow = true;
           setIsSubscribed(true);
@@ -187,28 +195,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
+    const safetyTimer = setTimeout(() => {
+      setIsInitialDataReady(true);
+    }, 4000);
+
     // Inicialização de dados segura
     const initData = async () => {
       try {
         // 1. Verifica se já existe sessão salva no Supabase
         const sessionUser = await AuthService.getCurrentSessionUser();
-        if (sessionUser) {
-          setIsSubscribed(true);
-          setUserProfile((prev) => ({
-            ...prev,
-            email: sessionUser.email,
-            fullName: sessionUser.fullName,
-            isSubscribed: true,
-          }));
-          // Se o usuário fechou o app do histórico e reabriu logado, entra limpo na Home (Dashboard)
-          if (!restoredActiveFlow) {
-            setDashboardTab('workouts');
-            setCurrentScreen('Dashboard');
-          }
+        if (!sessionUser) {
+          return;
         }
 
-        // 2. Carrega perfil do banco (se existir) + restaura estratégia ativa, expiração e contagem de sessões
-        const profile = await JumpService.getUserProfile();
+        setIsSubscribed(true);
+
+        // 2. Carrega perfil, histórico, avaliações oficiais e auditoria em paralelo (sem flicker de tela)
+        const [profile, history, evals, savedAudit] = await Promise.all([
+          JumpService.getUserProfile(),
+          JumpService.getJumpHistory(),
+          TrainingSupabaseService.getOfficialEvaluations(),
+          AdaptiveStrategyService.getLatestAdaptationAudit(),
+          TrainingSupabaseService.flushPendingSets(),
+        ]);
+
         if (profile) {
           setUserProfile(profile);
           if (profile.completedSessionsCount != null) {
@@ -219,15 +229,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             profile.strategyExpiresAt
           );
           setActiveStrategy(resolvedStrat);
+        } else {
+          setUserProfile((prev) => ({
+            ...prev,
+            email: sessionUser.email,
+            fullName: sessionUser.fullName,
+            isSubscribed: true,
+          }));
         }
 
-        // 3. Carrega histórico de saltos, avaliações oficiais, última auditoria e reenvia fila offline
-        const [history, evals, savedAudit] = await Promise.all([
-          JumpService.getJumpHistory(),
-          TrainingSupabaseService.getOfficialEvaluations(),
-          AdaptiveStrategyService.getLatestAdaptationAudit(),
-          TrainingSupabaseService.flushPendingSets(),
-        ]);
         setJumpHistory(history);
         setOfficialEvaluations(evals);
         if (savedAudit) setLatestAudit(savedAudit);
@@ -241,11 +251,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             eur_ratio: lastEval.eurRatio,
           }));
         }
+
+        const isCalibrated = Boolean(
+          profile?.hasCompletedInitialEvaluation ||
+            history.length > 0 ||
+            evals.length > 0
+        );
+
+        // 3. Reabertura limpa após fechar o app do histórico (sessionStorage vazio):
+        //    - Antes da 1ª avaliação → abre direto no Passo 1 de 4 (OnboardingTutorial)
+        //    - Após 1ª avaliação → abre limpo na Home (Dashboard)
+        if (!restoredActiveFlow) {
+          setDashboardTab('workouts');
+          setCurrentScreen(isCalibrated ? 'Dashboard' : 'OnboardingTutorial');
+        } else if (savedScreen === 'OnboardingTutorial' && isCalibrated) {
+          setDashboardTab('workouts');
+          setCurrentScreen('Dashboard');
+        }
       } catch (e) {
         console.warn('Aviso: Erro silencioso ao inicializar dados:', e);
+      } finally {
+        clearTimeout(safetyTimer);
+        setIsInitialDataReady(true);
       }
     };
     initData();
+
+    return () => clearTimeout(safetyTimer);
   }, []);
 
   useEffect(() => {
@@ -575,6 +607,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         latestJumpResult,
         activeWorkoutModule,
         isSubscribed,
+        isInitialDataReady,
         athleteBaseline,
         dailyPrescription,
         navigate,

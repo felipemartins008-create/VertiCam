@@ -5,12 +5,23 @@ import { useApp } from '../context/AppContext';
 import { WorkoutHomeScreen } from './WorkoutHomeScreen';
 import { EvaluationScreen } from './EvaluationScreen';
 import { ProfileScreen } from './ProfileScreen';
+import { OnboardingTutorialScreen } from './OnboardingTutorialScreen';
 import { BottomNavBar } from '../components/BottomNavBar';
 
 export const DashboardScreen: React.FC = () => {
-  const { dashboardTab } = useApp();
+  const { dashboardTab, userProfile, jumpHistory, officialEvaluations } = useApp();
 
-  // Sempre abre limpo na Home (WorkoutHomeScreen já bloqueia os treinos até a avaliação inicial ser concluída)
+  const isCalibrated = Boolean(
+    userProfile.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
+  );
+
+  // Enquanto não concluir a 1ª avaliação, abre direto no Passo 1 de 4 (Peso/Altura → Dias → Tutorial → Câmera)
+  if (!isCalibrated) {
+    return <OnboardingTutorialScreen />;
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.tabContent}>

@@ -6,6 +6,7 @@ import {
   View,
   Text,
   TouchableOpacity,
+  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { Smartphone, Monitor, ChevronRight } from 'lucide-react-native';
@@ -26,6 +27,7 @@ import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
 import { Colors } from './src/theme/colors';
+import { clearOnboardingStep } from './src/utils/sessionDraftStorage';
 
 const isWeb = Platform.OS === 'web';
 
@@ -41,10 +43,25 @@ const SIDEBAR_SCREENS = [
 ];
 
 const RootNavigator: React.FC = () => {
-  const { currentScreen, navigate, dashboardTab, setDashboardTab, userProfile, updateProfile, jumpHistory, seedDemoJumpHistory } = useApp();
+  const {
+    currentScreen,
+    navigate,
+    dashboardTab,
+    setDashboardTab,
+    userProfile,
+    updateProfile,
+    jumpHistory,
+    officialEvaluations,
+    isInitialDataReady,
+    seedDemoJumpHistory,
+  } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = isWeb && width >= 768;
-  const isCalibrated = Boolean(userProfile.hasCompletedInitialEvaluation || jumpHistory.length > 0);
+  const isCalibrated = Boolean(
+    userProfile.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
+  );
 
   // No desktop web, padrão é exibir a moldura mobile do smartphone
   const [useMobileFrame, setUseMobileFrame] = useState(true);
@@ -84,6 +101,14 @@ const RootNavigator: React.FC = () => {
   };
 
   const renderScreen = () => {
+    if (!isInitialDataReady) {
+      return (
+        <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="small" color="#DC2626" />
+        </View>
+      );
+    }
+
     switch (currentScreen) {
       case 'Welcome':
         return <WelcomeScreen />;
@@ -137,6 +162,7 @@ const RootNavigator: React.FC = () => {
               <TouchableOpacity
                 onPress={async () => {
                   if (isCalibrated) {
+                    clearOnboardingStep();
                     await updateProfile({ hasCompletedInitialEvaluation: false, workoutDays: [] });
                     navigate('OnboardingTutorial');
                   } else {

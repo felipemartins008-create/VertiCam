@@ -343,9 +343,7 @@ export const WorkoutHomeScreen: React.FC = () => {
 
             <TouchableOpacity
               style={styles.firstTestButton}
-              onPress={() =>
-                navigate(!hasWorkoutDays ? 'OnboardingTutorial' : 'BaselineEvaluation')
-              }
+              onPress={() => navigate('OnboardingTutorial')}
               activeOpacity={0.88}
             >
               <Camera size={18} color="#FFFFFF" strokeWidth={2.5} />
