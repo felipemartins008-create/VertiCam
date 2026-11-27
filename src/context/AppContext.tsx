@@ -21,8 +21,10 @@ import {
 import {
   clearAllLocalUserCaches,
   clearEvalDraft,
+  getSessionActiveScreen,
   loadEvalDraft,
   loadWorkoutDraft,
+  setSessionActiveScreen,
 } from '../utils/sessionDraftStorage';
 
 export type ScreenName =
@@ -108,7 +110,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dailyPrescription, setDailyPrescription] = useState<PrescriptionOutput | null>(null);
 
   useEffect(() => {
-    // Detecta retorno de pagamento da Stripe (?payment=success, ?session_id=... ou ?activate=true)
+    let restoredActiveFlow = false;
+
+    // Detecta retorno de pagamento da Stripe ou retomada na MESMA sessão aberta (sessionStorage)
+    // Se o usuário fechou o app do histórico, sessionStorage é apagado pelo SO e o app reabre limpo no início!
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -117,17 +122,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           !!params.get('session_id') ||
           params.get('activate') === 'true' ||
           params.get('login') === 'true';
-        const savedScreen = window.localStorage?.getItem('verticam_active_screen');
+        const savedScreen = getSessionActiveScreen();
         if (isPaymentSuccess) {
+          restoredActiveFlow = true;
           setIsSubscribed(true);
           setCurrentScreen('ActivateAccount');
         } else if (savedScreen === 'LoturcoWorkout' && loadWorkoutDraft()) {
-          // Restaura treino em andamento se o celular recarregou a aba ao abrir a câmera
+          // App minimizado (ex: foi gravar na câmera ou ver mensagem) → retoma exatamente onde parou
+          restoredActiveFlow = true;
           setIsSubscribed(true);
           setCurrentScreen('LoturcoWorkout');
         } else if (savedScreen === 'BaselineEvaluation' && loadEvalDraft()) {
-          // Restaura avaliação oficial CMJ/SJ se o celular recarregou a aba ao gravar vídeo
           const evalDraft = loadEvalDraft();
+          restoredActiveFlow = true;
           setIsSubscribed(true);
           if (evalDraft?.isRecalibrating) {
             setIsRecalibratingEvaluation(true);
@@ -142,6 +149,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           savedScreen === 'LoturcoWorkout' ||
           savedScreen === 'BaselineEvaluation'
         ) {
+          restoredActiveFlow = true;
           setIsSubscribed(true);
           setCurrentScreen('Dashboard');
         }
@@ -192,6 +200,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             fullName: sessionUser.fullName,
             isSubscribed: true,
           }));
+          // Se o usuário fechou o app do histórico e reabriu logado, entra limpo na Home (Dashboard)
+          if (!restoredActiveFlow) {
+            setDashboardTab('workouts');
+            setCurrentScreen('Dashboard');
+          }
         }
 
         // 2. Carrega perfil do banco (se existir) + restaura estratégia ativa, expiração e contagem de sessões
@@ -340,9 +353,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const navigate = (screen: ScreenName) => {
     setCurrentScreen(screen);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      try {
-        window.localStorage?.setItem('verticam_active_screen', screen);
-      } catch (e) {}
+      setSessionActiveScreen(screen);
     }
   };
 
