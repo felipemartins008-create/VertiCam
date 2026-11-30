@@ -76,6 +76,8 @@ const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const POSE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const POSE_LITE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 // eslint-disable-next-line no-new-func
 const dynamicImport = new Function('u', 'return import(u)') as (u: string) => Promise<any>;
@@ -110,6 +112,28 @@ async function createVideoPoseLandmarker(): Promise<any> {
     return await create('CPU');
   } catch {
     return await create('GPU');
+  }
+}
+
+/**
+ * Cria um PoseLandmarker leve (pose_landmarker_lite, ~5.5 MB) para detecção de saltos AO VIVO
+ * em tempo real na câmera (30–60 fps), exigindo corpo inteiro visível para eliminar saltos fantasmas.
+ */
+export async function createLivePoseLandmarker(): Promise<any> {
+  const { vision, fileset } = await getVisionFileset();
+  const create = (delegate: 'GPU' | 'CPU') =>
+    vision.PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: POSE_LITE_MODEL_URL, delegate },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.45,
+      minPosePresenceConfidence: 0.45,
+      minTrackingConfidence: 0.45,
+    });
+  try {
+    return await create('GPU');
+  } catch {
+    return await create('CPU');
   }
 }
 

@@ -4,8 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Dimensions,
-  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import {
   RefreshCw,
@@ -13,10 +12,14 @@ import {
   Square,
   AlertTriangle,
   Check,
+  RotateCcw,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { fmt, getCameraCopy } from '../services/i18n';
+import {
+  calculateJumpHeightCm,
+  createLivePoseLandmarker,
+} from '../utils/jumpVideoAnalyzer';
 
 export interface LiveSetMeta {
   hasManualReps: boolean;
@@ -65,35 +68,134 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [isMonitoring, setIsMonitoring] = useState<boolean>(false);
   const [measuredFps, setMeasuredFps] = useState<number>(30);
+  const [poseStatus, setPoseStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [trackingState, setTrackingState] = useState<
+    'paused' | 'loading' | 'no_body' | 'calibrating' | 'armed' | 'air'
+  >('paused');
 
   // Histórico de repetições da série ao vivo
   const [reps, setReps] = useState<LiveRep[]>([]);
   const [benchmarkHeight, setBenchmarkHeight] = useState<number | null>(null);
   const [currentLoss, setCurrentLoss] = useState<number>(0);
   const [isFatigueExceeded, setIsFatigueExceeded] = useState<boolean>(false);
-  const [liveJumpState, setLiveJumpState] = useState<'ground' | 'air'>('ground');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const landmarkerRef = useRef<any>(null);
   const animationFrameIdRef = useRef<number | null>(null);
+  const isMonitoringRef = useRef<boolean>(false);
   const cutoffRef = useRef<number>(velocityLossCutoffPct);
   cutoffRef.current = velocityLossCutoffPct;
 
-  // Estado interno da máquina de estados do salto
+  // Máquina de estados biomecânica (MediaPipe Pose — exige corpo inteiro + solo calibrado)
   const stateRef = useRef<{
     inAir: boolean;
     takeoffTimestamp: number;
-    baselineCentroidY: number;
-    prevGray: Float32Array | null;
+    pendingTakeoffFrames: number;
+    pendingTakeoffTimestamp: number;
+    cooldownUntil: number;
+    groundFootY: number | null;
+    groundHipY: number | null;
+    standingLegExt: number | null;
+    prevFootY: number | null;
+    prevHipY: number | null;
     stableFrames: number;
+    calibrated: boolean;
+    peakFootLift: number;
+    peakHipLift: number;
+    lastVideoTime: number;
+    lastPoseTsMs: number;
+    lastUiState: 'paused' | 'loading' | 'no_body' | 'calibrating' | 'armed' | 'air';
   }>({
     inAir: false,
     takeoffTimestamp: 0,
-    baselineCentroidY: 0.65,
-    prevGray: null,
+    pendingTakeoffFrames: 0,
+    pendingTakeoffTimestamp: 0,
+    cooldownUntil: 0,
+    groundFootY: null,
+    groundHipY: null,
+    standingLegExt: null,
+    prevFootY: null,
+    prevHipY: null,
     stableFrames: 0,
+    calibrated: false,
+    peakFootLift: 0,
+    peakHipLift: 0,
+    lastVideoTime: -1,
+    lastPoseTsMs: 0,
+    lastUiState: 'paused',
   });
+
+  const resetTrackingState = (keepModel = true) => {
+    const s = stateRef.current;
+    s.inAir = false;
+    s.takeoffTimestamp = 0;
+    s.pendingTakeoffFrames = 0;
+    s.pendingTakeoffTimestamp = 0;
+    s.cooldownUntil = 0;
+    s.groundFootY = null;
+    s.groundHipY = null;
+    s.standingLegExt = null;
+    s.prevFootY = null;
+    s.prevHipY = null;
+    s.stableFrames = 0;
+    s.calibrated = false;
+    s.peakFootLift = 0;
+    s.peakHipLift = 0;
+    s.lastVideoTime = -1;
+    if (!keepModel) {
+      s.lastPoseTsMs = 0;
+    }
+    const overlay = overlayCanvasRef.current;
+    if (overlay) {
+      const ctx = overlay.getContext('2d');
+      ctx?.clearRect(0, 0, overlay.width, overlay.height);
+    }
+  };
+
+  const setTrackingUi = (
+    next: 'paused' | 'loading' | 'no_body' | 'calibrating' | 'armed' | 'air'
+  ) => {
+    if (stateRef.current.lastUiState !== next) {
+      stateRef.current.lastUiState = next;
+      setTrackingState(next);
+    }
+  };
+
+  // Carrega MediaPipe Pose Lite assim que a tela abre (execução em tempo real sem saltos fantasmas)
+  useEffect(() => {
+    let cancelled = false;
+    setPoseStatus('loading');
+    createLivePoseLandmarker()
+      .then((lm) => {
+        if (cancelled) {
+          try {
+            lm?.close?.();
+          } catch {}
+          return;
+        }
+        landmarkerRef.current = lm;
+        setPoseStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPoseStatus('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      isMonitoringRef.current = false;
+      if (animationFrameIdRef.current) {
+        cancelAnimationFrame(animationFrameIdRef.current);
+      }
+      try {
+        landmarkerRef.current?.close?.();
+      } catch {}
+      landmarkerRef.current = null;
+    };
+  }, []);
 
   // Toca som curto via Web Audio API
   const playSound = (type: 'rep' | 'fatigue') => {
@@ -157,8 +259,15 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
       }
 
       if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-        videoRef.current.play().catch(() => {});
+        const v = videoRef.current;
+        v.defaultMuted = true;
+        v.muted = true;
+        v.playsInline = true;
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', 'true');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.srcObject = mediaStream;
+        v.play().catch(() => {});
       }
     } catch (err: any) {
       setCameraError(copy.paused);
@@ -166,6 +275,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
   };
 
   useEffect(() => {
+    resetTrackingState(true);
     startCamera(facingMode);
     return () => {
       if (streamRef.current) {
@@ -183,95 +293,288 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
     setFacingMode(next);
   };
 
-  // Processamento ao vivo de quadros
+  // Desenha guia sutil do solo e pontos dos pés sobre a câmera (mapeamento exato para object-fit: cover)
+  const drawOverlay = (
+    video: HTMLVideoElement,
+    groundY: number | null,
+    leftFoot: { x: number; y: number } | null,
+    rightFoot: { x: number; y: number } | null,
+    inAir: boolean
+  ) => {
+    const canvas = overlayCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const cW = Math.max(1, Math.round(rect.width));
+    const cH = Math.max(1, Math.round(rect.height));
+    if (canvas.width !== cW || canvas.height !== cH) {
+      canvas.width = cW;
+      canvas.height = cH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cW, cH);
+
+    const vW = video.videoWidth || 1;
+    const vH = video.videoHeight || 1;
+    const videoAspect = vW / vH;
+    const boxAspect = cW / cH;
+    let drawW = cW;
+    let drawH = cH;
+    let offX = 0;
+    let offY = 0;
+    if (videoAspect > boxAspect) {
+      drawH = cH;
+      drawW = cH * videoAspect;
+      offX = (cW - drawW) / 2;
+    } else {
+      drawW = cW;
+      drawH = cW / videoAspect;
+      offY = (cH - drawH) / 2;
+    }
+    const mapX = (nx: number) => offX + nx * drawW;
+    const mapY = (ny: number) => offY + ny * drawH;
+
+    if (groundY !== null) {
+      const gy = mapY(groundY);
+      ctx.save();
+      ctx.strokeStyle = inAir ? 'rgba(220, 38, 38, 0.7)' : 'rgba(52, 211, 153, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(12, gy);
+      ctx.lineTo(cW - 12, gy);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const dotColor = inAir ? '#EF4444' : '#34D399';
+    for (const pt of [leftFoot, rightFoot]) {
+      if (!pt) continue;
+      const px = mapX(pt.x);
+      const py = mapY(pt.y);
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle = dotColor;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+    }
+  };
+
+  // Processamento biomecânico ao vivo via MediaPipe Pose (elimina 100% os saltos fantasmas)
   const processLiveFrame = () => {
+    if (!isMonitoringRef.current) return;
+
     const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < 2) {
+    const landmarker = landmarkerRef.current;
+
+    if (!landmarker) {
+      setTrackingUi('loading');
       animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
       return;
     }
 
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
       animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
       return;
     }
 
-    const w = canvas.width;
-    const h = canvas.height;
-    ctx.drawImage(video, 0, 0, w, h);
-    const frameData = ctx.getImageData(0, 0, w, h).data;
-    const gray = new Float32Array(w * h);
+    const s = stateRef.current;
+    // Evita rodar MediaPipe 2x no mesmo quadro decodificado da webcam
+    if (video.currentTime === s.lastVideoTime) {
+      animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
+      return;
+    }
+    s.lastVideoTime = video.currentTime;
 
-    let motionSum = 0;
-    let weightedY = 0;
-    let activePixels = 0;
+    const now = performance.now();
+    const tsMs = Math.max(s.lastPoseTsMs + 1, Math.round(now));
+    s.lastPoseTsMs = tsMs;
 
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = y * w + x;
-        const p = idx * 4;
-        const g = 0.299 * frameData[p] + 0.587 * frameData[p + 1] + 0.114 * frameData[p + 2];
-        gray[idx] = g;
+    let lm: any[] | null = null;
+    try {
+      const res = landmarker.detectForVideo(video, tsMs);
+      lm = res?.landmarks?.[0] ?? null;
+    } catch {
+      lm = null;
+    }
 
-        if (stateRef.current.prevGray) {
-          const diff = Math.abs(g - stateRef.current.prevGray[idx]);
-          if (diff > 25) {
-            motionSum += diff;
-            weightedY += y / h;
-            activePixels++;
+    // ── PORTÃO OBRIGATÓRIO DE CORPO INTEIRO (quadril + joelhos + tornozelos/pés visíveis) ──
+    const lHip = lm?.[23];
+    const rHip = lm?.[24];
+    const lKnee = lm?.[25];
+    const rKnee = lm?.[26];
+    const lAnkle = lm?.[27];
+    const rAnkle = lm?.[28];
+    const lHeel = lm?.[29];
+    const rHeel = lm?.[30];
+    const lToe = lm?.[31];
+    const rToe = lm?.[32];
+
+    const vis = (p: any) => (p && typeof p.visibility === 'number' ? p.visibility : 0);
+    const inFrame = (p: any) => Boolean(p && p.x >= 0.02 && p.x <= 0.98 && p.y >= 0.02 && p.y <= 0.99);
+
+    const hipsOk = vis(lHip) >= 0.5 && vis(rHip) >= 0.5 && inFrame(lHip) && inFrame(rHip);
+    const kneesOk = vis(lKnee) >= 0.45 && vis(rKnee) >= 0.45;
+    const leftFootVis = Math.max(vis(lAnkle), vis(lHeel), vis(lToe));
+    const rightFootVis = Math.max(vis(rAnkle), vis(rHeel), vis(rToe));
+    const feetOk =
+      leftFootVis >= 0.45 &&
+      rightFootVis >= 0.45 &&
+      inFrame(lAnkle) &&
+      inFrame(rAnkle);
+
+    const hipY = hipsOk ? (lHip.y + rHip.y) / 2 : 0;
+    const ankleY = feetOk ? (lAnkle.y + rAnkle.y) / 2 : 0;
+    const legExt = ankleY - hipY;
+    const fullBodyVisible = hipsOk && kneesOk && feetOk && legExt >= 0.14;
+
+    if (!fullBodyVisible) {
+      // Sem corpo inteiro enquadrado (ex.: só rosto/tronco): trava o detector para NUNCA contar falso salto
+      s.inAir = false;
+      s.pendingTakeoffFrames = 0;
+      s.stableFrames = 0;
+      s.calibrated = false;
+      s.groundFootY = null;
+      s.groundHipY = null;
+      s.standingLegExt = null;
+      s.prevFootY = null;
+      s.prevHipY = null;
+      drawOverlay(video, null, null, null, false);
+      setTrackingUi('no_body');
+      animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
+      return;
+    }
+
+    const leftFootY = Math.max(lAnkle.y, lHeel?.y ?? lAnkle.y, lToe?.y ?? lAnkle.y);
+    const rightFootY = Math.max(rAnkle.y, rHeel?.y ?? rAnkle.y, rToe?.y ?? rAnkle.y);
+    const lowestFootY = Math.max(leftFootY, rightFootY);
+    const avgFootY = (leftFootY + rightFootY) / 2;
+    const leftFootPt = { x: lAnkle.x, y: leftFootY };
+    const rightFootPt = { x: rAnkle.x, y: rightFootY };
+
+    // ── FASE 1: CALIBRAÇÃO DO SOLO (exige ~0.7s parado de pé após entrar no quadro) ──
+    if (!s.calibrated) {
+      const feetLevel = Math.abs(leftFootY - rightFootY) < 0.09 * legExt;
+      const smallFootMove =
+        s.prevFootY === null || Math.abs(avgFootY - s.prevFootY) < 0.022 * legExt;
+      const smallHipMove =
+        s.prevHipY === null || Math.abs(hipY - s.prevHipY) < 0.022 * legExt;
+
+      if (feetLevel && smallFootMove && smallHipMove) {
+        s.stableFrames++;
+        s.groundFootY =
+          s.groundFootY === null ? lowestFootY : s.groundFootY * 0.8 + lowestFootY * 0.2;
+        s.groundHipY =
+          s.groundHipY === null ? hipY : s.groundHipY * 0.8 + hipY * 0.2;
+        s.standingLegExt =
+          s.standingLegExt === null ? legExt : s.standingLegExt * 0.8 + legExt * 0.2;
+
+        if (s.stableFrames >= 18) {
+          s.calibrated = true;
+          s.cooldownUntil = now + 250;
+          setTrackingUi('armed');
+        } else {
+          setTrackingUi('calibrating');
+        }
+      } else {
+        s.stableFrames = Math.max(0, s.stableFrames - 2);
+        s.groundFootY = lowestFootY;
+        s.groundHipY = hipY;
+        s.standingLegExt = legExt;
+        setTrackingUi('calibrating');
+      }
+
+      s.prevFootY = avgFootY;
+      s.prevHipY = hipY;
+      drawOverlay(video, s.groundFootY, leftFootPt, rightFootPt, false);
+      animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
+      return;
+    }
+
+    const baseFoot = s.groundFootY ?? lowestFootY;
+    const baseHip = s.groundHipY ?? hipY;
+    const baseLeg = Math.max(0.14, s.standingLegExt ?? legExt);
+
+    const leftLift = baseFoot - leftFootY;
+    const rightLift = baseFoot - rightFootY;
+    const bothFeetLift = Math.min(leftLift, rightLift);
+    const hipLift = baseHip - hipY;
+
+    // ── FASE 2: MÁQUINA DE ESTADOS DO SALTO BIOMECÂNICO ──
+    if (!s.inAir) {
+      // Adapta levemente o nível do solo quando o atleta está parado de pé no chão
+      const isStandingStill =
+        Math.abs(lowestFootY - baseFoot) < 0.03 * baseLeg &&
+        Math.abs(hipY - baseHip) < 0.04 * baseLeg &&
+        legExt >= 0.85 * baseLeg;
+
+      if (isStandingStill && now >= s.cooldownUntil) {
+        s.groundFootY = baseFoot * 0.94 + lowestFootY * 0.06;
+        s.groundHipY = baseHip * 0.94 + hipY * 0.06;
+        s.standingLegExt = baseLeg * 0.94 + legExt * 0.06;
+      }
+
+      // Decolagem válida: AMBOS os pés saem do chão + quadril sobe + pernas estendidas + fora do cooldown
+      const takeoffCandidate =
+        now >= s.cooldownUntil &&
+        bothFeetLift > 0.065 * baseLeg &&
+        hipLift > 0.055 * baseLeg &&
+        legExt >= 0.76 * baseLeg;
+
+      if (takeoffCandidate) {
+        if (s.pendingTakeoffFrames === 0) {
+          s.pendingTakeoffTimestamp = now;
+        }
+        s.pendingTakeoffFrames++;
+
+        // Exige 2 quadros consecutivos para imune a jitter de 1 quadro
+        if (s.pendingTakeoffFrames >= 2) {
+          s.inAir = true;
+          s.takeoffTimestamp = s.pendingTakeoffTimestamp;
+          s.peakFootLift = bothFeetLift;
+          s.peakHipLift = hipLift;
+          s.pendingTakeoffFrames = 0;
+          setTrackingUi('air');
+        }
+      } else {
+        s.pendingTakeoffFrames = 0;
+        setTrackingUi('armed');
+      }
+    } else {
+      // No ar: acompanha ápice e aguarda primeiro toque de pé no solo
+      if (bothFeetLift > s.peakFootLift) s.peakFootLift = bothFeetLift;
+      if (hipLift > s.peakHipLift) s.peakHipLift = hipLift;
+
+      const flightDurationSec = (now - s.takeoffTimestamp) / 1000;
+      const footTouchedFloor = baseFoot - lowestFootY <= 0.042 * baseLeg;
+      const isLanding = footTouchedFloor && flightDurationSec >= 0.18;
+
+      if (isLanding || flightDurationSec > 1.15) {
+        s.inAir = false;
+        s.cooldownUntil = now + 1000; // 1.0s de cooldown após pouso evita dupla contagem na absorção
+        setTrackingUi('armed');
+
+        const validFlight =
+          isLanding &&
+          flightDurationSec >= 0.24 &&
+          flightDurationSec <= 1.05 &&
+          s.peakFootLift >= 0.085 * baseLeg &&
+          s.peakHipLift >= 0.075 * baseLeg;
+
+        if (validFlight) {
+          const jumpHeightCm = calculateJumpHeightCm(flightDurationSec);
+          if (jumpHeightCm >= 7 && jumpHeightCm <= 120) {
+            registerRep(jumpHeightCm, Math.round(flightDurationSec * 1000));
           }
         }
       }
     }
 
-    const motion = motionSum / (w * h);
-    const centroidY = activePixels > 10 ? weightedY / activePixels : 0.65;
-    stateRef.current.prevGray = gray;
-
-    const now = performance.now();
-
-    // ── MÁQUINA DE ESTADOS DO SALTO EM TEMPO REAL ──
-    if (!stateRef.current.inAir) {
-      // Atleta no chão: calibra centroidY de repouso
-      if (motion < 2.0) {
-        stateRef.current.stableFrames++;
-        if (stateRef.current.stableFrames > 15) {
-          stateRef.current.baselineCentroidY =
-            stateRef.current.baselineCentroidY * 0.9 + centroidY * 0.1;
-        }
-      }
-
-      // Detecção de Decolagem: movimento brusco ascendente (centroidY sobe em relação à base)
-      const isRising = centroidY < stateRef.current.baselineCentroidY - 0.08;
-      if (motion > 4.5 && isRising) {
-        stateRef.current.inAir = true;
-        stateRef.current.takeoffTimestamp = now;
-        setLiveJumpState('air');
-      }
-    } else {
-      // Atleta no ar: monitora a aterrissagem
-      const flightDurationSec = (now - stateRef.current.takeoffTimestamp) / 1000;
-
-      // Pouso: centroidY volta perto da base ou movimento desacelera
-      const returnedToFloor = centroidY >= stateRef.current.baselineCentroidY - 0.04;
-      const isLanding = returnedToFloor && flightDurationSec >= 0.25;
-
-      if (isLanding || flightDurationSec > 1.25) {
-        stateRef.current.inAir = false;
-        setLiveJumpState('ground');
-
-        if (flightDurationSec >= 0.28 && flightDurationSec <= 1.05) {
-          const jumpHeightCm = Math.max(
-            10,
-            Math.round(((9.81 * (flightDurationSec ** 2)) / 8) * 100 * 10) / 10
-          );
-          registerRep(jumpHeightCm, Math.round(flightDurationSec * 1000));
-        }
-      }
-    }
-
+    s.prevFootY = avgFootY;
+    s.prevHipY = hipY;
+    drawOverlay(video, s.groundFootY, leftFootPt, rightFootPt, s.inAir);
     animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
   };
 
@@ -290,16 +593,17 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         },
       ];
 
-      // Referência real (sem closure obsoleta!): maior salto entre Rep 1 e Rep 2 (apenas repetições de câmera quando existirem)
+      // Referência de pico real da série (maior salto válido registrado pela câmera até aqui)
       const cameraReps = nextListSoFar.filter((r) => !r.isManual);
-      const refPool = cameraReps.length > 0 ? cameraReps.slice(0, 2) : nextListSoFar.slice(0, 2);
+      const refPool = cameraReps.length > 0 ? cameraReps : nextListSoFar;
       const benchmark = Math.max(...refPool.map((r) => r.heightCm));
       setBenchmarkHeight(benchmark);
 
-      const loss =
+      const rawLoss =
         !isManual && benchmark > 0
           ? Math.max(0, Math.round(((benchmark - heightCm) / benchmark) * 100 * 10) / 10)
           : 0;
+      const loss = Math.abs(rawLoss) < 0.05 ? 0 : rawLoss;
 
       nextListSoFar[nextListSoFar.length - 1].lossPercent = loss;
       setCurrentLoss(loss);
@@ -315,21 +619,34 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
     });
   };
 
+  const handleResetReps = () => {
+    setReps([]);
+    setBenchmarkHeight(null);
+    setCurrentLoss(0);
+    setIsFatigueExceeded(false);
+    resetTrackingState(true);
+  };
+
   const toggleMonitoring = () => {
     if (isMonitoring) {
+      isMonitoringRef.current = false;
       if (animationFrameIdRef.current) {
         cancelAnimationFrame(animationFrameIdRef.current);
       }
+      resetTrackingState(true);
       setIsMonitoring(false);
+      setTrackingUi('paused');
     } else {
+      resetTrackingState(true);
+      isMonitoringRef.current = true;
       setIsMonitoring(true);
-      stateRef.current.inAir = false;
-      stateRef.current.prevGray = null;
+      setTrackingUi(landmarkerRef.current ? 'no_body' : 'loading');
       animationFrameIdRef.current = requestAnimationFrame(processLiveFrame);
     }
   };
 
   const handleFinishSet = () => {
+    isMonitoringRef.current = false;
     if (animationFrameIdRef.current) {
       cancelAnimationFrame(animationFrameIdRef.current);
     }
@@ -408,45 +725,73 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         })}
       </View>
 
-      {/* ── CÂMERA AO VIVO COM TELEMETRIA SOBREPOSTA ── */}
+      {/* ── CÂMERA AO VIVO COM GUIA DE CORPO INTEIRO ── */}
       <View style={styles.videoWrapper}>
         <video
           ref={videoRef as any}
           playsInline
           muted
+          autoPlay
           style={{
             width: '100%',
-            height: 242,
+            height: 248,
             objectFit: 'cover',
             borderRadius: 15,
             backgroundColor: '#050507',
+            display: 'block',
           }}
         />
 
-        {/* Canvas de processamento oculto */}
+        {/* Overlay sutil do solo e pés detectados pelo MediaPipe Pose */}
         <canvas
-          ref={canvasRef as any}
-          width={96}
-          height={72}
-          style={{ display: 'none' }}
+          ref={overlayCanvasRef as any}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: 248,
+            pointerEvents: 'none',
+          }}
         />
 
-        {/* Status Ao Vivo: Pausado / Monitorando / No Ar */}
+        {/* Status Ao Vivo: Pausado / Carregando IA / Enquadre corpo inteiro / Calibrando / Pronto / No Ar */}
         <View style={styles.livePill}>
-          <View
-            style={[
-              styles.liveDot,
-              !isMonitoring && styles.liveDotPaused,
-              isMonitoring && liveJumpState === 'ground' && styles.liveDotActive,
-              isMonitoring && liveJumpState === 'air' && styles.liveDotAir,
-            ]}
-          />
+          {isMonitoring && trackingState === 'loading' ? (
+            <ActivityIndicator size={10} color="#FBBF24" />
+          ) : (
+            <View
+              style={[
+                styles.liveDot,
+                !isMonitoring && styles.liveDotPaused,
+                isMonitoring &&
+                  (trackingState === 'no_body' || trackingState === 'calibrating') &&
+                  styles.liveDotWarn,
+                isMonitoring && trackingState === 'armed' && styles.liveDotActive,
+                isMonitoring && trackingState === 'air' && styles.liveDotAir,
+              ]}
+            />
+          )}
           <Text style={styles.livePillText}>
-            {isMonitoring
-              ? liveJumpState === 'air'
-                ? copy.inAir
-                : copy.monitoring
-              : copy.paused}
+            {!isMonitoring
+              ? copy.paused
+              : trackingState === 'loading'
+              ? isPt
+                ? 'CARREGANDO IA...'
+                : 'LOADING AI...'
+              : trackingState === 'no_body'
+              ? isPt
+                ? 'ENQUADRE CORPO INTEIRO'
+                : 'FRAME FULL BODY'
+              : trackingState === 'calibrating'
+              ? isPt
+                ? 'CALIBRANDO SOLO...'
+                : 'LOCKING FLOOR...'
+              : trackingState === 'air'
+              ? copy.inAir
+              : isPt
+              ? 'PRONTO · SALTE'
+              : 'READY · JUMP'}
           </Text>
         </View>
 
@@ -456,7 +801,33 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             {`${prescribedLoadKg} kg · ${measuredFps} fps`}
           </Text>
         </View>
+
+        {/* Orientação discreta no rodapé da câmera quando falta enquadrar pés + quadril */}
+        {isMonitoring && (trackingState === 'no_body' || trackingState === 'calibrating') && (
+          <View style={styles.cameraGuideOverlay} pointerEvents="none">
+            <Text style={styles.cameraGuideText}>
+              {trackingState === 'no_body'
+                ? isPt
+                  ? 'Afaste ~2 m até enquadrar pés e quadril inteiros'
+                  : 'Step back ~2 m so feet & hips are fully visible'
+                : isPt
+                ? 'Fique parado 1 segundo para travar o solo'
+                : 'Stand still 1 second to lock floor level'}
+            </Text>
+          </View>
+        )}
       </View>
+
+      {poseStatus === 'error' && (
+        <View style={styles.fatigueBanner}>
+          <AlertTriangle size={15} color="#FBBF24" style={{ marginTop: 1 }} />
+          <Text style={[styles.fatigueBannerBody, { flex: 1 }]}>
+            {isPt
+              ? 'Não foi possível carregar a IA da câmera ao vivo. Verifique sua internet e recarregue.'
+              : 'Could not load live camera AI. Check your connection and reload.'}
+          </Text>
+        </View>
+      )}
 
       {/* ── TELEMETRIA DA REPETIÇÃO AO VIVO (ALINHAMENTO PERFEITO EM 3 COLUNAS) ── */}
       <View style={styles.telemetryCard}>
@@ -488,7 +859,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
                 isFatigueExceeded && { color: '#F87171' },
               ]}
             >
-              {reps.length > 0 ? `-${currentLoss.toFixed(1)}` : '0.0'}
+              {reps.length > 0 && currentLoss >= 0.05 ? `-${currentLoss.toFixed(1)}` : '0.0'}
             </Text>
             <Text
               style={[
@@ -534,23 +905,33 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         </View>
       </View>
 
-      {/* Mini chips das repetições já executadas na série */}
+      {/* Mini chips das repetições já executadas na série + limpar */}
       {reps.length > 0 && (
-        <View style={styles.repChipsRow}>
-          {reps.map((r) => {
-            const overCut = !r.isManual && r.lossPercent >= velocityLossCutoffPct;
-            return (
-              <View
-                key={r.repNumber}
-                style={[styles.repChip, overCut && styles.repChipFatigue]}
-              >
-                <Text style={styles.repChipIdx}>{`R${r.repNumber}`}</Text>
-                <Text style={[styles.repChipVal, overCut && { color: '#F87171' }]}>
-                  {r.isManual ? 'Manual' : `${r.heightCm.toFixed(1)}`}
-                </Text>
-              </View>
-            );
-          })}
+        <View style={styles.repChipsHeaderWrap}>
+          <View style={styles.repChipsRow}>
+            {reps.map((r) => {
+              const overCut = !r.isManual && r.lossPercent >= velocityLossCutoffPct;
+              return (
+                <View
+                  key={r.repNumber}
+                  style={[styles.repChip, overCut && styles.repChipFatigue]}
+                >
+                  <Text style={styles.repChipIdx}>{`R${r.repNumber}`}</Text>
+                  <Text style={[styles.repChipVal, overCut && { color: '#F87171' }]}>
+                    {r.isManual ? 'Manual' : `${r.heightCm.toFixed(1)}`}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+          <TouchableOpacity
+            style={styles.resetRepsBtn}
+            onPress={handleResetReps}
+            activeOpacity={0.75}
+          >
+            <RotateCcw size={11} color="#8E8E93" />
+            <Text style={styles.resetRepsText}>{isPt ? 'Zerar' : 'Reset'}</Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -716,11 +1097,53 @@ const styles = StyleSheet.create({
   liveDotPaused: {
     backgroundColor: '#71717A',
   },
+  liveDotWarn: {
+    backgroundColor: '#FBBF24',
+  },
   liveDotActive: {
     backgroundColor: '#10B981',
   },
   liveDotAir: {
     backgroundColor: '#DC2626',
+  },
+  cameraGuideOverlay: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
+    right: 10,
+    backgroundColor: 'rgba(7, 7, 10, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.28)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  cameraGuideText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FDE68A',
+    textAlign: 'center',
+  },
+  repChipsHeaderWrap: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  resetRepsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  resetRepsText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#8E8E93',
   },
   livePillText: {
     fontSize: 10,
@@ -795,6 +1218,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   repChipsRow: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,

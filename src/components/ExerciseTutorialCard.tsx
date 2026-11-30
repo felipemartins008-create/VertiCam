@@ -19,7 +19,24 @@ function isImageMediaUrl(url: string): boolean {
 }
 
 /**
- * Miniatura 3D limpa (54×54) para listas minimalistas (Prescrição do Dia)
+ * Garante atributos obrigatórios no DOM para autoplay silencioso no iOS Safari / PWA.
+ * O React não serializa o atributo HTML `muted` nem `webkit-playsinline` na montagem inicial,
+ * o que faz o Safari congelar vídeos dentro de Modais.
+ */
+function applyIosVideoAttributes(v: HTMLVideoElement | null) {
+  if (!v) return;
+  v.defaultMuted = true;
+  v.muted = true;
+  v.playsInline = true;
+  v.setAttribute('muted', '');
+  v.setAttribute('playsinline', 'true');
+  v.setAttribute('webkit-playsinline', 'true');
+}
+
+/**
+ * Miniatura 3D limpa (54×54) para listas minimalistas (Prescrição do Dia).
+ * Renderiza um frame nítido em #t=0.45 sem ocupar decodificadores ativos do iOS Safari
+ * (evita congelar o vídeo principal quando o Modal 3D abre por cima).
  */
 export const ExerciseThumb: React.FC<{
   slug: string;
@@ -31,6 +48,7 @@ export const ExerciseThumb: React.FC<{
   const resolvedUrl =
     demoVideoUrl && demoVideoUrl.trim().length > 0 ? demoVideoUrl.trim() : fallbackUrl;
   const isImg = isImageMediaUrl(resolvedUrl);
+  const posterSrc = resolvedUrl.includes('#') ? resolvedUrl : `${resolvedUrl}#t=0.45`;
 
   return (
     <View style={[styles.thumbBox, { width: size, height: size, borderRadius: 12 }]}>
@@ -42,9 +60,8 @@ export const ExerciseThumb: React.FC<{
         />
       ) : Platform.OS === 'web' ? (
         <video
-          src={resolvedUrl}
-          autoPlay
-          loop
+          ref={applyIosVideoAttributes}
+          src={posterSrc}
           muted
           playsInline
           preload="metadata"
@@ -64,6 +81,7 @@ export const ExerciseThumb: React.FC<{
 
 /**
  * Palco 3D Full-Bleed 100% limpo — sem badges nem controles sobre o vídeo.
+ * Reprodução blindada para iOS Safari / PWA (inclusive dentro de <Modal>).
  */
 export const ExerciseMediaHero: React.FC<{
   slug?: string;
@@ -87,13 +105,55 @@ export const ExerciseMediaHero: React.FC<{
   const [mediaFailed, setMediaFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  const tryPlayVideo = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    applyIosVideoAttributes(v);
+    v.loop = true;
+    v.setAttribute('autoplay', '');
+    if (v.paused) {
+      const p = v.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    }
+  };
+
   useEffect(() => {
     setMediaFailed(false);
     const v = videoRef.current;
     if (v) {
-      v.muted = true;
-      v.play().catch(() => {});
+      applyIosVideoAttributes(v);
+      v.loop = true;
+      v.setAttribute('autoplay', '');
+      if (v.readyState === 0) {
+        try {
+          v.load();
+        } catch {}
+      }
+      tryPlayVideo();
     }
+
+    // Retentativas após a animação de abertura do Modal no iOS Safari / WKWebView
+    const t1 = setTimeout(tryPlayVideo, 120);
+    const t2 = setTimeout(tryPlayVideo, 380);
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        tryPlayVideo();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [resolvedUrl]);
 
   const isImg = Boolean(resolvedUrl && isImageMediaUrl(resolvedUrl));
@@ -110,13 +170,29 @@ export const ExerciseMediaHero: React.FC<{
           />
         ) : Platform.OS === 'web' ? (
           <video
-            ref={videoRef}
+            key={resolvedUrl}
+            ref={(el) => {
+              videoRef.current = el;
+              applyIosVideoAttributes(el);
+            }}
             src={resolvedUrl}
             autoPlay
             loop
             muted
             playsInline
             preload="auto"
+            onLoadedMetadata={tryPlayVideo}
+            onLoadedData={tryPlayVideo}
+            onCanPlay={tryPlayVideo}
+            onEnded={() => {
+              const v = videoRef.current;
+              if (v) {
+                v.currentTime = 0;
+                tryPlayVideo();
+              }
+            }}
+            onClick={tryPlayVideo}
+            onTouchStart={tryPlayVideo}
             onError={() => setMediaFailed(true)}
             style={{
               width: '100%',
