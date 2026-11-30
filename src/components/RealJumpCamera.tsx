@@ -23,6 +23,7 @@ import {
   ArrowDownRight,
   Zap,
   ZoomIn,
+  Smartphone,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
@@ -611,57 +612,102 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             style={{ display: 'none' }}
           />
 
-          {/* Antes de escolher o vídeo: no check-in, guia 4 passos no topo + botão importar embaixo */}
+          {/* Antes de escolher o vídeo: no check-in, lista Apple iOS Inset Grouped + CTA direto */}
           {!recordedVideoUrl ? (
             isCheckin ? (
-              <>
-                <View style={styles.checkinStepsCard}>
-                  {[
-                    {
-                      num: '1',
-                      title: isPt ? 'Câmera lenta em 240 fps' : 'Slow-motion at 240 fps',
-                      desc: isPt
-                        ? 'Abra a câmera em modo lento na maior taxa disponível (se não tiver 240 fps, use a mais alta).'
-                        : 'Set your camera to slow-motion at the highest rate available (240 fps ideal, or highest supported).',
-                    },
-                    {
-                      num: '2',
-                      title: isPt ? 'Celular fixo a ~2 metros' : 'Fixed phone ~2 meters away',
-                      desc: isPt
-                        ? 'Apoie o aparelho parado em um ponto firme, enquadrando seu corpo inteiro dos pés à cabeça.'
-                        : 'Prop your phone steady framing your full body from head to feet.',
-                    },
-                    {
-                      num: '3',
-                      title: isPt ? '1 Salto com Contramovimento (CMJ)' : '1 Countermovement Jump (CMJ)',
-                      desc: isPt
-                        ? 'Com as mãos na cintura, agache rápido e salte no máximo de uma vez só, sem pausar embaixo.'
-                        : 'Hands on hips — dip down quickly and explode upward in one fluid motion without pausing.',
-                    },
-                    {
-                      num: '4',
-                      title: isPt ? 'Importe o vídeo abaixo' : 'Import your video below',
-                      desc: isPt
-                        ? 'Volte para esta tela e selecione a gravação — seu treino permanece salvo enquanto você grava.'
-                        : 'Return here and select your clip — your session stays saved while you record.',
-                    },
-                  ].map((item, idx) => (
-                    <View
-                      key={item.num}
-                      style={[
-                        styles.checkinStepRow,
-                        idx > 0 && styles.checkinStepRowBorder,
-                      ]}
-                    >
-                      <View style={styles.checkinStepNumBox}>
-                        <Text style={styles.checkinStepNumText}>{item.num}</Text>
-                      </View>
-                      <View style={styles.checkinStepTextCol}>
-                        <Text style={styles.checkinStepTitle}>{item.title}</Text>
-                        <Text style={styles.checkinStepDesc}>{item.desc}</Text>
-                      </View>
-                    </View>
-                  ))}
+              <View style={styles.checkinAppleWrapper}>
+                <View style={styles.checkinSectionGroup}>
+                  <Text style={styles.checkinSectionLabel}>
+                    {isPt ? 'GRAVAÇÃO DO SALTO' : 'JUMP RECORDING'}
+                  </Text>
+                  <View style={styles.checkinStepsCard}>
+                    {(
+                      [
+                        {
+                          key: 'fps',
+                          icon: 'video',
+                          highlight: false,
+                          title: isPt ? 'Câmera lenta' : 'Slow-motion',
+                          desc: isPt
+                            ? 'Maior taxa de FPS do celular'
+                            : 'Highest frame rate available',
+                          spec: '240 fps',
+                        },
+                        {
+                          key: 'distance',
+                          icon: 'phone',
+                          highlight: false,
+                          title: isPt ? 'Celular fixo' : 'Steady phone',
+                          desc: isPt
+                            ? 'Corpo inteiro dos pés à cabeça'
+                            : 'Full body framed head to feet',
+                          spec: '~2 m',
+                        },
+                        {
+                          key: 'cmj',
+                          icon: 'zap',
+                          highlight: true,
+                          title: isPt ? 'Salto CMJ máximo' : 'Max CMJ jump',
+                          desc: isPt
+                            ? 'Mãos na cintura, sem pausar embaixo'
+                            : 'Hands on hips, no pause at bottom',
+                          spec: '1×',
+                        },
+                        {
+                          key: 'import',
+                          icon: 'upload',
+                          highlight: false,
+                          title: isPt ? 'Importar vídeo' : 'Import video',
+                          desc: isPt
+                            ? 'Treino salvo enquanto grava'
+                            : 'Session stays saved on return',
+                          spec: 'MP4',
+                        },
+                      ] as const
+                    ).map((item, idx) => (
+                      <React.Fragment key={item.key}>
+                        {idx > 0 && <View style={styles.checkinInsetDivider} />}
+                        <View style={styles.checkinStepRow}>
+                          <View
+                            style={[
+                              styles.checkinIconTile,
+                              item.highlight && styles.checkinIconTileHighlight,
+                            ]}
+                          >
+                            {item.icon === 'video' && (
+                              <Video size={17} color="#A1A1AA" strokeWidth={2.1} />
+                            )}
+                            {item.icon === 'phone' && (
+                              <Smartphone size={17} color="#A1A1AA" strokeWidth={2.1} />
+                            )}
+                            {item.icon === 'zap' && (
+                              <Zap size={17} color="#FFFFFF" strokeWidth={2.3} />
+                            )}
+                            {item.icon === 'upload' && (
+                              <Upload size={17} color="#A1A1AA" strokeWidth={2.1} />
+                            )}
+                          </View>
+                          <View style={styles.checkinStepTextCol}>
+                            <Text style={styles.checkinStepTitle} numberOfLines={1}>
+                              {item.title}
+                            </Text>
+                            <Text style={styles.checkinStepDesc} numberOfLines={1}>
+                              {item.desc}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.checkinStepSpec,
+                              item.highlight && styles.checkinStepSpecHighlight,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {item.spec}
+                          </Text>
+                        </View>
+                      </React.Fragment>
+                    ))}
+                  </View>
                 </View>
 
                 <TouchableOpacity
@@ -674,7 +720,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                     {copy.importVideoBtn}
                   </Text>
                 </TouchableOpacity>
-              </>
+              </View>
             ) : (
               <>
                 <TouchableOpacity
@@ -1604,71 +1650,88 @@ const styles = StyleSheet.create({
   cleanUploadBtn: {
     width: '100%',
     backgroundColor: '#B91C1C',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: 14,
-    height: 52,
-    paddingHorizontal: 18,
+    borderRadius: 16,
+    height: 54,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
   },
   cleanUploadBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.7,
+    letterSpacing: 0.6,
+  },
+  checkinAppleWrapper: {
+    gap: 18,
+  },
+  checkinSectionGroup: {
+    gap: 8,
+  },
+  checkinSectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 1,
+    paddingHorizontal: 6,
   },
   checkinStepsCard: {
-    backgroundColor: '#0A0A0E',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    backgroundColor: '#111116',
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
+    overflow: 'hidden',
+  },
+  checkinInsetDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.065)',
+    marginLeft: 64,
   },
   checkinStepRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
-    paddingVertical: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
   },
-  checkinStepRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.055)',
-  },
-  checkinStepNumBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    backgroundColor: 'rgba(185, 28, 28, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.4)',
+  checkinIconTile: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.055)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
   },
-  checkinStepNumText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FCA5A5',
-    fontVariant: ['tabular-nums'],
+  checkinIconTileHighlight: {
+    backgroundColor: '#B91C1C',
   },
   checkinStepTextCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   checkinStepTitle: {
-    fontSize: 13.5,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#FAFAFA',
-    letterSpacing: -0.15,
+    letterSpacing: -0.2,
   },
   checkinStepDesc: {
     fontSize: 12,
-    color: '#8A8A95',
-    lineHeight: 17,
+    color: '#71717A',
+    lineHeight: 16,
+  },
+  checkinStepSpec: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#71717A',
+    fontVariant: ['tabular-nums'],
+  },
+  checkinStepSpecHighlight: {
+    color: '#FAFAFA',
+    fontWeight: '700',
   },
   importantNoticeCard: {
     flexDirection: 'row',
@@ -1774,19 +1837,19 @@ const styles = StyleSheet.create({
   selectedFileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#121216',
-    borderRadius: 16,
+    backgroundColor: '#111116',
+    borderRadius: 18,
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
+    borderColor: 'rgba(255, 255, 255, 0.07)',
     gap: 12,
   },
   selectedFileIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: 'rgba(5, 150, 105, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1823,11 +1886,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   preUploadFpsCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#111116',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.07)',
     gap: 14,
   },
   preUploadFpsHeader: {
@@ -1926,10 +1989,8 @@ const styles = StyleSheet.create({
   },
   confirmFpsBtn: {
     backgroundColor: '#B91C1C',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: 12,
-    paddingVertical: 13,
+    borderRadius: 14,
+    height: 50,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2052,39 +2113,41 @@ const styles = StyleSheet.create({
   },
   fpsOptionsRow: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: '#181820',
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
   },
   fpsOptionPill: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderRadius: 12,
-    paddingVertical: 10,
+    backgroundColor: 'transparent',
+    borderRadius: 9,
+    paddingVertical: 9,
     paddingHorizontal: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   fpsOptionPillActive: {
-    backgroundColor: 'rgba(185, 28, 28, 0.18)',
-    borderColor: '#B91C1C',
+    backgroundColor: '#B91C1C',
   },
   fpsOptionPillText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#CBD5E1',
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#A1A1AA',
+    fontVariant: ['tabular-nums'],
   },
   fpsOptionPillTextActive: {
     color: '#FFFFFF',
+    fontWeight: '800',
   },
   fpsOptionPillSub: {
-    fontSize: 9,
-    color: '#64748B',
+    fontSize: 9.5,
+    color: '#71717A',
     marginTop: 2,
     textAlign: 'center',
   },
   fpsOptionPillSubActive: {
-    color: '#FF8A8E',
+    color: 'rgba(255, 255, 255, 0.82)',
   },
   fpsHintText: {
     fontSize: 11,

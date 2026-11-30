@@ -329,6 +329,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       setStep('neural_activation');
       return;
     }
+    if (previewStep === 'readiness_check') {
+      setStep('readiness_check');
+      return;
+    }
     if (previewStep === 'plan_overview' || previewStep === 'complement_block' || previewStep === 'rest_adjust') {
       const sampleRef = athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || 38.3;
       const generated = generateIntelligentWorkoutPlan({
@@ -1252,18 +1256,16 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       ══════════════════════════════════════════════════════════════ */}
       {step === 'readiness_check' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.cardBox}>
-            <RealJumpCamera
-              jumpType="CMJ"
-              attemptNumber={1}
-              totalAttempts={1}
-              variant="checkin"
-              onJumpConfirmed={(cm) => {
-                setIsRecordingCheckin(false);
-                buildAndOpenPlan(cm);
-              }}
-            />
-          </View>
+          <RealJumpCamera
+            jumpType="CMJ"
+            attemptNumber={1}
+            totalAttempts={1}
+            variant="checkin"
+            onJumpConfirmed={(cm) => {
+              setIsRecordingCheckin(false);
+              buildAndOpenPlan(cm);
+            }}
+          />
 
           <TouchableOpacity
             style={styles.backStepBtn}
@@ -1273,9 +1275,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             }}
             activeOpacity={0.75}
           >
-            <ArrowLeft size={14} color="#8A8A95" strokeWidth={2.2} />
+            <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
             <Text style={styles.backStepBtnText}>
-              {isPt ? 'Voltar para ativação neural' : 'Back to neural activation'}
+              {isPt ? 'Ativação neural' : 'Neural activation'}
             </Text>
           </TouchableOpacity>
         </ScrollView>

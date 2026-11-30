@@ -66,12 +66,12 @@ const RootNavigator: React.FC = () => {
   // No desktop web, padrão é exibir a moldura mobile do smartphone
   const [useMobileFrame, setUseMobileFrame] = useState(true);
   const [workoutPreviewStep, setWorkoutPreviewStep] = useState<
-    'pre_setup' | 'neural_activation' | 'plan_overview' | 'complement_block' | null
+    'pre_setup' | 'neural_activation' | 'readiness_check' | 'plan_overview' | 'complement_block' | null
   >(null);
   const [workoutPreviewNonce, setWorkoutPreviewNonce] = useState<number>(0);
 
   const openWorkoutPreview = (
-    target: 'pre_setup' | 'neural_activation' | 'plan_overview' | 'complement_block'
+    target: 'pre_setup' | 'neural_activation' | 'readiness_check' | 'plan_overview' | 'complement_block'
   ) => {
     setWorkoutPreviewStep(target);
     setWorkoutPreviewNonce((n) => n + 1);
@@ -302,9 +302,10 @@ const RootNavigator: React.FC = () => {
               {(
                 [
                   { id: 'pre_setup', label: '1. Setup' },
-                  { id: 'neural_activation', label: '2. Ativação (Acordeão)' },
-                  { id: 'plan_overview', label: '4. Prescrição + Modal' },
-                  { id: 'complement_block', label: '5. Complemento & Timers' },
+                  { id: 'neural_activation', label: '2. Ativação' },
+                  { id: 'readiness_check', label: '3. Check Neural' },
+                  { id: 'plan_overview', label: '4. Prescrição' },
+                  { id: 'complement_block', label: '5. Complemento' },
                 ] as const
               ).map((item) => {
                 const active = workoutPreviewStep === item.id;
