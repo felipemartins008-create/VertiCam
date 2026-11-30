@@ -147,8 +147,18 @@ export const JumpService = {
             .maybeSingle();
 
           if (!error && data) {
-            const initialJump = data.initial_jump_cm != null ? Number(data.initial_jump_cm) : undefined;
-            const currentJump = data.current_record_cm != null ? Number(data.current_record_cm) : undefined;
+            const initialJump =
+              data.initial_jump_cm != null
+                ? Number(data.initial_jump_cm)
+                : data.baseline_cmj_cm != null
+                ? Number(data.baseline_cmj_cm)
+                : undefined;
+            const currentJump =
+              data.current_record_cm != null
+                ? Number(data.current_record_cm)
+                : data.baseline_cmj_cm != null
+                ? Number(data.baseline_cmj_cm)
+                : undefined;
             return {
               id: data.id,
               email: data.email || user.email,

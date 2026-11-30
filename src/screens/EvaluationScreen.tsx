@@ -24,6 +24,17 @@ import { useApp } from '../context/AppContext';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { getAppCopy, t } from '../services/i18n';
 import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
+import { clearEvalDraft } from '../utils/sessionDraftStorage';
+
+interface HistoryRowItem {
+  id: string;
+  date: string;
+  cmjCm: number;
+  sjCm?: number;
+  eurRatio?: number;
+  flightTimeSeconds: number;
+  isRecord: boolean;
+}
 
 export const EvaluationScreen: React.FC = () => {
   const {
@@ -56,14 +67,24 @@ export const EvaluationScreen: React.FC = () => {
       jumpHistory.length > 0 ||
       officialEvaluations.length > 0
   );
+  const latestOfficialEval =
+    officialEvaluations.length > 0
+      ? officialEvaluations[officialEvaluations.length - 1]
+      : null;
+  const firstOfficialEval =
+    officialEvaluations.length > 0 ? officialEvaluations[0] : null;
+
   const currentJump =
+    latestOfficialEval?.cmjBestCm ||
     latestJumpResult?.jumpHeightCm ||
     (isCalibrated ? athleteBaseline.baseline_cmj_height : 0) ||
+    userProfile.currentJumpCm ||
     0;
   const initialJump =
-    jumpHistory.length > 0
-      ? jumpHistory[0].jumpHeightCm
-      : userProfile.initialJumpCm || currentJump;
+    firstOfficialEval?.cmjBestCm ||
+    (jumpHistory.length > 0 ? jumpHistory[0].jumpHeightCm : 0) ||
+    userProfile.initialJumpCm ||
+    currentJump;
   const totalGain = isCalibrated
     ? Math.round((currentJump - initialJump) * 10) / 10
     : 0;
@@ -95,9 +116,12 @@ export const EvaluationScreen: React.FC = () => {
 
     let target = parseDateStr(userProfile.nextEvaluationDate);
     if (!target) {
-      const lastJumpDate =
-        jumpHistory.length > 0 ? parseDateStr(jumpHistory[jumpHistory.length - 1].date) : null;
-      const base = lastJumpDate || todayMidnight;
+      const lastEvalDate = latestOfficialEval
+        ? parseDateStr(latestOfficialEval.evaluatedAt)
+        : jumpHistory.length > 0
+        ? parseDateStr(jumpHistory[jumpHistory.length - 1].date)
+        : null;
+      const base = lastEvalDate || todayMidnight;
       target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 30);
     }
 
@@ -115,7 +139,10 @@ export const EvaluationScreen: React.FC = () => {
   })();
 
   const cmjVal = currentJump;
-  const sjVal = isCalibrated ? athleteBaseline.baseline_sj_height || 0 : 0;
+  const sjVal =
+    latestOfficialEval?.sjBestCm ||
+    (isCalibrated ? athleteBaseline.baseline_sj_height : 0) ||
+    0;
   const eurVal =
     cmjVal > 0 && sjVal > 0 ? PrescriptionEngine.calculateEUR(cmjVal, sjVal) : 0;
   const eurDiagnostic =
@@ -128,8 +155,79 @@ export const EvaluationScreen: React.FC = () => {
     Math.min(96, ((eurVal - 0.95) / (1.3 - 0.95)) * 100)
   );
 
-  // Histórico ordenado do mais recente para o mais antigo
-  const reversedHistory = [...jumpHistory].reverse();
+  // Histórico unificado ordenado do mais recente para o mais antigo:
+  // Prioriza avaliações oficiais (3 CMJ + 3 SJ), depois testes legados e fallback do perfil calibrado.
+  const reversedHistory: HistoryRowItem[] = (() => {
+    const calcFlightSec = (cm: number) =>
+      cm > 0 ? Math.round(Math.sqrt((8 * (cm / 100)) / 9.80665) * 1000) / 1000 : 0;
+
+    if (officialEvaluations.length > 0) {
+      let bestSoFar = 0;
+      const chronological: HistoryRowItem[] = officialEvaluations.map((ev) => {
+        const isRecord = ev.cmjBestCm > bestSoFar;
+        if (ev.cmjBestCm > bestSoFar) bestSoFar = ev.cmjBestCm;
+        return {
+          id: ev.id,
+          date: ev.evaluatedAt,
+          cmjCm: ev.cmjBestCm,
+          sjCm: ev.sjBestCm,
+          eurRatio: ev.eurRatio,
+          flightTimeSeconds:
+            ev.cmjFlightSec && ev.cmjFlightSec > 0
+              ? ev.cmjFlightSec
+              : calcFlightSec(ev.cmjBestCm),
+          isRecord,
+        };
+      });
+      return chronological.reverse();
+    }
+
+    if (jumpHistory.length > 0) {
+      return [...jumpHistory]
+        .map((j) => ({
+          id: j.id,
+          date: j.date,
+          cmjCm: j.jumpHeightCm,
+          flightTimeSeconds:
+            j.flightTimeSeconds > 0 ? j.flightTimeSeconds : calcFlightSec(j.jumpHeightCm),
+          isRecord: Boolean(j.isRecord),
+        }))
+        .reverse();
+    }
+
+    if (isCalibrated && cmjVal > 0) {
+      let inferredDate = '';
+      const rawNext = userProfile.nextEvaluationDate;
+      if (rawNext && /^\d{4}-\d{2}-\d{2}/.test(rawNext)) {
+        const d = new Date(
+          Number(rawNext.slice(0, 4)),
+          Number(rawNext.slice(5, 7)) - 1,
+          Number(rawNext.slice(8, 10)) - 30
+        );
+        inferredDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+          d.getDate()
+        ).padStart(2, '0')}`;
+      } else {
+        const now = new Date();
+        inferredDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+          now.getDate()
+        ).padStart(2, '0')}`;
+      }
+      return [
+        {
+          id: 'baseline-initial',
+          date: inferredDate,
+          cmjCm: cmjVal,
+          sjCm: sjVal > 0 ? sjVal : undefined,
+          eurRatio: eurVal > 0 ? eurVal : undefined,
+          flightTimeSeconds: calcFlightSec(cmjVal),
+          isRecord: true,
+        },
+      ];
+    }
+
+    return [];
+  })();
 
   const windowWidth = Dimensions.get('window').width;
   const isDesktop = windowWidth >= 768;
@@ -294,7 +392,8 @@ export const EvaluationScreen: React.FC = () => {
             ]}
             onPress={() => {
               if (!canEvaluateNow) return;
-              navigate(isCalibrated ? 'CameraIntro' : 'BaselineEvaluation');
+              clearEvalDraft();
+              navigate('BaselineEvaluation');
             }}
             disabled={!canEvaluateNow}
             activeOpacity={canEvaluateNow ? 0.88 : 1}
@@ -346,8 +445,12 @@ export const EvaluationScreen: React.FC = () => {
                 {copy.historyTitle}
               </Text>
               <Text style={styles.historyAccordionSub}>
-                {jumpHistory.length > 0
-                  ? t('evaluations.savedRecords', { count: jumpHistory.length })
+                {reversedHistory.length > 0
+                  ? reversedHistory.length === 1 && language === 'pt'
+                    ? '1 registro salvo'
+                    : reversedHistory.length === 1 && language === 'en'
+                    ? '1 saved record'
+                    : t('evaluations.savedRecords', { count: reversedHistory.length })
                   : copy.noRecordsYet}
               </Text>
             </View>
@@ -370,16 +473,16 @@ export const EvaluationScreen: React.FC = () => {
                   </Text>
                 </View>
               ) : (
-                reversedHistory.map((jump, idx) => {
+                reversedHistory.map((item, idx) => {
                   const origNumber = reversedHistory.length - idx;
                   const formattedDate =
-                    jump.date && jump.date.length >= 10
-                      ? `${jump.date.slice(8, 10)}/${jump.date.slice(5, 7)}/${jump.date.slice(0, 4)}`
-                      : jump.date;
+                    item.date && item.date.length >= 10
+                      ? `${item.date.slice(8, 10)}/${item.date.slice(5, 7)}/${item.date.slice(0, 4)}`
+                      : item.date;
 
                   return (
                     <View
-                      key={jump.id || idx}
+                      key={item.id || idx}
                       style={[
                         styles.historyRow,
                         styles.historyRowBorder,
@@ -387,28 +490,38 @@ export const EvaluationScreen: React.FC = () => {
                     >
                       <View style={styles.historyRowLeft}>
                         <Text style={styles.historyIndex}>{`#${origNumber}`}</Text>
-                        <View>
+                        <View style={{ flex: 1 }}>
                           <View style={styles.historyTitleLine}>
                             <Text style={styles.historyItemDate}>
                               {formattedDate}
                             </Text>
-                            {jump.isRecord && (
+                            {item.isRecord && (
                               <View style={styles.prBadge}>
                                 <Award size={10} color="#34D399" />
                                 <Text style={styles.prBadgeText}>PR</Text>
                               </View>
                             )}
                           </View>
+                          {item.sjCm && item.sjCm > 0 ? (
+                            <Text style={styles.historyFlightSub}>
+                              {`SJ ${item.sjCm.toFixed(1)} cm${item.eurRatio ? ` · EUR ${item.eurRatio.toFixed(2)}` : ''}`}
+                            </Text>
+                          ) : null}
                           <Text style={styles.historyFlightSub}>
-                            {`${copy.flightTime}: ${jump.flightTimeSeconds.toFixed(3)}s`}
+                            {`${copy.flightTime}: ${item.flightTimeSeconds.toFixed(3)}s`}
                           </Text>
                         </View>
                       </View>
 
-                      <Text style={styles.historyItemJump}>
-                        {jump.jumpHeightCm.toFixed(1)}
-                        <Text style={styles.historyItemUnit}> cm</Text>
-                      </Text>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={styles.historyItemJump}>
+                          {item.cmjCm.toFixed(1)}
+                          <Text style={styles.historyItemUnit}> cm</Text>
+                        </Text>
+                        {item.sjCm && item.sjCm > 0 ? (
+                          <Text style={styles.historyCmjTag}>CMJ</Text>
+                        ) : null}
+                      </View>
                     </View>
                   );
                 })
@@ -887,9 +1000,11 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   historyRowLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginRight: 10,
   },
   historyIndex: {
     fontSize: 11,
@@ -937,6 +1052,13 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#71717A',
+  },
+  historyCmjTag: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.8,
+    marginTop: 1,
   },
   emptyHistoryBox: {
     alignItems: 'center',
