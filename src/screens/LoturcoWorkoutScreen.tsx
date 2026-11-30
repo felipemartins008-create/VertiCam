@@ -24,14 +24,16 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { Colors } from '../theme/colors';
 import { RealJumpCamera } from '../components/RealJumpCamera';
 import { LiveWorkoutCamera, LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
 import {
-  ExerciseGuideBody,
-  ExerciseMediaPreview,
+  ExerciseCueList,
+  ExerciseMediaHero,
+  ExerciseThumb,
   ExerciseTutorialModal,
   InspectedExerciseInfo,
 } from '../components/ExerciseTutorialCard';
@@ -1079,346 +1081,209 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 1: ATIVAÇÃO NEURAL PADRONIZADA (~3 MIN ANTES DO CHECK CMJ)
+          PASSO 1: ATIVAÇÃO NEURAL (~3 MIN) — HERO 3D FULL-BLEED + SELETOR LIMPO
       ══════════════════════════════════════════════════════════════ */}
-      {step === 'neural_activation' && (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.cardBox}>
-            <View style={styles.stepHeaderRow}>
-              <View style={styles.stepNumBadge}>
-                <Text style={styles.stepNumText}>01</Text>
-              </View>
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'AQUECIMENTO PADRONIZADO (~3 MIN)' : 'STANDARDIZED WARM-UP (~3 MIN)'}
-              </Text>
-            </View>
+      {step === 'neural_activation' && (() => {
+        const activeKey: 'ankle' | 'hip' | 'submax' = expandedActivation ?? 'ankle';
+        const activationItems: Array<{
+          key: 'ankle' | 'hip' | 'submax';
+          indexLabel: string;
+          slug: string;
+          shortTitle: string;
+          title: string;
+          rx: string;
+          done: boolean;
+          videoUrl?: string | null;
+        }> = [
+          {
+            key: 'ankle',
+            indexLabel: '01/03',
+            slug: 'ankle_mobility',
+            shortTitle: isPt ? 'Tornozelo' : 'Ankle',
+            title: isPt ? 'Mobilidade de Tornozelo' : 'Ankle Mobility',
+            rx: isPt ? '1×10 / lado' : '1×10 / side',
+            done: activationMobilityDone,
+          },
+          {
+            key: 'hip',
+            indexLabel: '02/03',
+            slug: 'hip_mobility',
+            shortTitle: isPt ? 'Quadril' : 'Hip',
+            title: isPt ? 'Quadril 90/90' : '90/90 Hip Switch',
+            rx: isPt ? '1×10 trocas' : '1×10 reps',
+            done: activationHipDone,
+          },
+          {
+            key: 'submax',
+            indexLabel: '03/03',
+            slug: 'submax_cmj_priming',
+            shortTitle: 'CMJ 75%',
+            title: isPt ? 'Saltos CMJ Submáximos' : 'Submax CMJ Priming',
+            rx: kneePain >= 4 ? '1×4 · 70%' : '2×4 · 75%',
+            done: activationSubmaxDone,
+            videoUrl: getCatalogVideoUrl('submax_cmj_priming'),
+          },
+        ];
 
-            <Text style={styles.cardHeaderTitle}>
-              {isPt
-                ? 'Acorde o SNC antes de medir'
-                : 'Prime your CNS before testing'}
-            </Text>
-            <Text style={styles.cardBodyText}>
-              {isPt
-                ? 'Saltar a frio reduz a altura do CMJ em 5–10% e pode gerar fadiga falsa. Faça esta ativação rápida antes do Check Neural.'
-                : 'Jumping cold drops CMJ height by 5–10% and can trigger false fatigue alerts. Complete this quick priming before your Neural Check.'}
-            </Text>
+        const activeItem =
+          activationItems.find((i) => i.key === activeKey) || activationItems[0];
+        const allWarmupDone =
+          activationMobilityDone && activationHipDone && activationSubmaxDone;
 
-            <View style={styles.activationChecklist}>
-              {/* ── CARD ACORDEÃO 1: MOBILIDADE DE TORNOZELO ── */}
-              <View
-                style={[
-                  styles.accordionCard,
-                  activationMobilityDone && styles.accordionCardDone,
-                ]}
-              >
+        const handleAdvanceActive = () => {
+          if (activeItem.key === 'ankle') {
+            setActivationMobilityDone(true);
+            setExpandedActivation('hip');
+          } else if (activeItem.key === 'hip') {
+            setActivationHipDone(true);
+            setExpandedActivation('submax');
+          } else {
+            setActivationSubmaxDone(true);
+          }
+        };
+
+        return (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Card Protagonista Full-Bleed do Exercício Atual */}
+            <View style={styles.heroMediaCard}>
+              <ExerciseMediaHero
+                slug={activeItem.slug}
+                demoVideoUrl={activeItem.videoUrl}
+                tag={`${activeItem.indexLabel} • ${getExerciseGuide(activeItem.slug, language).focusTag}`}
+                tagAccent={activeItem.done ? 'emerald' : 'crimson'}
+                height={196}
+                language={language}
+              />
+
+              <View style={styles.heroMediaBody}>
+                <View style={styles.heroTitleRow}>
+                  <Text style={styles.heroExerciseTitle} numberOfLines={1}>
+                    {activeItem.title}
+                  </Text>
+                  <Text style={styles.heroExerciseRx}>{activeItem.rx}</Text>
+                </View>
+
+                <ExerciseCueList
+                  slug={activeItem.slug}
+                  language={language}
+                  accent={activeItem.done ? 'emerald' : 'crimson'}
+                />
+
                 <TouchableOpacity
-                  style={styles.accordionHeaderRow}
-                  onPress={() =>
-                    setExpandedActivation((prev) => (prev === 'ankle' ? null : 'ankle'))
-                  }
-                  activeOpacity={0.82}
+                  style={[
+                    styles.heroStepBtn,
+                    activeItem.done && styles.doneBtnActive,
+                  ]}
+                  onPress={handleAdvanceActive}
+                  activeOpacity={0.85}
                 >
-                  <TouchableOpacity
+                  <Check
+                    size={14}
+                    color={activeItem.done ? '#34D399' : '#FAFAFA'}
+                    strokeWidth={2.8}
+                  />
+                  <Text
                     style={[
-                      styles.activationCheckbox,
-                      activationMobilityDone && styles.activationCheckboxDone,
+                      styles.heroStepBtnText,
+                      activeItem.done && { color: '#34D399' },
                     ]}
-                    onPress={() => {
-                      const next = !activationMobilityDone;
-                      setActivationMobilityDone(next);
-                      if (next) {
-                        setExpandedActivation(
-                          !activationHipDone ? 'hip' : !activationSubmaxDone ? 'submax' : null
-                        );
-                      }
-                    }}
-                    activeOpacity={0.8}
                   >
-                    {activationMobilityDone && (
-                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                    )}
-                  </TouchableOpacity>
-
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.planBlockName}>
-                      {isPt ? 'Mobilidade de Tornozelo' : 'Ankle Dorsiflexion Mobility'}
-                    </Text>
-                    <Text style={styles.planBlockCue}>
-                      {isPt
-                        ? '10 reps fluidas por lado mantendo o calcanhar no chão'
-                        : '10 smooth reps per side keeping heel flat'}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.planBlockRx}>1×10</Text>
-                  {expandedActivation === 'ankle' ? (
-                    <ChevronUp size={16} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={16} color="#71717A" />
-                  )}
+                    {activeItem.done
+                      ? isPt
+                        ? 'Concluído'
+                        : 'Completed'
+                      : activeItem.key === 'submax'
+                      ? isPt
+                        ? 'Marcar concluído'
+                        : 'Mark completed'
+                      : isPt
+                      ? 'Concluir e próximo'
+                      : 'Complete & next'}
+                  </Text>
                 </TouchableOpacity>
-
-                {expandedActivation === 'ankle' && (
-                  <View style={styles.accordionBody}>
-                    <ExerciseGuideBody
-                      slug="ankle_mobility"
-                      language={language}
-                      compact
-                    />
-                    <TouchableOpacity
-                      style={[
-                        styles.accordionDoneBtn,
-                        activationMobilityDone && styles.doneBtnActive,
-                      ]}
-                      onPress={() => {
-                        setActivationMobilityDone(true);
-                        setExpandedActivation(
-                          !activationHipDone ? 'hip' : !activationSubmaxDone ? 'submax' : null
-                        );
-                      }}
-                      activeOpacity={0.84}
-                    >
-                      <Check size={14} color={activationMobilityDone ? '#34D399' : '#FAFAFA'} />
-                      <Text style={styles.accordionDoneBtnText}>
-                        {activationMobilityDone
-                          ? isPt
-                            ? 'Tornozelo concluído'
-                            : 'Ankle mobility completed'
-                          : isPt
-                          ? 'Concluir tornozelo e avançar'
-                          : 'Complete ankle & continue'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              {/* ── CARD ACORDEÃO 2: MOBILIDADE DE QUADRIL (90/90) ── */}
-              <View
-                style={[
-                  styles.accordionCard,
-                  activationHipDone && styles.accordionCardDone,
-                ]}
-              >
-                <TouchableOpacity
-                  style={styles.accordionHeaderRow}
-                  onPress={() =>
-                    setExpandedActivation((prev) => (prev === 'hip' ? null : 'hip'))
-                  }
-                  activeOpacity={0.82}
-                >
-                  <TouchableOpacity
-                    style={[
-                      styles.activationCheckbox,
-                      activationHipDone && styles.activationCheckboxDone,
-                    ]}
-                    onPress={() => {
-                      const next = !activationHipDone;
-                      setActivationHipDone(next);
-                      if (next) {
-                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
-                      }
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    {activationHipDone && (
-                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                    )}
-                  </TouchableOpacity>
-
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.planBlockName}>
-                      {isPt ? 'Mobilidade de Quadril (90/90)' : '90/90 Hip Mobility Switch'}
-                    </Text>
-                    <Text style={styles.planBlockCue}>
-                      {isPt
-                        ? '10 trocas fluidas abrindo o quadril com tronco ereto'
-                        : '10 smooth switches opening both hips upright'}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.planBlockRx}>1×10</Text>
-                  {expandedActivation === 'hip' ? (
-                    <ChevronUp size={16} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={16} color="#71717A" />
-                  )}
-                </TouchableOpacity>
-
-                {expandedActivation === 'hip' && (
-                  <View style={styles.accordionBody}>
-                    <ExerciseGuideBody
-                      slug="hip_mobility"
-                      language={language}
-                      compact
-                    />
-                    <TouchableOpacity
-                      style={[
-                        styles.accordionDoneBtn,
-                        activationHipDone && styles.doneBtnActive,
-                      ]}
-                      onPress={() => {
-                        setActivationHipDone(true);
-                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
-                      }}
-                      activeOpacity={0.84}
-                    >
-                      <Check size={14} color={activationHipDone ? '#34D399' : '#FAFAFA'} />
-                      <Text style={styles.accordionDoneBtnText}>
-                        {activationHipDone
-                          ? isPt
-                            ? 'Quadril concluído'
-                            : 'Hip mobility completed'
-                          : isPt
-                          ? 'Concluir quadril e avançar'
-                          : 'Complete hip & continue'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              {/* ── CARD ACORDEÃO 3: SALTOS CMJ SUBMÁXIMOS ── */}
-              <View
-                style={[
-                  styles.accordionCard,
-                  activationSubmaxDone && styles.accordionCardDone,
-                ]}
-              >
-                <TouchableOpacity
-                  style={styles.accordionHeaderRow}
-                  onPress={() =>
-                    setExpandedActivation((prev) => (prev === 'submax' ? null : 'submax'))
-                  }
-                  activeOpacity={0.82}
-                >
-                  <TouchableOpacity
-                    style={[
-                      styles.activationCheckbox,
-                      activationSubmaxDone && styles.activationCheckboxDone,
-                    ]}
-                    onPress={() => {
-                      const next = !activationSubmaxDone;
-                      setActivationSubmaxDone(next);
-                      if (next) setExpandedActivation(null);
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    {activationSubmaxDone && (
-                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
-                    )}
-                  </TouchableOpacity>
-
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.planBlockName}>
-                      {isPt
-                        ? 'Saltos CMJ Submáximos (Ativação)'
-                        : 'Submaximal CMJ Priming Jumps'}
-                    </Text>
-                    <Text style={styles.planBlockCue}>
-                      {kneePain >= 4
-                        ? isPt
-                          ? '4 saltos leves a ~70% sem dor'
-                          : '4 light pain-free jumps at ~70%'
-                        : isPt
-                        ? 'Saltos a ~75% (30–45s de descanso)'
-                        : 'Jumps at ~75% effort (30–45s rest)'}
-                    </Text>
-                  </View>
-
-                  <Text style={styles.planBlockRx}>{kneePain >= 4 ? '1×4' : '2×4'}</Text>
-                  {expandedActivation === 'submax' ? (
-                    <ChevronUp size={16} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={16} color="#71717A" />
-                  )}
-                </TouchableOpacity>
-
-                {expandedActivation === 'submax' && (
-                  <View style={styles.accordionBody}>
-                    <ExerciseGuideBody
-                      slug="submax_cmj_priming"
-                      demoVideoUrl={getCatalogVideoUrl('submax_cmj_priming')}
-                      language={language}
-                      compact
-                    />
-                    <TouchableOpacity
-                      style={[
-                        styles.accordionDoneBtn,
-                        activationSubmaxDone && styles.doneBtnActive,
-                      ]}
-                      onPress={() => {
-                        setActivationSubmaxDone(true);
-                        setExpandedActivation(null);
-                      }}
-                      activeOpacity={0.84}
-                    >
-                      <Check size={14} color={activationSubmaxDone ? '#34D399' : '#FAFAFA'} />
-                      <Text style={styles.accordionDoneBtnText}>
-                        {activationSubmaxDone
-                          ? isPt
-                            ? 'Ativação concluída'
-                            : 'Priming completed'
-                          : isPt
-                          ? 'Marcar ativação como concluída'
-                          : 'Mark priming completed'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
               </View>
             </View>
 
-            <View
-              style={[
-                styles.clinicalCallout,
-                { borderLeftColor: '#10B981', backgroundColor: 'rgba(255,255,255,0.025)' },
-              ]}
+            {/* Seletor Compacto de 3 Itens (1 linha cada) */}
+            <View style={styles.warmupRail}>
+              {activationItems.map((item) => {
+                const isCurr = item.key === activeItem.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[
+                      styles.warmupChip,
+                      isCurr && styles.warmupChipCurrent,
+                      item.done && !isCurr && styles.warmupChipDone,
+                    ]}
+                    onPress={() => setExpandedActivation(item.key)}
+                    activeOpacity={0.8}
+                  >
+                    <View
+                      style={[
+                        styles.warmupMiniDot,
+                        item.done
+                          ? { backgroundColor: '#10B981' }
+                          : isCurr
+                          ? { backgroundColor: '#DC2626' }
+                          : { backgroundColor: '#3F3F46' },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.warmupChipLabel,
+                        isCurr && { color: '#FAFAFA' },
+                        item.done && !isCurr && { color: '#34D399' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.shortTitle}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={styles.primaryCtaBtn}
+              onPress={() => {
+                setActivationMobilityDone(true);
+                setActivationHipDone(true);
+                setActivationSubmaxDone(true);
+                setStep('readiness_check');
+              }}
+              activeOpacity={0.88}
             >
-              <ShieldCheck size={15} color="#34D399" style={{ marginTop: 1 }} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.clinicalCalloutDesc}>
-                  {isPt
-                    ? 'Mesmo aquecimento da avaliação oficial → comparação 100% precisa da sua prontidão neural.'
-                    : 'Matches your official evaluation warm-up → true apples-to-apples readiness score.'}
-                </Text>
+              <Text style={styles.primaryCtaText}>
+                {allWarmupDone
+                  ? isPt
+                    ? 'IR PARA CHECK NEURAL'
+                    : 'START NEURAL CHECK'
+                  : isPt
+                  ? 'AQUECIDO — CHECK NEURAL'
+                  : 'WARMED UP — NEURAL CHECK'}
+              </Text>
+              <View style={styles.ctaArrowChip}>
+                <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.5} />
               </View>
-            </View>
-          </View>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.primaryCtaBtn}
-            onPress={() => {
-              setActivationMobilityDone(true);
-              setActivationHipDone(true);
-              setActivationSubmaxDone(true);
-              setStep('readiness_check');
-            }}
-            activeOpacity={0.88}
-          >
-            <Text style={styles.primaryCtaText}>
-              {isPt
-                ? 'ESTOU AQUECIDO — IR PARA CHECK NEURAL'
-                : 'WARMED UP — START NEURAL CHECK'}
-            </Text>
-            <View style={styles.ctaArrowChip}>
-              <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.5} />
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.backStepBtn}
-            onPress={() => setStep('pre_setup')}
-            activeOpacity={0.75}
-          >
-            <ArrowLeft size={14} color="#8A8A95" strokeWidth={2.2} />
-            <Text style={styles.backStepBtnText}>
-              {isPt ? 'Voltar para equipamento e joelho' : 'Back to gear & knee check'}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      )}
+            <TouchableOpacity
+              style={styles.backStepBtn}
+              onPress={() => setStep('pre_setup')}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+              <Text style={styles.backStepBtnText}>
+                {isPt ? 'Equipamento e joelho' : 'Gear & knee check'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════
           PASSO 2: CHECK NEURAL OBRIGATÓRIO (1 SALTO CMJ → VERDE/AMARELA/VERMELHA)
@@ -1455,206 +1320,200 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 2: PLANO GERADO NA HORA (VISÃO TRANSPARENTE DOS BLOCOS)
+          PASSO 3: PRESCRIÇÃO DO DIA (PLAYLIST MINIMALISTA COM MINIATURAS 3D)
       ══════════════════════════════════════════════════════════════ */}
       {step === 'plan_overview' && plan && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.cardBox}>
+          {/* Header Compacto de Prontidão (sem paredes de texto) */}
+          <View style={styles.readinessCompactCard}>
             <View style={styles.planStatusRow}>
-              <View
-                style={[
-                  styles.zoneTag,
-                  plan.readinessZone === 'GREEN' && styles.zoneTagGreen,
-                  plan.readinessZone === 'YELLOW' && styles.zoneTagYellow,
-                  plan.readinessZone === 'RED' && styles.zoneTagRed,
-                ]}
-              >
-                <Text style={styles.zoneTagText}>
-                  {plan.readinessZone === 'GREEN'
-                    ? copy.zoneGreen
-                    : plan.readinessZone === 'YELLOW'
-                    ? copy.zoneYellow
-                    : copy.zoneRed}
+              <View style={{ flex: 1, gap: 6 }}>
+                <View
+                  style={[
+                    styles.zoneTag,
+                    plan.readinessZone === 'GREEN' && styles.zoneTagGreen,
+                    plan.readinessZone === 'YELLOW' && styles.zoneTagYellow,
+                    plan.readinessZone === 'RED' && styles.zoneTagRed,
+                  ]}
+                >
+                  <Text style={styles.zoneTagText}>
+                    {plan.readinessZone === 'GREEN'
+                      ? copy.zoneGreen
+                      : plan.readinessZone === 'YELLOW'
+                      ? copy.zoneYellow
+                      : copy.zoneRed}
+                  </Text>
+                </View>
+                <Text style={styles.readinessCompactMeta} numberOfLines={1}>
+                  {`${getStrategyDisplayName(plan.activeStrategy, language)} • EUR ${plan.eurRatio.toFixed(2)}`}
                 </Text>
               </View>
-              <Text style={styles.readinessPctText}>{`${plan.readinessPct}%`}</Text>
+              <Text style={styles.readinessBigPct}>{`${plan.readinessPct}%`}</Text>
             </View>
 
-            <Text style={styles.sectionLabel}>
-              {`${isPt ? 'ESTRATÉGIA ATIVA' : 'ACTIVE STRATEGY'}: ${getStrategyDisplayName(plan.activeStrategy, language)}`}
-            </Text>
-            <Text style={styles.cardBodyText}>{plan.summaryReason}</Text>
             {plan.kneeStatus !== 'normal' && (
-              <Text style={styles.kneeWarnText}>{plan.kneeExplanation}</Text>
+              <View style={styles.kneeInlineNote}>
+                <ShieldCheck
+                  size={13}
+                  color={plan.kneeStatus === 'blocked' ? '#F87171' : '#FBBF24'}
+                />
+                <Text
+                  style={[
+                    styles.kneeInlineNoteText,
+                    { color: plan.kneeStatus === 'blocked' ? '#FCA5A5' : '#FDE68A' },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {plan.kneeStatus === 'blocked'
+                    ? isPt
+                      ? 'Saltos pausados (dor ≥ 7) • Sessão isométrica protetora'
+                      : 'Jumps paused (pain ≥ 7) • Protective isometric session'
+                    : isPt
+                    ? 'Proteção patelar ativa • -1 série OPL + Wall Sit 60°'
+                    : 'Tendon shield active • -1 OPL set + 60° Wall Sit'}
+                </Text>
+              </View>
             )}
           </View>
 
-          {/* Lista de Blocos Prescritos */}
-          <View style={styles.cardBox}>
-            <Text style={styles.sectionLabel}>
-              {isPt ? 'SEU TREINO DE IMPULSÃO HOJE' : 'TODAY’S JUMP PRESCRIPTION'}
-            </Text>
-
-            {plan.blocks.activation.map((item, idx) => {
-              const alreadyDone = plan.kneeStatus !== 'blocked';
-              return (
-                <View
-                  key={item.exercise.slug}
-                  style={[
-                    styles.planBlockRow,
-                    idx > 0 && styles.rowBorder,
-                    alreadyDone && { opacity: 0.72 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text
-                        style={[
-                          styles.planBlockTag,
-                          alreadyDone && { color: '#34D399' },
-                        ]}
-                      >
-                        {alreadyDone
-                          ? isPt
-                            ? 'ATIVAÇÃO • CONCLUÍDA'
-                            : 'ACTIVATION • DONE'
-                          : isPt
-                          ? 'ATIVAÇÃO'
-                          : 'ACTIVATION'}
-                      </Text>
-                      {alreadyDone && <Check size={11} color="#34D399" strokeWidth={3} />}
-                    </View>
-                    <Text style={styles.planBlockName}>{item.name}</Text>
-                    <Text style={styles.planBlockCue}>{item.cue}</Text>
-                    <TouchableOpacity
-                      style={styles.techniqueLinkBtn}
-                      onPress={() =>
-                        setInspectedExercise({
-                          slug: item.exercise.slug,
-                          name: item.name,
-                          rxLabel: `${item.sets}×${item.reps}`,
-                          demoVideoUrl: item.exercise.demoVideoUrl,
-                        })
-                      }
-                      activeOpacity={0.78}
-                    >
-                      <Play size={10} color="#D4D4D8" fill="#D4D4D8" />
-                      <Text style={styles.techniqueLinkText}>
-                        {isPt ? 'Ver técnica' : 'View technique'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.planBlockRx}>{`${item.sets}×${item.reps}`}</Text>
-                </View>
-              );
-            })}
+          {/* Lista Limpa de Exercícios (toque direto na linha para abrir o Modal 3D) */}
+          <View style={styles.playlistCard}>
+            <View style={styles.playlistHeaderRow}>
+              <Text style={styles.sectionLabel}>
+                {isPt ? 'ROTEIRO DE HOJE' : 'TODAY’S LINEUP'}
+              </Text>
+              <Text style={styles.playlistHint}>
+                {isPt ? 'Toque p/ ver 3D' : 'Tap for 3D'}
+              </Text>
+            </View>
 
             {plan.blocks.oplMain && (
-              <View style={[styles.planBlockRow, styles.rowBorder]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.planBlockTag, { color: Colors.primary }]}>
+              <TouchableOpacity
+                style={styles.playlistRow}
+                onPress={() =>
+                  setInspectedExercise({
+                    slug: plan.blocks.oplMain!.exercise.slug,
+                    name: plan.blocks.oplMain!.name,
+                    rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${
+                      currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
+                    } • ${formatClock(plan.blocks.oplMain!.restSec)}`,
+                    demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
+                  })
+                }
+                activeOpacity={0.78}
+              >
+                <ExerciseThumb
+                  slug={plan.blocks.oplMain.exercise.slug}
+                  demoVideoUrl={plan.blocks.oplMain.exercise.demoVideoUrl}
+                  language={language}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.planBlockTag, { color: '#EF4444' }]}>
                     {plan.foundationMode
                       ? isPt
-                        ? 'NÚCLEO FUNDAÇÃO (0 KG)'
-                        : 'FOUNDATION CORE (0 KG)'
+                        ? 'NÚCLEO FUNDAÇÃO'
+                        : 'FOUNDATION CORE'
                       : isPt
                       ? `NÚCLEO OPL • ${currentLoadKg} KG`
                       : `OPL CORE • ${currentLoadKg} KG`}
                   </Text>
-                  <Text style={styles.planBlockName}>{plan.blocks.oplMain.name}</Text>
-                  <Text style={styles.planBlockCue}>{plan.blocks.oplMain.cue}</Text>
-                  <TouchableOpacity
-                    style={styles.techniqueLinkBtn}
-                    onPress={() =>
-                      setInspectedExercise({
-                        slug: plan.blocks.oplMain!.exercise.slug,
-                        name: plan.blocks.oplMain!.name,
-                        rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps}${
-                          currentLoadKg > 0 ? ` • ${currentLoadKg} kg` : ' • 0 kg'
-                        } • ${isPt ? 'Descanso' : 'Rest'} ${formatClock(plan.blocks.oplMain!.restSec)}`,
-                        demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
-                      })
-                    }
-                    activeOpacity={0.78}
-                  >
-                    <Play size={10} color="#F87171" fill="#F87171" />
-                    <Text style={[styles.techniqueLinkText, { color: '#FAFAFA' }]}>
-                      {isPt ? 'Ver técnica' : 'View technique'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.playlistName} numberOfLines={1}>
+                    {plan.blocks.oplMain.name}
+                  </Text>
+                  <Text style={styles.playlistSub}>
+                    {`${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} • ${
+                      isPt ? 'Alvo ~20 cm' : '~20 cm target'
+                    }`}
+                  </Text>
                 </View>
-                <Text style={styles.planBlockRx}>
-                  {`${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps}`}
-                </Text>
-              </View>
+                <ChevronRight size={16} color="#52525B" />
+              </TouchableOpacity>
             )}
 
             {plan.blocks.eurComplement && (
-              <View style={[styles.planBlockRow, styles.rowBorder]}>
-                <View style={{ flex: 1 }}>
+              <TouchableOpacity
+                style={[styles.playlistRow, styles.rowBorder]}
+                onPress={() =>
+                  setInspectedExercise({
+                    slug: plan.blocks.eurComplement!.exercise.slug,
+                    name: plan.blocks.eurComplement!.name,
+                    rxLabel: `${plan.blocks.eurComplement!.sets}×${plan.blocks.eurComplement!.reps} • ${formatClock(
+                      plan.blocks.eurComplement!.restSec
+                    )}`,
+                    demoVideoUrl: plan.blocks.eurComplement!.exercise.demoVideoUrl,
+                  })
+                }
+                activeOpacity={0.78}
+              >
+                <ExerciseThumb
+                  slug={plan.blocks.eurComplement.exercise.slug}
+                  demoVideoUrl={plan.blocks.eurComplement.exercise.demoVideoUrl}
+                  language={language}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.planBlockTag}>
                     {isPt
                       ? `COMPLEMENTO EUR (${plan.eurRatio.toFixed(2)})`
                       : `EUR COMPLEMENT (${plan.eurRatio.toFixed(2)})`}
                   </Text>
-                  <Text style={styles.planBlockName}>{plan.blocks.eurComplement.name}</Text>
-                  <Text style={styles.planBlockCue}>{plan.blocks.eurComplement.cue}</Text>
-                  <TouchableOpacity
-                    style={styles.techniqueLinkBtn}
-                    onPress={() =>
-                      setInspectedExercise({
-                        slug: plan.blocks.eurComplement!.exercise.slug,
-                        name: plan.blocks.eurComplement!.name,
-                        rxLabel: `${plan.blocks.eurComplement!.sets}×${plan.blocks.eurComplement!.reps} • ${
-                          isPt ? 'Descanso' : 'Rest'
-                        } ${plan.blocks.eurComplement!.restSec}s`,
-                        demoVideoUrl: plan.blocks.eurComplement!.exercise.demoVideoUrl,
-                      })
-                    }
-                    activeOpacity={0.78}
-                  >
-                    <Play size={10} color="#D4D4D8" fill="#D4D4D8" />
-                    <Text style={styles.techniqueLinkText}>
-                      {isPt ? 'Ver técnica' : 'View technique'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.playlistName} numberOfLines={1}>
+                    {plan.blocks.eurComplement.name}
+                  </Text>
+                  <Text style={styles.playlistSub}>
+                    {`${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} • ${formatClock(
+                      plan.blocks.eurComplement.restSec
+                    )}`}
+                  </Text>
                 </View>
-                <Text style={styles.planBlockRx}>
-                  {`${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps}`}
-                </Text>
-              </View>
+                <ChevronRight size={16} color="#52525B" />
+              </TouchableOpacity>
             )}
 
             {plan.blocks.kneeIsometric && (
-              <View style={[styles.planBlockRow, styles.rowBorder]}>
-                <View style={{ flex: 1 }}>
+              <TouchableOpacity
+                style={[styles.playlistRow, styles.rowBorder]}
+                onPress={() =>
+                  setInspectedExercise({
+                    slug: plan.blocks.kneeIsometric!.exercise.slug,
+                    name: plan.blocks.kneeIsometric!.name,
+                    rxLabel: `${plan.blocks.kneeIsometric!.sets}×${plan.blocks.kneeIsometric!.reps}s • ${formatClock(
+                      plan.blocks.kneeIsometric!.restSec
+                    )}`,
+                    demoVideoUrl: plan.blocks.kneeIsometric!.exercise.demoVideoUrl,
+                  })
+                }
+                activeOpacity={0.78}
+              >
+                <ExerciseThumb
+                  slug={plan.blocks.kneeIsometric.exercise.slug}
+                  demoVideoUrl={plan.blocks.kneeIsometric.exercise.demoVideoUrl}
+                  language={language}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[styles.planBlockTag, { color: '#34D399' }]}>
                     {isPt ? 'PROTEÇÃO PATELAR' : 'TENDON SHIELD'}
                   </Text>
-                  <Text style={styles.planBlockName}>{plan.blocks.kneeIsometric.name}</Text>
-                  <Text style={styles.planBlockCue}>{plan.blocks.kneeIsometric.cue}</Text>
-                  <TouchableOpacity
-                    style={styles.techniqueLinkBtn}
-                    onPress={() =>
-                      setInspectedExercise({
-                        slug: plan.blocks.kneeIsometric!.exercise.slug,
-                        name: plan.blocks.kneeIsometric!.name,
-                        rxLabel: `${plan.blocks.kneeIsometric!.sets}×${plan.blocks.kneeIsometric!.reps}s • ${
-                          isPt ? 'Descanso' : 'Rest'
-                        } ${plan.blocks.kneeIsometric!.restSec}s`,
-                        demoVideoUrl: plan.blocks.kneeIsometric!.exercise.demoVideoUrl,
-                      })
-                    }
-                    activeOpacity={0.78}
-                  >
-                    <Play size={10} color="#34D399" fill="#34D399" />
-                    <Text style={styles.techniqueLinkText}>
-                      {isPt ? 'Ver técnica' : 'View technique'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Text style={styles.playlistName} numberOfLines={1}>
+                    {plan.blocks.kneeIsometric.name}
+                  </Text>
+                  <Text style={styles.playlistSub}>
+                    {`${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s • ${formatClock(
+                      plan.blocks.kneeIsometric.restSec
+                    )}`}
+                  </Text>
                 </View>
-                <Text style={styles.planBlockRx}>
-                  {`${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s`}
+                <ChevronRight size={16} color="#52525B" />
+              </TouchableOpacity>
+            )}
+
+            {/* Resumo compacto da Ativação já feita (1 única linha limpa) */}
+            {plan.kneeStatus !== 'blocked' && (
+              <View style={[styles.doneActivationStrip, styles.rowBorder]}>
+                <Check size={13} color="#34D399" strokeWidth={3} />
+                <Text style={styles.doneActivationText}>
+                  {isPt
+                    ? 'Ativação Neural concluída (Tornozelo · Quadril · CMJ)'
+                    : 'Neural Activation completed (Ankle · Hip · CMJ)'}
                 </Text>
               </View>
             )}
@@ -1820,191 +1679,168 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 4: BLOCO COMPLEMENTAR EUR + PROTEÇÃO PATELAR (PLAYER + TIMERS)
+          PASSO 4: BLOCO COMPLEMENTAR EUR + PROTEÇÃO PATELAR (CARDS FULL-BLEED)
       ══════════════════════════════════════════════════════════════ */}
       {step === 'complement_block' && plan && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Mobilidade protetora caso a sessão tenha bloqueado saltos (dor >= 7) */}
-          {plan.kneeStatus === 'blocked' && plan.blocks.activation.length > 0 && (
-            <View style={styles.cardBox}>
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'MOBILIDADE SEM IMPACTO' : 'ZERO-IMPACT MOBILITY'}
-              </Text>
-              <Text style={styles.cardHeaderTitle}>{plan.blocks.activation[0].name}</Text>
-              <ExerciseGuideBody
-                slug={plan.blocks.activation[0].exercise.slug}
-                demoVideoUrl={plan.blocks.activation[0].exercise.demoVideoUrl}
+          {/* Mobilidade protetora (somente quando dor >= 7 bloqueou saltos) */}
+          {plan.kneeStatus === 'blocked' && (
+            <View style={styles.heroMediaCard}>
+              <ExerciseMediaHero
+                slug="ankle_mobility"
+                tag={isPt ? 'MOBILIDADE SEM IMPACTO' : 'ZERO-IMPACT MOBILITY'}
+                tagAccent="emerald"
+                height={180}
                 language={language}
-                compact
               />
-              <TouchableOpacity
-                style={[styles.secondaryBtn, activationMobilityDone && styles.doneBtnActive]}
-                onPress={() => setActivationMobilityDone((prev) => !prev)}
-                activeOpacity={0.82}
-              >
-                <Check size={15} color={activationMobilityDone ? '#34D399' : '#E4E4E7'} />
-                <Text style={styles.secondaryBtnText}>
-                  {activationMobilityDone
-                    ? isPt
-                      ? 'Mobilidade concluída'
-                      : 'Mobility completed'
-                    : isPt
-                    ? 'Marcar mobilidade como concluída'
-                    : 'Mark mobility completed'}
-                </Text>
-              </TouchableOpacity>
+              <View style={styles.heroMediaBody}>
+                <View style={styles.heroTitleRow}>
+                  <Text style={styles.heroExerciseTitle}>
+                    {isPt ? 'Mobilidade Tornozelo + Quadril' : 'Ankle + Hip Mobility'}
+                  </Text>
+                  <Text style={styles.heroExerciseRx}>1×10</Text>
+                </View>
+                <ExerciseCueList slug="ankle_mobility" language={language} accent="emerald" />
+                <TouchableOpacity
+                  style={[styles.heroStepBtn, activationMobilityDone && styles.doneBtnActive]}
+                  onPress={() => setActivationMobilityDone((prev) => !prev)}
+                  activeOpacity={0.82}
+                >
+                  <Check size={14} color={activationMobilityDone ? '#34D399' : '#FAFAFA'} />
+                  <Text
+                    style={[
+                      styles.heroStepBtnText,
+                      activationMobilityDone && { color: '#34D399' },
+                    ]}
+                  >
+                    {activationMobilityDone
+                      ? isPt
+                        ? 'Concluída'
+                        : 'Completed'
+                      : isPt
+                      ? 'Concluir mobilidade'
+                      : 'Complete mobility'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
 
-          {/* ── COMPLEMENTO EUR COM PLAYER + CONTADOR DE SÉRIES + DESCANSO ── */}
+          {/* ── COMPLEMENTO EUR FULL-BLEED ── */}
           {plan.blocks.eurComplement && (() => {
             const comp = plan.blocks.eurComplement;
             const compGuide = getExerciseGuide(comp.exercise.slug, language);
             return (
-              <View style={styles.cardBox}>
-                <View style={styles.planStatusRow}>
-                  <Text style={styles.sectionLabel}>
-                    {isPt
-                      ? `BLOCO COMPLEMENTAR • EUR ${plan.eurRatio.toFixed(2)}`
-                      : `EUR COMPLEMENT • ${plan.eurRatio.toFixed(2)}`}
-                  </Text>
-                  <Text style={styles.setFractionText}>
-                    {`${Math.min(complementSetsDone, comp.sets)}/${comp.sets} ${
-                      isPt ? 'séries' : 'sets'
-                    }`}
-                  </Text>
-                </View>
-
-                <Text style={styles.cardHeaderTitle}>{comp.name}</Text>
-                <Text style={styles.rxPillLine}>
-                  {`${comp.sets} × ${comp.reps} reps • ${isPt ? 'Descanso' : 'Rest'} ${formatClock(
-                    comp.restSec
-                  )}`}
-                </Text>
-
-                {/* Player 3D Anatômico embutido */}
-                <ExerciseMediaPreview
+              <View style={styles.heroMediaCard}>
+                <ExerciseMediaHero
                   slug={comp.exercise.slug}
                   demoVideoUrl={comp.exercise.demoVideoUrl}
-                  focusTag={compGuide.focusTag}
-                  compact
+                  tag={`EUR ${plan.eurRatio.toFixed(2)} • ${compGuide.focusTag}`}
+                  tagAccent={complementDone ? 'emerald' : 'crimson'}
+                  height={186}
                   language={language}
                 />
 
-                {/* Passos colapsáveis */}
-                <TouchableOpacity
-                  style={styles.stepsToggleRow}
-                  onPress={() => setShowCompSteps((prev) => !prev)}
-                  activeOpacity={0.78}
-                >
-                  <Text style={styles.stepsToggleText}>
-                    {showCompSteps
-                      ? isPt
-                        ? 'Ocultar passos de execução'
-                        : 'Hide execution steps'
-                      : isPt
-                      ? 'Ver 3 passos de execução e erros a evitar'
-                      : 'View 3 execution steps & tips'}
-                  </Text>
-                  {showCompSteps ? (
-                    <ChevronUp size={15} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={15} color="#A1A1AA" />
-                  )}
-                </TouchableOpacity>
+                <View style={styles.heroMediaBody}>
+                  <View style={styles.heroTitleRow}>
+                    <Text style={styles.heroExerciseTitle} numberOfLines={1}>
+                      {comp.name}
+                    </Text>
+                    <Text style={styles.heroExerciseRx}>{`${comp.sets}×${comp.reps}`}</Text>
+                  </View>
 
-                {showCompSteps && (
-                  <ExerciseGuideBody
-                    slug={comp.exercise.slug}
-                    demoVideoUrl={comp.exercise.demoVideoUrl}
-                    language={language}
-                    hideMedia
-                  />
-                )}
-
-                {/* Indicadores visuais de série */}
-                <View style={styles.setDotsRow}>
-                  {Array.from({ length: comp.sets }).map((_, idx) => {
-                    const isSetDone = idx < complementSetsDone;
-                    const isSetCurr = !complementDone && idx === complementSetsDone;
-                    return (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.setPillChip,
-                          isSetDone && styles.setPillChipDone,
-                          isSetCurr && styles.setPillChipActive,
-                        ]}
-                      >
-                        {isSetDone && <Check size={10} color="#34D399" strokeWidth={3} />}
-                        <Text
+                  {/* Barra minimalista segmentada de séries */}
+                  <View style={styles.segBarRow}>
+                    {Array.from({ length: comp.sets }).map((_, idx) => {
+                      const done = idx < complementSetsDone;
+                      const curr = !complementDone && idx === complementSetsDone;
+                      return (
+                        <View
+                          key={idx}
                           style={[
-                            styles.setPillChipText,
-                            isSetDone && { color: '#34D399' },
-                            isSetCurr && { color: '#FAFAFA' },
+                            styles.segBarPiece,
+                            done && { backgroundColor: '#10B981' },
+                            curr && { backgroundColor: '#DC2626' },
                           ]}
-                        >
-                          {`${isPt ? 'Série' : 'Set'} ${idx + 1}`}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                {/* Cronômetro de descanso entre séries ou botão de concluir série */}
-                {complementDone ? (
-                  <View style={[styles.secondaryBtn, styles.doneBtnActive]}>
-                    <Check size={15} color="#34D399" strokeWidth={2.8} />
-                    <Text style={[styles.secondaryBtnText, { color: '#34D399', fontWeight: '700' }]}>
-                      {isPt ? 'Bloco complementar concluído' : 'Complement block completed'}
+                        />
+                      );
+                    })}
+                    <Text style={styles.segBarCount}>
+                      {`${Math.min(complementSetsDone, comp.sets)}/${comp.sets}`}
                     </Text>
                   </View>
-                ) : complementRestSec > 0 ? (
-                  <View style={styles.inlineTimerBox}>
-                    <View style={styles.inlineTimerHeader}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Timer size={14} color="#A1A1AA" />
-                        <Text style={styles.sectionLabel}>
-                          {isPt ? 'DESCANSO ENTRE SÉRIES' : 'REST BETWEEN SETS'}
+
+                  {/* Toggle discreto de dicas (fechado por padrão → zero poluição) */}
+                  <TouchableOpacity
+                    style={styles.minimalCueToggle}
+                    onPress={() => setShowCompSteps((prev) => !prev)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.minimalCueToggleText}>
+                      {isPt ? 'Dicas de execução' : 'Execution cues'}
+                    </Text>
+                    {showCompSteps ? (
+                      <ChevronUp size={14} color="#71717A" />
+                    ) : (
+                      <ChevronDown size={14} color="#71717A" />
+                    )}
+                  </TouchableOpacity>
+
+                  {showCompSteps && (
+                    <ExerciseCueList slug={comp.exercise.slug} language={language} />
+                  )}
+
+                  {complementDone ? (
+                    <View style={[styles.heroStepBtn, styles.doneBtnActive]}>
+                      <Check size={14} color="#34D399" strokeWidth={3} />
+                      <Text style={[styles.heroStepBtnText, { color: '#34D399' }]}>
+                        {isPt ? 'Bloco concluído' : 'Completed'}
+                      </Text>
+                    </View>
+                  ) : complementRestSec > 0 ? (
+                    <View style={styles.cleanTimerBar}>
+                      <View style={styles.cleanTimerLeft}>
+                        <Text style={styles.cleanTimerLabel}>
+                          {isPt ? 'DESCANSO' : 'REST'}
+                        </Text>
+                        <Text style={styles.cleanTimerDigits}>
+                          {formatClock(complementRestSec)}
                         </Text>
                       </View>
-                      <Text style={styles.inlineTimerClock}>{formatClock(complementRestSec)}</Text>
+                      <TouchableOpacity
+                        style={styles.cleanSkipPill}
+                        onPress={() => setComplementRestSec(0)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.cleanSkipPillText}>
+                          {isPt ? 'Pular →' : 'Skip →'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
+                  ) : (
                     <TouchableOpacity
-                      style={styles.secondaryBtn}
-                      onPress={() => setComplementRestSec(0)}
-                      activeOpacity={0.8}
+                      style={styles.setActionBtn}
+                      onPress={handleCompleteComplementSet}
+                      activeOpacity={0.86}
                     >
-                      <Text style={styles.secondaryBtnText}>
-                        {isPt
-                          ? `Pular descanso → Série ${complementSetsDone + 1}`
-                          : `Skip rest → Set ${complementSetsDone + 1}`}
+                      <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
+                      <Text style={styles.setActionBtnText}>
+                        {comp.sets === 1
+                          ? isPt
+                            ? `CONCLUIR (${comp.reps} REPS)`
+                            : `COMPLETE (${comp.reps} REPS)`
+                          : isPt
+                          ? `CONCLUIR SÉRIE ${complementSetsDone + 1}/${comp.sets}`
+                          : `COMPLETE SET ${complementSetsDone + 1}/${comp.sets}`}
                       </Text>
                     </TouchableOpacity>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.setActionBtn}
-                    onPress={handleCompleteComplementSet}
-                    activeOpacity={0.85}
-                  >
-                    <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
-                    <Text style={styles.setActionBtnText}>
-                      {comp.sets === 1
-                        ? isPt
-                          ? `CONCLUIR SÉRIE (${comp.reps} REPS)`
-                          : `COMPLETE SET (${comp.reps} REPS)`
-                        : isPt
-                        ? `CONCLUIR SÉRIE ${complementSetsDone + 1} DE ${comp.sets}`
-                        : `COMPLETE SET ${complementSetsDone + 1} OF ${comp.sets}`}
-                    </Text>
-                  </TouchableOpacity>
-                )}
+                  )}
+                </View>
               </View>
             );
           })()}
 
-          {/* ── PROTEÇÃO PATELAR (WALL SIT 60°) COM CRONÔMETRO REAL DE 45S + DESCANSO ── */}
+          {/* ── PROTEÇÃO PATELAR (WALL SIT 60°) FULL-BLEED + CRONÔMETRO 45S ── */}
           {plan.blocks.kneeIsometric && (() => {
             const iso = plan.blocks.kneeIsometric;
             const isoGuide = getExerciseGuide(iso.exercise.slug, language);
@@ -2015,218 +1851,190 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 : 0;
 
             return (
-              <View style={styles.cardBox}>
-                <View style={styles.planStatusRow}>
-                  <Text style={[styles.sectionLabel, { color: '#34D399' }]}>
-                    {isPt ? 'PROTEÇÃO DO TENDÃO PATELAR' : 'PATELLAR TENDON SHIELD'}
-                  </Text>
-                  <Text style={styles.setFractionText}>
-                    {`${Math.min(isometricSetsDone, iso.sets)}/${iso.sets} ${
-                      isPt ? 'séries' : 'sets'
-                    }`}
-                  </Text>
-                </View>
-
-                <Text style={styles.cardHeaderTitle}>{iso.name}</Text>
-                <Text style={styles.rxPillLine}>
-                  {`${iso.sets} × ${iso.reps}s • ${isPt ? 'Descanso' : 'Rest'} ${formatClock(
-                    iso.restSec
-                  )}`}
-                </Text>
-
-                <ExerciseMediaPreview
+              <View style={styles.heroMediaCard}>
+                <ExerciseMediaHero
                   slug={iso.exercise.slug}
                   demoVideoUrl={iso.exercise.demoVideoUrl}
-                  focusTag={isoGuide.focusTag}
-                  compact
+                  tag={`${isPt ? 'TENDÃO' : 'TENDON'} • ${isoGuide.focusTag}`}
+                  tagAccent="emerald"
+                  height={186}
                   language={language}
                 />
 
-                <TouchableOpacity
-                  style={styles.stepsToggleRow}
-                  onPress={() => setShowIsoSteps((prev) => !prev)}
-                  activeOpacity={0.78}
-                >
-                  <Text style={styles.stepsToggleText}>
-                    {showIsoSteps
-                      ? isPt
-                        ? 'Ocultar passos de execução'
-                        : 'Hide execution steps'
-                      : isPt
-                      ? 'Ver 3 passos de execução e ângulo seguro'
-                      : 'View 3 execution steps & safe angle'}
-                  </Text>
-                  {showIsoSteps ? (
-                    <ChevronUp size={15} color="#A1A1AA" />
-                  ) : (
-                    <ChevronDown size={15} color="#A1A1AA" />
-                  )}
-                </TouchableOpacity>
+                <View style={styles.heroMediaBody}>
+                  <View style={styles.heroTitleRow}>
+                    <Text style={styles.heroExerciseTitle} numberOfLines={1}>
+                      {iso.name}
+                    </Text>
+                    <Text style={styles.heroExerciseRx}>{`${iso.sets}×${iso.reps}s`}</Text>
+                  </View>
 
-                {showIsoSteps && (
-                  <ExerciseGuideBody
-                    slug={iso.exercise.slug}
-                    demoVideoUrl={iso.exercise.demoVideoUrl}
-                    language={language}
-                    hideMedia
-                  />
-                )}
-
-                <View style={styles.setDotsRow}>
-                  {Array.from({ length: iso.sets }).map((_, idx) => {
-                    const isSetDone = idx < isometricSetsDone;
-                    const isSetCurr = !isometricDone && idx === isometricSetsDone;
-                    return (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.setPillChip,
-                          isSetDone && styles.setPillChipDone,
-                          isSetCurr && styles.setPillChipIsoActive,
-                        ]}
-                      >
-                        {isSetDone && <Check size={10} color="#34D399" strokeWidth={3} />}
-                        <Text
+                  {/* Barra minimalista segmentada de séries */}
+                  <View style={styles.segBarRow}>
+                    {Array.from({ length: iso.sets }).map((_, idx) => {
+                      const done = idx < isometricSetsDone;
+                      const curr = !isometricDone && idx === isometricSetsDone;
+                      return (
+                        <View
+                          key={idx}
                           style={[
-                            styles.setPillChipText,
-                            isSetDone && { color: '#34D399' },
-                            isSetCurr && { color: '#FAFAFA' },
+                            styles.segBarPiece,
+                            done && { backgroundColor: '#10B981' },
+                            curr && { backgroundColor: '#34D399' },
                           ]}
-                        >
-                          {`${isPt ? 'Série' : 'Set'} ${idx + 1}`}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                {isometricDone ? (
-                  <View style={[styles.secondaryBtn, styles.doneBtnActive]}>
-                    <Check size={15} color="#34D399" strokeWidth={2.8} />
-                    <Text style={[styles.secondaryBtnText, { color: '#34D399', fontWeight: '700' }]}>
-                      {isPt ? 'Isometria patelar concluída' : 'Patellar isometrics completed'}
+                        />
+                      );
+                    })}
+                    <Text style={styles.segBarCount}>
+                      {`${Math.min(isometricSetsDone, iso.sets)}/${iso.sets}`}
                     </Text>
                   </View>
-                ) : (
-                  <View style={styles.inlineTimerBox}>
-                    <View style={styles.inlineTimerHeader}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Timer
-                          size={14}
-                          color={isoPhase === 'holding' ? '#34D399' : '#A1A1AA'}
-                        />
-                        <Text
-                          style={[
-                            styles.sectionLabel,
-                            isoPhase === 'holding' && { color: '#34D399' },
-                          ]}
-                        >
-                          {isoPhase === 'resting'
-                            ? isPt
-                              ? 'DESCANSO ENTRE SÉRIES'
-                              : 'REST BETWEEN SETS'
-                            : isoPhase === 'holding'
-                            ? isPt
-                              ? `SUSTENTANDO — SÉRIE ${isometricSetsDone + 1}/${iso.sets}`
-                              : `HOLDING — SET ${isometricSetsDone + 1}/${iso.sets}`
-                            : isPt
-                            ? `CRONÔMETRO — SÉRIE ${isometricSetsDone + 1}/${iso.sets}`
-                            : `HOLD TIMER — SET ${isometricSetsDone + 1}/${iso.sets}`}
-                        </Text>
-                      </View>
-                      <Text
-                        style={[
-                          styles.inlineTimerClock,
-                          isoPhase === 'holding' && { color: '#34D399' },
-                        ]}
-                      >
-                        {formatClock(isoTimerSec)}
+
+                  <TouchableOpacity
+                    style={styles.minimalCueToggle}
+                    onPress={() => setShowIsoSteps((prev) => !prev)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.minimalCueToggleText}>
+                      {isPt ? 'Dicas de execução' : 'Execution cues'}
+                    </Text>
+                    {showIsoSteps ? (
+                      <ChevronUp size={14} color="#71717A" />
+                    ) : (
+                      <ChevronDown size={14} color="#71717A" />
+                    )}
+                  </TouchableOpacity>
+
+                  {showIsoSteps && (
+                    <ExerciseCueList
+                      slug={iso.exercise.slug}
+                      language={language}
+                      accent="emerald"
+                    />
+                  )}
+
+                  {isometricDone ? (
+                    <View style={[styles.heroStepBtn, styles.doneBtnActive]}>
+                      <Check size={14} color="#34D399" strokeWidth={3} />
+                      <Text style={[styles.heroStepBtnText, { color: '#34D399' }]}>
+                        {isPt ? 'Isometria concluída' : 'Completed'}
                       </Text>
                     </View>
-
-                    <View style={styles.timerProgressTrack}>
-                      <View
-                        style={[
-                          styles.timerProgressFill,
-                          {
-                            width: `${pctElapsed}%` as any,
-                            backgroundColor: isoPhase === 'resting' ? '#A1A1AA' : '#10B981',
-                          },
-                        ]}
-                      />
-                    </View>
-
-                    {isoPhase === 'resting' ? (
+                  ) : isoPhase === 'resting' ? (
+                    <View style={styles.cleanTimerBar}>
+                      <View style={styles.cleanTimerLeft}>
+                        <Text style={styles.cleanTimerLabel}>
+                          {isPt ? 'DESCANSO' : 'REST'}
+                        </Text>
+                        <Text style={styles.cleanTimerDigits}>
+                          {formatClock(isoTimerSec)}
+                        </Text>
+                      </View>
                       <TouchableOpacity
-                        style={styles.secondaryBtn}
+                        style={styles.cleanSkipPill}
                         onPress={() => {
                           setIsoRunning(false);
                           setIsoPhase('ready');
                           setIsoTimerSec(iso.reps);
                         }}
-                        activeOpacity={0.82}
+                        activeOpacity={0.8}
                       >
-                        <Text style={styles.secondaryBtnText}>
-                          {isPt
-                            ? `Pular descanso → Série ${isometricSetsDone + 1}`
-                            : `Skip rest → Set ${isometricSetsDone + 1}`}
+                        <Text style={styles.cleanSkipPillText}>
+                          {isPt ? 'Pular →' : 'Skip →'}
                         </Text>
                       </TouchableOpacity>
-                    ) : (
-                      <View style={styles.isoBtnRow}>
-                        <TouchableOpacity
-                          style={[
-                            styles.setActionBtn,
-                            { flex: 1, backgroundColor: isoRunning ? '#18181F' : '#059669' },
-                          ]}
-                          onPress={() => {
-                            if (isoPhase === 'ready') {
-                              setIsoPhase('holding');
-                              setIsoTimerSec(iso.reps);
-                              setIsoRunning(true);
-                            } else {
-                              setIsoRunning((prev) => !prev);
-                            }
-                          }}
-                          activeOpacity={0.85}
-                        >
-                          {isoRunning ? (
-                            <Pause size={14} color="#FAFAFA" />
-                          ) : (
-                            <Play size={14} color="#FFFFFF" fill="#FFFFFF" />
-                          )}
-                          <Text style={styles.setActionBtnText}>
-                            {isoRunning
-                              ? isPt
-                                ? 'PAUSAR'
-                                : 'PAUSE'
-                              : isoPhase === 'holding'
-                              ? isPt
-                                ? 'RETOMAR'
-                                : 'RESUME'
-                              : isPt
-                              ? `INICIAR ${iso.reps}S`
-                              : `START ${iso.reps}S`}
-                          </Text>
-                        </TouchableOpacity>
-
-                        {isoPhase === 'holding' && (
-                          <TouchableOpacity
-                            style={styles.isoResetBtn}
-                            onPress={() => {
-                              setIsoRunning(false);
-                              setIsoPhase('ready');
-                              setIsoTimerSec(iso.reps);
-                            }}
-                            activeOpacity={0.8}
+                    </View>
+                  ) : (
+                    <View style={{ gap: 8 }}>
+                      <View style={styles.cleanTimerBar}>
+                        <View style={styles.cleanTimerLeft}>
+                          <Text
+                            style={[
+                              styles.cleanTimerLabel,
+                              isoPhase === 'holding' && { color: '#34D399' },
+                            ]}
                           >
-                            <RotateCcw size={15} color="#A1A1AA" />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    )}
+                            {isoPhase === 'holding'
+                              ? isPt
+                                ? `SÉRIE ${isometricSetsDone + 1}/${iso.sets}`
+                                : `SET ${isometricSetsDone + 1}/${iso.sets}`
+                              : isPt
+                              ? 'CRONÔMETRO'
+                              : 'TIMER'}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.cleanTimerDigits,
+                              isoPhase === 'holding' && { color: '#34D399' },
+                            ]}
+                          >
+                            {formatClock(isoTimerSec)}
+                          </Text>
+                        </View>
 
-                    {isoPhase !== 'resting' && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {isoPhase === 'holding' && (
+                            <TouchableOpacity
+                              style={styles.cleanResetIcon}
+                              onPress={() => {
+                                setIsoRunning(false);
+                                setIsoPhase('ready');
+                                setIsoTimerSec(iso.reps);
+                              }}
+                              activeOpacity={0.8}
+                            >
+                              <RotateCcw size={14} color="#A1A1AA" />
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            style={[
+                              styles.cleanPlayPill,
+                              isoRunning && { backgroundColor: '#1E1E26' },
+                            ]}
+                            onPress={() => {
+                              if (isoPhase === 'ready') {
+                                setIsoPhase('holding');
+                                setIsoTimerSec(iso.reps);
+                                setIsoRunning(true);
+                              } else {
+                                setIsoRunning((prev) => !prev);
+                              }
+                            }}
+                            activeOpacity={0.85}
+                          >
+                            {isoRunning ? (
+                              <Pause size={13} color="#FAFAFA" />
+                            ) : (
+                              <Play size={13} color="#FFFFFF" fill="#FFFFFF" />
+                            )}
+                            <Text style={styles.cleanPlayPillText}>
+                              {isoRunning
+                                ? isPt
+                                  ? 'Pausar'
+                                  : 'Pause'
+                                : isoPhase === 'holding'
+                                ? isPt
+                                  ? 'Retomar'
+                                  : 'Resume'
+                                : isPt
+                                ? `Iniciar ${iso.reps}s`
+                                : `Start ${iso.reps}s`}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+
+                      {isoPhase === 'holding' && (
+                        <View style={styles.timerProgressTrack}>
+                          <View
+                            style={[
+                              styles.timerProgressFill,
+                              { width: `${pctElapsed}%` as any, backgroundColor: '#10B981' },
+                            ]}
+                          />
+                        </View>
+                      )}
+
                       <TouchableOpacity
                         style={styles.manualSetSkipBtn}
                         onPress={handleManualCompleteIsoSet}
@@ -2234,13 +2042,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       >
                         <Text style={styles.manualSetSkipText}>
                           {isPt
-                            ? `Já cronometrei — concluir série ${isometricSetsDone + 1}`
-                            : `Timed separately — complete set ${isometricSetsDone + 1}`}
+                            ? `Concluir série ${isometricSetsDone + 1} manualmente`
+                            : `Complete set ${isometricSetsDone + 1} manually`}
                         </Text>
                       </TouchableOpacity>
-                    )}
-                  </View>
-                )}
+                    </View>
+                  )}
+                </View>
               </View>
             );
           })()}
@@ -3081,6 +2889,271 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#71717A',
     textDecorationLine: 'underline',
+  },
+
+  // ── LUXURY FULL-BLEED WORKOUT CARDS (Apple Fitness+ / Whoop Aesthetic) ──
+  heroMediaCard: {
+    backgroundColor: '#111116',
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  heroMediaBody: {
+    padding: 16,
+    gap: 13,
+  },
+  heroTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  heroExerciseTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.3,
+  },
+  heroExerciseRx: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#A1A1AA',
+    fontVariant: ['tabular-nums'],
+  },
+  heroStepBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#181820',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  heroStepBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FAFAFA',
+  },
+  warmupRail: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  warmupChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    backgroundColor: '#111116',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  warmupChipCurrent: {
+    borderColor: 'rgba(220, 38, 38, 0.65)',
+    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+  },
+  warmupChipDone: {
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+  },
+  warmupMiniDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    flexShrink: 0,
+  },
+  warmupChipLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A1A1AA',
+  },
+
+  // Compact Prescription Playlist
+  readinessCompactCard: {
+    backgroundColor: '#111116',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 10,
+  },
+  readinessCompactMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#A1A1AA',
+  },
+  readinessBigPct: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#FAFAFA',
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  kneeInlineNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  kneeInlineNoteText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  playlistCard: {
+    backgroundColor: '#111116',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  playlistHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  playlistHint: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  playlistRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 11,
+  },
+  playlistName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    letterSpacing: -0.2,
+  },
+  playlistSub: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  doneActivationStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingTop: 12,
+    paddingBottom: 2,
+  },
+  doneActivationText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#34D399',
+  },
+
+  // Minimal Hairline Set Progress + Sleek Timers
+  segBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  segBarPiece: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+  },
+  segBarCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#71717A',
+    marginLeft: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  minimalCueToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  minimalCueToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#A1A1AA',
+  },
+  cleanTimerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0A0A0E',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  cleanTimerLeft: {
+    gap: 1,
+  },
+  cleanTimerLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#71717A',
+    letterSpacing: 0.9,
+  },
+  cleanTimerDigits: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  cleanSkipPill: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#181820',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cleanSkipPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FAFAFA',
+  },
+  cleanPlayPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#059669',
+  },
+  cleanPlayPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  cleanResetIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#16161D',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Rest & Real-Time Load Adjustment

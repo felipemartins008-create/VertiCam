@@ -103,24 +103,24 @@ const EXERCISE_LABELS: Record<string, { pt: [string, string]; en: [string, strin
     en: ['Submaximal CMJ Priming', 'Jump at ~75% effort to wake up fast-twitch motor units.'],
   },
   barbell_jump_squat: {
-    pt: ['Jump Squat com Barra (OPL)', 'Barra firme no trapézio. Salto explosivo mirando ~20 cm.'],
-    en: ['Barbell Jump Squat (OPL)', 'Lock bar tight on traps. Explosive jump targeting ~20 cm.'],
+    pt: ['Jump Squat com Barra', 'Barra firme no trapézio. Salto explosivo mirando ~20 cm.'],
+    en: ['Barbell Jump Squat', 'Lock bar tight on traps. Explosive jump targeting ~20 cm.'],
   },
   dumbbell_jump_squat: {
-    pt: ['Jump Squat com Halteres (OPL)', 'Braços travados ao lado do corpo. Salto explosivo mirando ~20 cm.'],
-    en: ['Dumbbell Jump Squat (OPL)', 'Arms locked at sides. Explosive jump targeting ~20 cm.'],
+    pt: ['Jump Squat com Halteres', 'Braços travados ao lado do corpo. Salto explosivo mirando ~20 cm.'],
+    en: ['Dumbbell Jump Squat', 'Arms locked at sides. Explosive jump targeting ~20 cm.'],
   },
   homemade_jump_squat: {
-    pt: ['Jump Squat com Peso Caseiro (OPL)', 'Mochila justa nas costas ou garrafas firmes. Salto mirando ~20 cm.'],
-    en: ['Homemade Loaded Jump Squat (OPL)', 'Snug backpack or bottles held tight. Explosive jump targeting ~20 cm.'],
+    pt: ['Jump Squat Caseiro', 'Mochila justa nas costas ou garrafas firmes. Salto mirando ~20 cm.'],
+    en: ['Home Loaded Jump Squat', 'Snug backpack or bottles held tight. Explosive jump targeting ~20 cm.'],
   },
   foundation_cmj_free: {
-    pt: ['CMJ Livre Máximo (Modo Fundação)', 'Seu peso corporal já está na zona ideal de potência. Salte no máximo!'],
-    en: ['Max Free CMJ (Foundation Mode)', 'Bodyweight is already in your optimal power zone. Jump maximally!'],
+    pt: ['CMJ Livre Máximo', 'Seu peso corporal já está na zona ideal de potência. Salte no máximo!'],
+    en: ['Max Free CMJ', 'Bodyweight is already in your optimal power zone. Jump maximally!'],
   },
   pogo_jumps: {
-    pt: ['Pogo Jumps (Rigidez Elástica)', 'Tornozelos rígidos, mínimo tempo de contato com o chão.'],
-    en: ['Pogo Jumps (Elastic Stiffness)', 'Stiff ankles, minimal ground contact time.'],
+    pt: ['Pogo Jumps', 'Tornozelos rígidos, mínimo tempo de contato com o chão.'],
+    en: ['Pogo Jumps', 'Stiff ankles, minimal ground contact time.'],
   },
   drop_jump_low_step: {
     pt: ['Drop Jump de Degrau Baixo (20–35 cm)', 'Desça de um degrau firme e reaja instantaneamente para cima.'],
@@ -147,8 +147,8 @@ const EXERCISE_LABELS: Record<string, { pt: [string, string]; en: [string, strin
     en: ['Split Squat Jump (Unilateral)', 'Split stance, maximal vertical drive per leg.'],
   },
   wall_sit_iso_60: {
-    pt: ['Wall Sit Isométrico 60° (Proteção Patelar)', 'Costas na parede, joelhos a 60°. Alívio analgésico para o tendão.'],
-    en: ['60° Isometric Wall Sit (Tendon Shield)', 'Back against wall, knees at 60°. Analgesic load for patellar tendon.'],
+    pt: ['Wall Sit Isométrico 60°', 'Costas na parede, joelhos a 60°. Alívio analgésico para o tendão.'],
+    en: ['60° Isometric Wall Sit', 'Back against wall, knees at 60°. Analgesic load for patellar tendon.'],
   },
 };
 
