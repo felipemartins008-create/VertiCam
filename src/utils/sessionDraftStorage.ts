@@ -36,6 +36,8 @@ export interface WorkoutSessionDraft {
   totalJumpsCompleted: number;
   complementDone: boolean;
   isometricDone: boolean;
+  complementSetsDone?: number;
+  isometricSetsDone?: number;
 }
 
 export interface BaselineEvaluationDraft {
