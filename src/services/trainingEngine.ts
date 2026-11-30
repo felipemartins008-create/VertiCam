@@ -405,7 +405,14 @@ export function generateIntelligentWorkoutPlan(input: {
     const prime = pickBySlug('submax_cmj_priming');
     if (prime) {
       const txt = getExerciseText(prime.slug, language);
-      activation.push({ exercise: prime, ...txt, sets: 2, reps: 4, restSec: 45, loadKg: 0 });
+      activation.push({
+        exercise: prime,
+        ...txt,
+        sets: kneeStatus === 'caution' ? 1 : 2,
+        reps: 4,
+        restSec: 45,
+        loadKg: 0,
+      });
     }
   }
 

@@ -8,6 +8,7 @@ const DRAFT_TTL_MS = 20 * 60 * 1000; // 20 minutos (tempo de gravar vídeo / olh
 
 export type SavedWorkoutStep =
   | 'pre_setup'
+  | 'neural_activation'
   | 'readiness_check'
   | 'plan_overview'
   | 'opl_sets'
@@ -21,6 +22,8 @@ export interface WorkoutSessionDraft {
   equipment: EquipmentChoice;
   kneePain: number;
   rest48hConfirmed: boolean;
+  activationMobilityDone?: boolean;
+  activationSubmaxDone?: boolean;
   isRecordingCheckin: boolean;
   sessionId: string | null;
   plan: GeneratedWorkoutPlan | null;

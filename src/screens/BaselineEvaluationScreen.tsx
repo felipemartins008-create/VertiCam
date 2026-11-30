@@ -298,6 +298,26 @@ export const BaselineEvaluationScreen: React.FC = () => {
             )}
           </View>
 
+          {currentJumpType === 'CMJ' && currentAttempt === 1 && (
+            <View style={styles.warmupBanner}>
+              <Text style={styles.warmupEyebrow}>
+                {language === 'pt'
+                  ? 'AQUECIMENTO PADRÃO ANTES DE GRAVAR (~3 MIN)'
+                  : 'STANDARD WARM-UP BEFORE RECORDING (~3 MIN)'}
+              </Text>
+              <Text style={styles.warmupLine}>
+                {language === 'pt'
+                  ? '1×10 Mobilidade Tornozelo + Quadril  •  2×4 CMJ Submáximos (~75%)'
+                  : '1×10 Ankle + Hip Mobility  •  2×4 Submax CMJ (~75%)'}
+              </Text>
+              <Text style={styles.warmupSub}>
+                {language === 'pt'
+                  ? 'Acordar o SNC antes dos saltos evita resultados baixos a frio e padroniza sua referência com o treino.'
+                  : 'Priming your CNS before testing prevents cold jumps and standardizes your baseline with daily workouts.'}
+              </Text>
+            </View>
+          )}
+
           <RealJumpCamera
             key={`${currentJumpType}-${currentAttempt}`}
             jumpType={currentJumpType}
@@ -912,5 +932,35 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#94A3B8',
     lineHeight: 17,
+  },
+  warmupBanner: {
+    width: '100%',
+    backgroundColor: '#111116',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.28)',
+    borderLeftWidth: 3,
+    borderLeftColor: '#10B981',
+    gap: 4,
+    marginBottom: 12,
+  },
+  warmupEyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#34D399',
+    letterSpacing: 0.7,
+  },
+  warmupLine: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    lineHeight: 17,
+  },
+  warmupSub: {
+    fontSize: 11,
+    color: '#A1A1AA',
+    lineHeight: 15,
   },
 });

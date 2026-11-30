@@ -86,6 +86,7 @@ const EquipmentVectorIcon: React.FC<{ type: EquipmentChoice; color: string }> = 
 
 type WorkoutStep =
   | 'pre_setup'
+  | 'neural_activation'
   | 'readiness_check'
   | 'plan_overview'
   | 'opl_sets'
@@ -151,7 +152,15 @@ export const LoturcoWorkoutScreen: React.FC = () => {
   );
   const [kneePain, setKneePain] = useState<number>(initialDraft?.kneePain ?? 0);
 
-  // Passo 1: Check-in Neural
+  // Passo 1: Ativação Neural Padronizada (antes do Check Neural CMJ)
+  const [activationMobilityDone, setActivationMobilityDone] = useState<boolean>(
+    Boolean(initialDraft?.activationMobilityDone)
+  );
+  const [activationSubmaxDone, setActivationSubmaxDone] = useState<boolean>(
+    Boolean(initialDraft?.activationSubmaxDone)
+  );
+
+  // Passo 2: Check-in Neural
   const [isRecordingCheckin, setIsRecordingCheckin] = useState<boolean>(
     Boolean(initialDraft?.isRecordingCheckin)
   );
@@ -196,6 +205,8 @@ export const LoturcoWorkoutScreen: React.FC = () => {
       equipment,
       kneePain,
       rest48hConfirmed,
+      activationMobilityDone,
+      activationSubmaxDone,
       isRecordingCheckin,
       sessionId,
       plan,
@@ -214,6 +225,8 @@ export const LoturcoWorkoutScreen: React.FC = () => {
     equipment,
     kneePain,
     rest48hConfirmed,
+    activationMobilityDone,
+    activationSubmaxDone,
     isRecordingCheckin,
     sessionId,
     plan,
@@ -311,7 +324,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
       await buildAndOpenPlan(null);
       return;
     }
-    setStep('readiness_check');
+    setStep('neural_activation');
   };
 
   const handleOplSetCompleted = async (
@@ -512,7 +525,15 @@ export const LoturcoWorkoutScreen: React.FC = () => {
         };
 
   const intakeStepNum =
-    step === 'pre_setup' ? 1 : step === 'readiness_check' ? 2 : step === 'plan_overview' ? 3 : 0;
+    step === 'pre_setup'
+      ? 1
+      : step === 'neural_activation'
+      ? 2
+      : step === 'readiness_check'
+      ? 3
+      : step === 'plan_overview'
+      ? 4
+      : 0;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -528,6 +549,10 @@ export const LoturcoWorkoutScreen: React.FC = () => {
               ? isPt
                 ? 'Preparação do Treino'
                 : 'Session Setup'
+              : step === 'neural_activation'
+              ? isPt
+                ? 'Ativação Neural'
+                : 'Neural Activation'
               : step === 'plan_overview'
               ? isPt
                 ? 'Prescrição do Dia'
@@ -554,11 +579,11 @@ export const LoturcoWorkoutScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Indicador de Progresso Minimalista (3 Etapas do Pré-Treino) */}
+      {/* Indicador de Progresso Minimalista (4 Etapas do Pré-Treino) */}
       {intakeStepNum > 0 && (
         <View style={styles.stepperWrap}>
           <View style={styles.stepperRails}>
-            {[1, 2, 3].map((idx) => {
+            {[1, 2, 3, 4].map((idx) => {
               const isDone = idx < intakeStepNum;
               const isCurr = idx === intakeStepNum;
               return (
@@ -575,7 +600,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
           </View>
           <View style={styles.stepperLabelsRow}>
             <Text style={styles.stepperMetaText}>
-              {isPt ? `ETAPA ${intakeStepNum} DE 3` : `STEP ${intakeStepNum} OF 3`}
+              {isPt ? `ETAPA ${intakeStepNum} DE 4` : `STEP ${intakeStepNum} OF 4`}
             </Text>
             <Text style={styles.stepperStageText}>
               {intakeStepNum === 1
@@ -583,6 +608,10 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                   ? 'Equipamento & Tendão'
                   : 'Gear & Tendon'
                 : intakeStepNum === 2
+                ? isPt
+                  ? 'Ativação Neural'
+                  : 'Neural Activation'
+                : intakeStepNum === 3
                 ? isPt
                   ? 'Check Neural CMJ'
                   : 'Neural CMJ Check'
@@ -789,8 +818,8 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                   ? 'GERAR SESSÃO PROTETORA'
                   : 'GENERATE PROTECTIVE SESSION'
                 : isPt
-                ? 'AVANÇAR PARA CHECK NEURAL'
-                : 'CONTINUE TO NEURAL CHECK'}
+                ? 'AVANÇAR PARA ATIVAÇÃO NEURAL'
+                : 'CONTINUE TO NEURAL ACTIVATION'}
             </Text>
             <View style={styles.ctaArrowChip}>
               {kneePain >= 7 ? (
@@ -804,7 +833,154 @@ export const LoturcoWorkoutScreen: React.FC = () => {
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 1: CHECK NEURAL OBRIGATÓRIO (1 SALTO CMJ → VERDE/AMARELA/VERMELHA)
+          PASSO 1: ATIVAÇÃO NEURAL PADRONIZADA (~3 MIN ANTES DO CHECK CMJ)
+      ══════════════════════════════════════════════════════════════ */}
+      {step === 'neural_activation' && (
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.cardBox}>
+            <View style={styles.stepHeaderRow}>
+              <View style={styles.stepNumBadge}>
+                <Text style={styles.stepNumText}>01</Text>
+              </View>
+              <Text style={styles.sectionLabel}>
+                {isPt ? 'AQUECIMENTO PADRONIZADO (~3 MIN)' : 'STANDARDIZED WARM-UP (~3 MIN)'}
+              </Text>
+            </View>
+
+            <Text style={styles.cardHeaderTitle}>
+              {isPt
+                ? 'Acorde o SNC antes de medir'
+                : 'Prime your CNS before testing'}
+            </Text>
+            <Text style={styles.cardBodyText}>
+              {isPt
+                ? 'Saltar a frio reduz a altura do CMJ em 5–10% e pode gerar fadiga falsa. Faça esta ativação rápida antes do Check Neural.'
+                : 'Jumping cold drops CMJ height by 5–10% and can trigger false fatigue alerts. Complete this quick priming before your Neural Check.'}
+            </Text>
+
+            <View style={styles.activationChecklist}>
+              <TouchableOpacity
+                style={[
+                  styles.activationCheckCard,
+                  activationMobilityDone && styles.activationCheckCardDone,
+                ]}
+                onPress={() => setActivationMobilityDone((prev) => !prev)}
+                activeOpacity={0.82}
+              >
+                <View
+                  style={[
+                    styles.activationCheckbox,
+                    activationMobilityDone && styles.activationCheckboxDone,
+                  ]}
+                >
+                  {activationMobilityDone && (
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.planBlockName}>
+                    {isPt
+                      ? 'Mobilidade Tornozelo + Quadril'
+                      : 'Ankle + Hip Mobility Flow'}
+                  </Text>
+                  <Text style={styles.planBlockCue}>
+                    {isPt
+                      ? '10 reps fluidas por lado sem impacto para lubrificar articulações.'
+                      : '10 smooth reps per side, zero impact to lubricate joints.'}
+                  </Text>
+                </View>
+                <Text style={styles.planBlockRx}>1×10</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.activationCheckCard,
+                  activationSubmaxDone && styles.activationCheckCardDone,
+                ]}
+                onPress={() => setActivationSubmaxDone((prev) => !prev)}
+                activeOpacity={0.82}
+              >
+                <View
+                  style={[
+                    styles.activationCheckbox,
+                    activationSubmaxDone && styles.activationCheckboxDone,
+                  ]}
+                >
+                  {activationSubmaxDone && (
+                    <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.planBlockName}>
+                    {isPt
+                      ? 'Saltos CMJ Submáximos (Ativação)'
+                      : 'Submaximal CMJ Priming Jumps'}
+                  </Text>
+                  <Text style={styles.planBlockCue}>
+                    {kneePain >= 4
+                      ? isPt
+                        ? '4 saltos leves a ~70% sem dor para preparar o tendão com segurança.'
+                        : '4 light jumps at ~70% pain-free to safely prime the tendon.'
+                      : isPt
+                      ? 'Salte a ~75% da força máxima (30–45s de descanso) para acordar o SNC.'
+                      : 'Jump at ~75% max effort (30–45s rest) to wake up your CNS.'}
+                  </Text>
+                </View>
+                <Text style={styles.planBlockRx}>{kneePain >= 4 ? '1×4' : '2×4'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View
+              style={[
+                styles.clinicalCallout,
+                { borderLeftColor: '#10B981', backgroundColor: 'rgba(255,255,255,0.025)' },
+              ]}
+            >
+              <ShieldCheck size={15} color="#34D399" style={{ marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.clinicalCalloutDesc}>
+                  {isPt
+                    ? 'Mesmo aquecimento da avaliação oficial → comparação 100% precisa da sua prontidão neural.'
+                    : 'Matches your official evaluation warm-up → true apples-to-apples readiness score.'}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.primaryCtaBtn}
+            onPress={() => {
+              setActivationMobilityDone(true);
+              setActivationSubmaxDone(true);
+              setStep('readiness_check');
+            }}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.primaryCtaText}>
+              {isPt
+                ? 'ESTOU AQUECIDO — IR PARA CHECK NEURAL'
+                : 'WARMED UP — START NEURAL CHECK'}
+            </Text>
+            <View style={styles.ctaArrowChip}>
+              <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.5} />
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.backStepBtn}
+            onPress={() => setStep('pre_setup')}
+            activeOpacity={0.75}
+          >
+            <ArrowLeft size={14} color="#8A8A95" strokeWidth={2.2} />
+            <Text style={styles.backStepBtnText}>
+              {isPt ? 'Voltar para equipamento e joelho' : 'Back to gear & knee check'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          PASSO 2: CHECK NEURAL OBRIGATÓRIO (1 SALTO CMJ → VERDE/AMARELA/VERMELHA)
       ══════════════════════════════════════════════════════════════ */}
       {step === 'readiness_check' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -825,13 +1001,13 @@ export const LoturcoWorkoutScreen: React.FC = () => {
             style={styles.backStepBtn}
             onPress={() => {
               setIsRecordingCheckin(false);
-              setStep('pre_setup');
+              setStep('neural_activation');
             }}
             activeOpacity={0.75}
           >
             <ArrowLeft size={14} color="#8A8A95" strokeWidth={2.2} />
             <Text style={styles.backStepBtnText}>
-              {isPt ? 'Voltar para equipamento e joelho' : 'Back to gear & knee check'}
+              {isPt ? 'Voltar para ativação neural' : 'Back to neural activation'}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -878,16 +1054,42 @@ export const LoturcoWorkoutScreen: React.FC = () => {
               {isPt ? 'SEU TREINO DE IMPULSÃO HOJE' : 'TODAY’S JUMP PRESCRIPTION'}
             </Text>
 
-            {plan.blocks.activation.map((item, idx) => (
-              <View key={item.exercise.slug} style={[styles.planBlockRow, idx > 0 && styles.rowBorder]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.planBlockTag}>{isPt ? 'ATIVAÇÃO' : 'ACTIVATION'}</Text>
-                  <Text style={styles.planBlockName}>{item.name}</Text>
-                  <Text style={styles.planBlockCue}>{item.cue}</Text>
+            {plan.blocks.activation.map((item, idx) => {
+              const alreadyDone = plan.kneeStatus !== 'blocked';
+              return (
+                <View
+                  key={item.exercise.slug}
+                  style={[
+                    styles.planBlockRow,
+                    idx > 0 && styles.rowBorder,
+                    alreadyDone && { opacity: 0.65 },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text
+                        style={[
+                          styles.planBlockTag,
+                          alreadyDone && { color: '#34D399' },
+                        ]}
+                      >
+                        {alreadyDone
+                          ? isPt
+                            ? 'ATIVAÇÃO • CONCLUÍDA'
+                            : 'ACTIVATION • DONE'
+                          : isPt
+                          ? 'ATIVAÇÃO'
+                          : 'ACTIVATION'}
+                      </Text>
+                      {alreadyDone && <Check size={11} color="#34D399" strokeWidth={3} />}
+                    </View>
+                    <Text style={styles.planBlockName}>{item.name}</Text>
+                    <Text style={styles.planBlockCue}>{item.cue}</Text>
+                  </View>
+                  <Text style={styles.planBlockRx}>{`${item.sets}×${item.reps}`}</Text>
                 </View>
-                <Text style={styles.planBlockRx}>{`${item.sets}×${item.reps}`}</Text>
-              </View>
-            ))}
+              );
+            })}
 
             {plan.blocks.oplMain && (
               <View style={[styles.planBlockRow, styles.rowBorder]}>
@@ -1770,6 +1972,40 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FAFAFA',
     fontVariant: ['tabular-nums'],
+  },
+
+  // Neural Activation Checklist (Etapa 2 de 4)
+  activationChecklist: {
+    gap: 10,
+    marginTop: 4,
+  },
+  activationCheckCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#0A0A0E',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  activationCheckCardDone: {
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+  },
+  activationCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#121217',
+  },
+  activationCheckboxDone: {
+    borderColor: '#10B981',
+    backgroundColor: '#059669',
   },
 
   // Rest & Real-Time Load Adjustment
