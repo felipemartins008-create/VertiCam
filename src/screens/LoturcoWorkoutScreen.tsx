@@ -29,7 +29,8 @@ import {
 import { useApp } from '../context/AppContext';
 import { Colors } from '../theme/colors';
 import { RealJumpCamera } from '../components/RealJumpCamera';
-import { LiveWorkoutCamera, LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
+import { LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
+import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
 import {
   ExerciseCueList,
   ExerciseMediaHero,
@@ -333,7 +334,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       setStep('readiness_check');
       return;
     }
-    if (previewStep === 'plan_overview' || previewStep === 'complement_block' || previewStep === 'rest_adjust') {
+    if (
+      previewStep === 'plan_overview' ||
+      previewStep === 'opl_sets' ||
+      previewStep === 'complement_block' ||
+      previewStep === 'rest_adjust'
+    ) {
       const sampleRef = athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || 38.3;
       const generated = generateIntelligentWorkoutPlan({
         catalog,
@@ -800,13 +806,21 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               ? isPt
                 ? 'Prescrição do Dia'
                 : 'Daily Prescription'
+              : step === 'opl_sets' || step === 'rest_adjust'
+              ? isPt
+                ? 'Bloco Principal OPL'
+                : 'Main OPL Block'
+              : step === 'complement_block'
+              ? isPt
+                ? 'Bloco Complementar'
+                : 'Complement Block'
               : step === 'summary'
               ? isPt
                 ? 'Treino Concluído'
                 : 'Workout Complete'
               : isPt
-              ? 'Treino ao Vivo'
-              : 'Live Session'}
+              ? 'Sessão de Treino'
+              : 'Training Session'}
           </Text>
         </View>
 
@@ -1536,8 +1550,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               <Text style={styles.primaryCtaText} numberOfLines={1}>
                 {plan.blocks.oplMain
                   ? isPt
-                    ? 'INICIAR TREINO NA CÂMERA'
-                    : 'START CAMERA WORKOUT'
+                    ? 'INICIAR SÉRIE 1'
+                    : 'START SET 1'
                   : isPt
                   ? 'INICIAR SESSÃO PROTETORA'
                   : 'START PROTECTIVE SESSION'}
@@ -1548,16 +1562,29 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       })()}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 3: SÉRIES OPL AO VIVO NA CÂMERA (CORTE >= 10%)
+          PASSO 3: SÉRIES OPL POR ENVIO DE VÍDEO 240 FPS (PASSO A PASSO APPLE)
       ══════════════════════════════════════════════════════════════ */}
       {step === 'opl_sets' && plan?.blocks.oplMain && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <LiveWorkoutCamera
+          <VideoSetAnalyzer
             key={`${currentSet}-${currentLoadKg}`}
             currentSet={currentSet}
             totalSets={plan.blocks.oplMain.sets}
+            exerciseName={plan.blocks.oplMain.name}
+            targetReps={plan.blocks.oplMain.reps}
             prescribedLoadKg={currentLoadKg}
+            foundationMode={plan.foundationMode}
             velocityLossCutoffPct={plan.velocityLossCutoffPct}
+            onInspectExercise={() =>
+              setInspectedExercise({
+                slug: plan.blocks.oplMain!.exercise.slug,
+                name: plan.blocks.oplMain!.name,
+                rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${
+                  currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
+                } • ${formatClock(plan.blocks.oplMain!.restSec)}`,
+                demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
+              })
+            }
             onSetCompleted={handleOplSetCompleted}
           />
         </ScrollView>

@@ -779,9 +779,12 @@ export async function analyzeJumpVideo(
     const footRisePre = preGround - apexFoot;
     const footFallPost = postGround - apexFoot;
 
-    if (takeoffK > 2 && hipRisePre < 0.1 * legLen) continue;
-    if (hipFallPost < 0.12 * legLen) continue;
-    if (footRisePre < 0.12 * legLen || footFallPost < 0.12 * legLen) continue;
+    const minHipRise = expectedJumps > 3 ? 0.08 : 0.1;
+    const minHipFall = expectedJumps > 3 ? 0.09 : 0.12;
+    const minFootDisp = expectedJumps > 3 ? 0.085 : 0.12;
+    if (takeoffK > 2 && hipRisePre < minHipRise * legLen) continue;
+    if (hipFallPost < minHipFall * legLen) continue;
+    if (footRisePre < minFootDisp * legLen || footFallPost < minFootDisp * legLen) continue;
 
     const takeoffTime = takeoffK / fps;
     const landingTime = landingK / fps;
@@ -862,15 +865,16 @@ export async function analyzeJumpVideo(
     }
   }
 
-  // Descarta apenas pequenos saltitos de desequilíbrio (< 65% da mediana dos 3 maiores da tomada)
-  // e preserva a ordem cronológica exata dos 3 primeiros saltos reais!
-  if (expectedJumps > 1 && selectedPool.length > 3) {
-    const top3Sorted = [...selectedPool]
+  // Descarta apenas pequenos saltitos de desequilíbrio (< 65% da mediana dos maiores da tomada)
+  // e preserva a ordem cronológica exata dos saltos reais (até expectedJumps)!
+  if (expectedJumps > 1 && selectedPool.length > expectedJumps) {
+    const topSorted = [...selectedPool]
       .sort((a, b) => b.flightTimeSec - a.flightTimeSec)
-      .slice(0, 3);
-    const refFlight = median(top3Sorted.map((j) => j.flightTimeSec));
+      .slice(0, expectedJumps);
+    const refFlight = median(topSorted.map((j) => j.flightTimeSec));
     const filtered = selectedPool.filter((j) => j.flightTimeSec >= 0.65 * refFlight);
-    selectedPool = filtered.length >= 3 ? filtered.slice(0, 3) : top3Sorted;
+    selectedPool =
+      filtered.length >= expectedJumps ? filtered.slice(0, expectedJumps) : topSorted;
   }
 
   // 5. Refinamento Subpixel por Rastreamento da Ponta da Sola (NCC em resolução nativa):
