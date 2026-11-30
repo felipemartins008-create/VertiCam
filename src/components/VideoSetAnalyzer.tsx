@@ -34,6 +34,7 @@ import {
   RecordingSpeedMode,
 } from '../utils/jumpVideoAnalyzer';
 import { LiveRep, LiveSetMeta } from './LiveWorkoutCamera';
+import { ExerciseMediaHero } from './ExerciseTutorialCard';
 
 interface RepSlot {
   takeoffTime: number | null;
@@ -43,7 +44,9 @@ interface RepSlot {
 interface VideoSetAnalyzerProps {
   currentSet: number;
   totalSets: number;
+  exerciseSlug: string;
   exerciseName: string;
+  demoVideoUrl?: string | null;
   targetReps: number;
   prescribedLoadKg: number;
   foundationMode?: boolean;
@@ -62,7 +65,9 @@ interface VideoSetAnalyzerProps {
 export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   currentSet,
   totalSets,
+  exerciseSlug,
   exerciseName,
+  demoVideoUrl,
   targetReps,
   prescribedLoadKg,
   foundationMode = false,
@@ -395,32 +400,8 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         style={{ display: 'none' }}
       />
 
-      {/* ── CABEÇALHO DA SÉRIE + PROGRESSO ── */}
+      {/* ── PROGRESSO DAS SÉRIES (MESMO PADRÃO DO STEPPER APPLE) ── */}
       <View style={styles.setHeaderBlock}>
-        <View style={styles.setHeaderTopRow}>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={styles.setTitle} numberOfLines={1}>
-              {isPt ? `Série ${currentSet} de ${totalSets}` : `Set ${currentSet} of ${totalSets}`}
-            </Text>
-            <Text style={styles.setSubtitle} numberOfLines={1}>
-              {foundationMode
-                ? `${exerciseName} · ${targetReps} reps`
-                : `${exerciseName} · ${prescribedLoadKg} kg · ${targetReps} reps`}
-            </Text>
-          </View>
-
-          {onInspectExercise && (
-            <TouchableOpacity
-              style={styles.watch3dPill}
-              onPress={onInspectExercise}
-              activeOpacity={0.78}
-            >
-              <Play size={11} color="#E4E4E7" fill="#E4E4E7" />
-              <Text style={styles.watch3dText}>{isPt ? 'Ver 3D' : '3D Demo'}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
         <View style={styles.setProgressRow}>
           {Array.from({ length: totalSets }).map((_, idx) => {
             const setNum = idx + 1;
@@ -436,13 +417,63 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             );
           })}
         </View>
+        <View style={styles.setMetaRow}>
+          <Text style={styles.setMetaLeft}>
+            {isPt
+              ? `SÉRIE ${currentSet} DE ${totalSets}`
+              : `SET ${currentSet} OF ${totalSets}`}
+          </Text>
+          <Text style={styles.setMetaRight}>
+            {foundationMode
+              ? `${targetReps} reps · ${isPt ? 'Alvo ~20 cm' : '~20 cm'}`
+              : `${prescribedLoadKg} kg · ${targetReps} reps`}
+          </Text>
+        </View>
       </View>
 
       {/* ══════════════════════════════════════════════════════════════
-          FASE 1: PASSO A PASSO DA SÉRIE (APPLE iOS INSET GROUPED)
+          FASE 1: PALCO 3D APPLE FITNESS+ + PASSO A PASSO INSET GROUPED
       ══════════════════════════════════════════════════════════════ */}
       {phase === 'ready' && (
         <View style={styles.phaseStack}>
+          {/* Card 1: Vídeo 3D Full-Bleed do exercício + barra de título clicável */}
+          <View style={styles.heroCard}>
+            <ExerciseMediaHero
+              slug={exerciseSlug}
+              demoVideoUrl={demoVideoUrl}
+              height={162}
+              language={language}
+            />
+            <TouchableOpacity
+              style={styles.heroFooterRow}
+              onPress={onInspectExercise}
+              disabled={!onInspectExercise}
+              activeOpacity={0.75}
+            >
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={styles.heroExerciseName} numberOfLines={1}>
+                  {exerciseName}
+                </Text>
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {foundationMode
+                    ? isPt
+                      ? `${targetReps} saltos · Pause 2–3s no chão`
+                      : `${targetReps} jumps · Pause 2–3s on floor`
+                    : isPt
+                    ? `${prescribedLoadKg} kg · ${targetReps} saltos · Alvo ~20 cm`
+                    : `${prescribedLoadKg} kg · ${targetReps} jumps · ~20 cm target`}
+                </Text>
+              </View>
+              {onInspectExercise && (
+                <View style={styles.heroTipsCue}>
+                  <Text style={styles.heroTipsText}>{isPt ? 'Dicas' : 'Tips'}</Text>
+                  <ChevronRight size={14} color="#71717A" />
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Card 2: Passo a Passo Apple iOS Inset Grouped (compacto, 1 tela) */}
           <View style={styles.sectionGroup}>
             <Text style={styles.sectionHeader}>
               {isPt ? 'PASSO A PASSO DA SÉRIE' : 'SET WORKFLOW'}
@@ -455,9 +486,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     icon: 'video',
                     highlight: false,
                     title: isPt ? 'Grave em câmera lenta' : 'Record in slow-motion',
-                    desc: isPt
-                      ? 'Celular fixo · corpo inteiro'
-                      : 'Phone fixed ~2 m · full body',
+                    desc: isPt ? 'Celular fixo · corpo inteiro' : 'Fixed phone · full body',
                     spec: '240 fps',
                   },
                   {
@@ -472,8 +501,8 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                       ? `Faça ${targetReps} saltos com ${prescribedLoadKg} kg`
                       : `Do ${targetReps} jumps at ${prescribedLoadKg} kg`,
                     desc: isPt
-                      ? 'Pause 2–3s no chão entre cada salto'
-                      : 'Pause 2–3s on floor between reps',
+                      ? 'Pause 2–3s no chão entre saltos'
+                      : 'Pause 2–3s between each jump',
                     spec: `${targetReps}×`,
                   },
                   {
@@ -498,13 +527,13 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                       ]}
                     >
                       {stepItem.icon === 'video' && (
-                        <Video size={17} color="#A1A1AA" strokeWidth={2.1} />
+                        <Video size={15} color="#A1A1AA" strokeWidth={2.1} />
                       )}
                       {stepItem.icon === 'zap' && (
-                        <Zap size={17} color="#FFFFFF" strokeWidth={2.3} />
+                        <Zap size={15} color="#FFFFFF" strokeWidth={2.3} />
                       )}
                       {stepItem.icon === 'upload' && (
-                        <Upload size={17} color="#A1A1AA" strokeWidth={2.1} />
+                        <Upload size={15} color="#A1A1AA" strokeWidth={2.1} />
                       )}
                     </View>
                     <View style={styles.stepTextCol}>
@@ -1038,43 +1067,10 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 const styles = StyleSheet.create({
   wrapper: {
     width: '100%',
-    gap: 18,
+    gap: 14,
   },
   setHeaderBlock: {
-    gap: 10,
-  },
-  setHeaderTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  setTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: '#FAFAFA',
-    letterSpacing: -0.4,
-  },
-  setSubtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    color: '#8E8E93',
-  },
-  watch3dPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#181820',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  watch3dText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#E4E4E7',
+    gap: 7,
   },
   setProgressRow: {
     flexDirection: 'row',
@@ -1082,7 +1078,7 @@ const styles = StyleSheet.create({
   },
   setProgressRail: {
     flex: 1,
-    height: 3.5,
+    height: 3,
     borderRadius: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -1092,14 +1088,62 @@ const styles = StyleSheet.create({
   setProgressRailActive: {
     backgroundColor: '#DC2626',
   },
+  setMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  setMetaLeft: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.9,
+  },
+  setMetaRight: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#D4D4D8',
+    fontVariant: ['tabular-nums'],
+  },
   phaseStack: {
-    gap: 16,
+    gap: 14,
+  },
+  heroCard: {
+    backgroundColor: '#111116',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    overflow: 'hidden',
+  },
+  heroFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  heroExerciseName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    letterSpacing: -0.25,
+  },
+  heroTipsCue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  heroTipsText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#8E8E93',
   },
   sectionGroup: {
-    gap: 8,
+    gap: 7,
   },
   sectionHeader: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: '#8E8E93',
     letterSpacing: 0.9,
@@ -1115,7 +1159,7 @@ const styles = StyleSheet.create({
   insetDivider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    marginLeft: 64,
+    marginLeft: 58,
   },
   fullHairline: {
     height: 1,
@@ -1124,14 +1168,14 @@ const styles = StyleSheet.create({
   stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    gap: 11,
+    paddingVertical: 10.5,
+    paddingHorizontal: 13,
   },
   iconTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.055)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1142,21 +1186,21 @@ const styles = StyleSheet.create({
   stepTextCol: {
     flex: 1,
     minWidth: 0,
-    gap: 2,
+    gap: 1,
   },
   rowTitle: {
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#FAFAFA',
     letterSpacing: -0.2,
   },
   rowSub: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '500',
     color: '#8E8E93',
   },
   rowSpec: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#71717A',
     fontVariant: ['tabular-nums'],
