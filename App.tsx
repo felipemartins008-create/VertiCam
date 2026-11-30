@@ -57,6 +57,14 @@ const RootNavigator: React.FC = () => {
   } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = isWeb && width >= 768;
+  // Barra de simulador/atalhos de teste só aparece em localhost ou com ?dev=true (nunca para alunos em produção!)
+  const isDevSimulator = (() => {
+    if (!isWeb || typeof window === 'undefined') return false;
+    const host = window.location.hostname || '';
+    const search = window.location.search || '';
+    const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+    return isLocal || /[?&]dev=(1|true)/i.test(search);
+  })();
   const isCalibrated = Boolean(
     userProfile.hasCompletedInitialEvaluation ||
       jumpHistory.length > 0 ||
@@ -66,12 +74,28 @@ const RootNavigator: React.FC = () => {
   // No desktop web, padrão é exibir a moldura mobile do smartphone
   const [useMobileFrame, setUseMobileFrame] = useState(true);
   const [workoutPreviewStep, setWorkoutPreviewStep] = useState<
-    'pre_setup' | 'neural_activation' | 'readiness_check' | 'plan_overview' | 'opl_sets' | 'complement_block' | null
+    | 'pre_setup'
+    | 'neural_activation'
+    | 'readiness_check'
+    | 'plan_overview'
+    | 'opl_sets'
+    | 'rest_adjust'
+    | 'complement_block'
+    | 'summary'
+    | null
   >(null);
   const [workoutPreviewNonce, setWorkoutPreviewNonce] = useState<number>(0);
 
   const openWorkoutPreview = (
-    target: 'pre_setup' | 'neural_activation' | 'readiness_check' | 'plan_overview' | 'opl_sets' | 'complement_block'
+    target:
+      | 'pre_setup'
+      | 'neural_activation'
+      | 'readiness_check'
+      | 'plan_overview'
+      | 'opl_sets'
+      | 'rest_adjust'
+      | 'complement_block'
+      | 'summary'
   ) => {
     setWorkoutPreviewStep(target);
     setWorkoutPreviewNonce((n) => n + 1);
@@ -159,144 +183,146 @@ const RootNavigator: React.FC = () => {
     }
   };
 
-  // 1. Layout Desktop com Moldura de Smartphone (Mobile Device Simulator)
+  // 1. Layout Desktop com Moldura de Smartphone (em produção: limpo, sem botões de teste)
   if (isDesktop) {
     if (useMobileFrame) {
       return (
         <View style={webStyles.simulatorContainer}>
-          {/* Barra Superior do Simulador */}
-          <View style={webStyles.simControlBar}>
-            <View style={webStyles.simTitleBox}>
-              <Smartphone size={16} color={Colors.primary} />
-              <Text style={webStyles.simTitleText}>
-                VertiCam <Text style={{ color: Colors.primary }}>Mobile</Text> (iPhone 15)
-              </Text>
-            </View>
+          {/* Barra Superior do Simulador (somente localhost / ?dev=true) */}
+          {isDevSimulator && (
+            <View style={webStyles.simControlBar}>
+              <View style={webStyles.simTitleBox}>
+                <Smartphone size={16} color={Colors.primary} />
+                <Text style={webStyles.simTitleText}>
+                  VertiCam <Text style={{ color: Colors.primary }}>Mobile</Text> (iPhone 15)
+                </Text>
+              </View>
 
-            {/* Atalhos Rápidos entre Telas */}
-            <View style={webStyles.simNavPills}>
-              {/* Botão de Estado do Aluno */}
-              <TouchableOpacity
-                onPress={async () => {
-                  if (isCalibrated) {
-                    clearOnboardingStep();
-                    await updateProfile({ hasCompletedInitialEvaluation: false, workoutDays: [] });
-                    navigate('OnboardingTutorial');
-                  } else {
+              {/* Atalhos Rápidos entre Telas */}
+              <View style={webStyles.simNavPills}>
+                {/* Botão de Estado do Aluno */}
+                <TouchableOpacity
+                  onPress={async () => {
+                    if (isCalibrated) {
+                      clearOnboardingStep();
+                      await updateProfile({ hasCompletedInitialEvaluation: false, workoutDays: [] });
+                      navigate('OnboardingTutorial');
+                    } else {
+                      await activateEvaluatedMode();
+                      navigate('Dashboard');
+                      setDashboardTab('workouts');
+                    }
+                  }}
+                  style={[
+                    webStyles.simPill,
+                    !isCalibrated ? webStyles.simPillWarning : webStyles.simPillSuccess,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      { color: !isCalibrated ? '#F59E0B' : '#10B981', fontWeight: '800' },
+                    ]}
+                  >
+                    {!isCalibrated ? '🔒 Novo Aluno (Bloqueado)' : '✅ Aluno Avaliado'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={async () => {
                     await activateEvaluatedMode();
-                    navigate('Dashboard');
                     setDashboardTab('workouts');
-                  }
-                }}
-                style={[
-                  webStyles.simPill,
-                  !isCalibrated ? webStyles.simPillWarning : webStyles.simPillSuccess,
-                ]}
-              >
-                <Text
+                    navigate('Dashboard');
+                  }}
                   style={[
-                    webStyles.simPillText,
-                    { color: !isCalibrated ? '#F59E0B' : '#10B981', fontWeight: '800' },
+                    webStyles.simPill,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillActive,
                   ]}
                 >
-                  {!isCalibrated ? '🔒 Novo Aluno (Bloqueado)' : '✅ Aluno Avaliado'}
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillTextActive,
+                    ]}
+                  >
+                    🏠 Tela 1 (Home)
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={async () => {
-                  await activateEvaluatedMode();
-                  setDashboardTab('workouts');
-                  navigate('Dashboard');
-                }}
-                style={[
-                  webStyles.simPill,
-                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillActive,
-                ]}
-              >
-                <Text
+                <TouchableOpacity
+                  onPress={async () => {
+                    await activateEvaluatedMode();
+                    setDashboardTab('evaluations');
+                    navigate('Dashboard');
+                  }}
                   style={[
-                    webStyles.simPillText,
-                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'workouts' && webStyles.simPillTextActive,
+                    webStyles.simPill,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillActive,
                   ]}
                 >
-                  🏠 Tela 1 (Home)
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillTextActive,
+                    ]}
+                  >
+                    📊 Tela 2 (Métricas)
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={async () => {
-                  await activateEvaluatedMode();
-                  setDashboardTab('evaluations');
-                  navigate('Dashboard');
-                }}
-                style={[
-                  webStyles.simPill,
-                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillActive,
-                ]}
-              >
-                <Text
+                <TouchableOpacity
+                  onPress={() => navigate('LoturcoWorkout')}
                   style={[
-                    webStyles.simPillText,
-                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'evaluations' && webStyles.simPillTextActive,
+                    webStyles.simPill,
+                    currentScreen === 'LoturcoWorkout' && webStyles.simPillActive,
                   ]}
                 >
-                  📊 Tela 2 (Métricas)
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      currentScreen === 'LoturcoWorkout' && webStyles.simPillTextActive,
+                    ]}
+                  >
+                    🎥 Tela 3 (Treino)
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() => navigate('LoturcoWorkout')}
-                style={[
-                  webStyles.simPill,
-                  currentScreen === 'LoturcoWorkout' && webStyles.simPillActive,
-                ]}
-              >
-                <Text
+                <TouchableOpacity
+                  onPress={async () => {
+                    await activateEvaluatedMode();
+                    setDashboardTab('profile');
+                    navigate('Dashboard');
+                  }}
                   style={[
-                    webStyles.simPillText,
-                    currentScreen === 'LoturcoWorkout' && webStyles.simPillTextActive,
+                    webStyles.simPill,
+                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillActive,
                   ]}
                 >
-                  🎥 Tela 3 (Treino)
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillTextActive,
+                    ]}
+                  >
+                    👤 Tela 4 (Perfil)
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
+              {/* Alternador Tela Cheia */}
               <TouchableOpacity
-                onPress={async () => {
-                  await activateEvaluatedMode();
-                  setDashboardTab('profile');
-                  navigate('Dashboard');
-                }}
-                style={[
-                  webStyles.simPill,
-                  isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillActive,
-                ]}
+                onPress={() => setUseMobileFrame(false)}
+                style={webStyles.simModeToggle}
+                activeOpacity={0.8}
               >
-                <Text
-                  style={[
-                    webStyles.simPillText,
-                    isCalibrated && currentScreen === 'Dashboard' && dashboardTab === 'profile' && webStyles.simPillTextActive,
-                  ]}
-                >
-                  👤 Tela 4 (Perfil)
-                </Text>
+                <Monitor size={14} color="#A1A1AA" />
+                <Text style={webStyles.simModeToggleText}>Tela Cheia</Text>
               </TouchableOpacity>
             </View>
+          )}
 
-            {/* Alternador Tela Cheia */}
-            <TouchableOpacity
-              onPress={() => setUseMobileFrame(false)}
-              style={webStyles.simModeToggle}
-              activeOpacity={0.8}
-            >
-              <Monitor size={14} color="#A1A1AA" />
-              <Text style={webStyles.simModeToggleText}>Tela Cheia</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Sub-barra de prévia rápida das telas do Treino (somente Simulador Desktop) */}
-          {currentScreen === 'LoturcoWorkout' && (
+          {/* Sub-barra de prévia rápida das telas do Treino (somente localhost / ?dev=true) */}
+          {isDevSimulator && currentScreen === 'LoturcoWorkout' && (
             <View style={webStyles.workoutPreviewBar}>
               <Text style={webStyles.workoutPreviewLabel}>PRÉVIA DO TREINO:</Text>
               {(
@@ -306,7 +332,9 @@ const RootNavigator: React.FC = () => {
                   { id: 'readiness_check', label: '3. Check Neural' },
                   { id: 'plan_overview', label: '4. Prescrição' },
                   { id: 'opl_sets', label: '5. Série OPL' },
+                  { id: 'rest_adjust', label: '5b. Descanso' },
                   { id: 'complement_block', label: '6. Complemento' },
+                  { id: 'summary', label: '7. Resumo' },
                 ] as const
               ).map((item) => {
                 const active = workoutPreviewStep === item.id;
@@ -351,15 +379,17 @@ const RootNavigator: React.FC = () => {
 
     return (
       <View style={webStyles.appShell}>
-        {/* Botão flutuante para voltar ao Modo Mobile */}
-        <TouchableOpacity
-          onPress={() => setUseMobileFrame(true)}
-          style={webStyles.floatingMobileSwitch}
-          activeOpacity={0.85}
-        >
-          <Smartphone size={16} color="#FFFFFF" />
-          <Text style={webStyles.floatingMobileSwitchText}>📱 Modo Celular (390px)</Text>
-        </TouchableOpacity>
+        {/* Botão flutuante para voltar ao Modo Mobile (somente simulador dev) */}
+        {isDevSimulator && (
+          <TouchableOpacity
+            onPress={() => setUseMobileFrame(true)}
+            style={webStyles.floatingMobileSwitch}
+            activeOpacity={0.85}
+          >
+            <Smartphone size={16} color="#FFFFFF" />
+            <Text style={webStyles.floatingMobileSwitchText}>📱 Modo Celular (390px)</Text>
+          </TouchableOpacity>
+        )}
 
         {showSidebar && <WebSidebar />}
 

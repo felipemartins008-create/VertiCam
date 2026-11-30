@@ -338,7 +338,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       previewStep === 'plan_overview' ||
       previewStep === 'opl_sets' ||
       previewStep === 'complement_block' ||
-      previewStep === 'rest_adjust'
+      previewStep === 'rest_adjust' ||
+      previewStep === 'summary'
     ) {
       const sampleRef = athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || 38.3;
       const generated = generateIntelligentWorkoutPlan({
@@ -361,7 +362,22 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       setPlan(generated);
       setCurrentLoadKg(generated.prescribedOplKg);
       setCurrentSet(1);
+      setTotalJumpsCompleted(15);
       setRestRemainingSec(generated.blocks.oplMain?.restSec || 150);
+      setPendingAdjustment(
+        previewStep === 'rest_adjust'
+          ? {
+              status: 'too_light',
+              currentLoadKg: generated.prescribedOplKg,
+              suggestedLoadKg: generated.prescribedOplKg + 2,
+              deltaKg: 2,
+              measuredHeightCm: 23.4,
+              message: isPt
+                ? `Carga leve (23.4 cm)! Suba +2 kg (para ${generated.prescribedOplKg + 2} kg) na próxima série.`
+                : `Load too light (23.4 cm)! Add +2 kg (to ${generated.prescribedOplKg + 2} kg) next set.`,
+            }
+          : null
+      );
       setComplementDone(false);
       setComplementSetsDone(0);
       setComplementRestSec(0);
@@ -1607,110 +1623,211 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 3.5: DESCANSO 2–3 MIN + CONTRASTE PAPE + AUTO-AJUSTE
+          PASSO 3.5: DESCANSO NEURAL + CONTRASTE PAPE + AUTO-AJUSTE (APPLE iOS)
       ══════════════════════════════════════════════════════════════ */}
-      {step === 'rest_adjust' && plan?.blocks.oplMain && (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.cardBox}>
-            {plan.contrastPairActive && (
-              <View style={[styles.adjustCard, { borderColor: '#B91C1C' }]}>
-                <View style={styles.cardHeaderRow}>
-                  <Zap size={14} color={Colors.primary} />
-                  <Text style={styles.adjustCardTitle}>
-                    {isPt ? 'Contraste PAPE Ativo' : 'PAPE Contrast Active'}
+      {step === 'rest_adjust' && plan?.blocks.oplMain && (() => {
+        const totalRest = Math.max(1, plan.blocks.oplMain.restSec || 150);
+        const pctRestElapsed = Math.max(
+          0,
+          Math.min(100, ((totalRest - restRemainingSec) / totalRest) * 100)
+        );
+        const restFinished = restRemainingSec <= 0;
+        const hasLoadChange = Boolean(pendingAdjustment && pendingAdjustment.deltaKg !== 0);
+        const adjAccent = !pendingAdjustment
+          ? '#34D399'
+          : pendingAdjustment.deltaKg > 0
+          ? '#FBBF24'
+          : pendingAdjustment.deltaKg < 0
+          ? '#F87171'
+          : '#34D399';
+
+        return (
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {/* SEÇÃO 1: DESCANSO NEURAL (Apple Timer Card) */}
+            <View style={styles.appleSectionGroup}>
+              <Text style={styles.appleSectionHeader}>
+                {isPt ? 'DESCANSO NEURAL' : 'NEURAL REST'}
+              </Text>
+              <View style={styles.appleGroupedCard}>
+                <View style={styles.appleRestHero}>
+                  <Text
+                    style={[
+                      styles.appleRestDigits,
+                      restFinished && { color: '#34D399' },
+                    ]}
+                  >
+                    {formatClock(restRemainingSec)}
                   </Text>
+                  <Text style={styles.appleRowSub}>
+                    {restFinished
+                      ? isPt
+                        ? 'Descanso concluído · Pronto para a próxima série'
+                        : 'Rest complete · Ready for next set'
+                      : isPt
+                      ? 'Recupere o sistema nervoso central antes de saltar'
+                      : 'Let your central nervous system recharge fully'}
+                  </Text>
+                  <View style={styles.appleReadinessTrack}>
+                    <View
+                      style={[
+                        styles.appleReadinessFill,
+                        {
+                          width: `${Math.max(4, pctRestElapsed)}%` as any,
+                          backgroundColor: restFinished ? '#059669' : '#B91C1C',
+                        },
+                      ]}
+                    />
+                  </View>
                 </View>
-                <Text style={styles.cardBodyText}>
-                  {isPt
-                    ? 'Faça agora 2 saltos CMJ livres máximos (sem peso) aproveitando a ativação neural e depois complete o descanso.'
-                    : 'Perform 2 maximal bodyweight CMJ jumps now to ride neural potentiation, then complete your rest.'}
-                </Text>
+
+                <View style={styles.appleReadinessDivider} />
+
+                <TouchableOpacity
+                  style={styles.appleRestNextRow}
+                  onPress={() =>
+                    setInspectedExercise({
+                      slug: plan.blocks.oplMain!.guideSlug || plan.blocks.oplMain!.exercise.slug,
+                      name: plan.blocks.oplMain!.name,
+                      rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${currentLoadKg} kg`,
+                      demoVideoUrl:
+                        plan.blocks.oplMain!.guideSlug &&
+                        plan.blocks.oplMain!.guideSlug !== plan.blocks.oplMain!.exercise.slug
+                          ? undefined
+                          : plan.blocks.oplMain!.exercise.demoVideoUrl,
+                    })
+                  }
+                  activeOpacity={0.75}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={styles.appleRowTitle} numberOfLines={1}>
+                      {isPt
+                        ? `Próxima: Série ${currentSet + 1} de ${plan.blocks.oplMain.sets}`
+                        : `Next: Set ${currentSet + 1} of ${plan.blocks.oplMain.sets}`}
+                    </Text>
+                    <Text style={styles.appleRowSub} numberOfLines={1}>
+                      {plan.blocks.oplMain.name}
+                    </Text>
+                  </View>
+                  <View style={styles.appleInlineLink}>
+                    <Text style={styles.appleInlineLinkText}>
+                      {isPt ? 'Ver 3D' : '3D Demo'}
+                    </Text>
+                    <ChevronRight size={15} color="#71717A" />
+                  </View>
+                </TouchableOpacity>
               </View>
-            )}
-            <View style={styles.restCenterBox}>
-              <Timer size={22} color="#A1A1AA" />
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'DESCANSO NEURAL ENTRE SÉRIES' : 'NEURAL REST BETWEEN SETS'}
-              </Text>
-              <Text style={styles.restClockText}>{formatClock(restRemainingSec)}</Text>
-              <Text style={styles.cardBodyText}>
-                {isPt
-                  ? `Próxima: Série ${currentSet + 1} de ${plan.blocks.oplMain.sets}`
-                  : `Next: Set ${currentSet + 1} of ${plan.blocks.oplMain.sets}`}
-              </Text>
-              <TouchableOpacity
-                style={styles.techniqueLinkBtn}
-                onPress={() =>
-                  setInspectedExercise({
-                    slug: plan.blocks.oplMain!.guideSlug || plan.blocks.oplMain!.exercise.slug,
-                    name: plan.blocks.oplMain!.name,
-                    rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${currentLoadKg} kg`,
-                    demoVideoUrl:
-                      plan.blocks.oplMain!.guideSlug &&
-                      plan.blocks.oplMain!.guideSlug !== plan.blocks.oplMain!.exercise.slug
-                        ? undefined
-                        : plan.blocks.oplMain!.exercise.demoVideoUrl,
-                  })
-                }
-                activeOpacity={0.78}
-              >
-                <Play size={10} color="#D4D4D8" fill="#D4D4D8" />
-                <Text style={styles.techniqueLinkText}>
-                  {isPt ? 'Rever técnica do movimento' : 'Review exercise technique'}
-                </Text>
-              </TouchableOpacity>
             </View>
 
-            {/* Card de Auto-Ajuste de Carga (Fórmula Carga–Altura) */}
-            {pendingAdjustment && (
-              <View
-                style={[
-                  styles.adjustCard,
-                  pendingAdjustment.deltaKg !== 0 && styles.adjustCardHighlight,
-                ]}
-              >
-                <View style={styles.cardHeaderRow}>
-                  {pendingAdjustment.deltaKg !== 0 ? (
-                    <AlertTriangle size={15} color="#F59E0B" />
-                  ) : (
-                    <Check size={15} color="#34D399" />
-                  )}
-                  <Text style={styles.adjustCardTitle}>
-                    {isPt ? 'Controle de Carga em Tempo Real' : 'Real-Time Load Control'}
-                  </Text>
-                </View>
-                <Text style={styles.cardBodyText}>{pendingAdjustment.message}</Text>
-
-                {pendingAdjustment.deltaKg !== 0 && (
-                  <View style={styles.adjustBtnsRow}>
-                    <TouchableOpacity
-                      style={styles.primaryCtaBtn}
-                      onPress={() => handleStartNextOplSet(true)}
-                      activeOpacity={0.88}
-                    >
-                      <Text style={styles.primaryCtaText}>
-                        {isPt
-                          ? `AJUSTAR PARA ${pendingAdjustment.suggestedLoadKg} KG E IR`
-                          : `ADJUST TO ${pendingAdjustment.suggestedLoadKg} KG`}
+            {/* CONTRASTE PAPE OPCIONAL (Apple Grouped Row) */}
+            {plan.contrastPairActive && (
+              <View style={styles.appleSectionGroup}>
+                <Text style={styles.appleSectionHeader}>
+                  {isPt ? 'CONTRASTE PAPE' : 'PAPE CONTRAST'}
+                </Text>
+                <View style={styles.appleGroupedCard}>
+                  <View style={styles.appleEquipRow}>
+                    <View style={[styles.appleEquipIcon, styles.appleEquipIconActive]}>
+                      <Zap size={17} color="#FFFFFF" strokeWidth={2.3} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={styles.appleRowTitle}>
+                        {isPt ? '2 Saltos CMJ livres agora' : '2 Max Free CMJ Jumps Now'}
                       </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.secondaryBtn}
-                      onPress={() => handleStartNextOplSet(false)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.secondaryBtnText}>
+                      <Text style={styles.appleRowSub}>
                         {isPt
-                          ? `Manter ${currentLoadKg} kg`
-                          : `Keep ${currentLoadKg} kg`}
+                          ? 'Aproveite a potenciação neural e complete o descanso'
+                          : 'Ride post-OPL potentiation, then finish resting'}
                       </Text>
-                    </TouchableOpacity>
+                    </View>
                   </View>
-                )}
+                </View>
               </View>
             )}
 
-            {(!pendingAdjustment || pendingAdjustment.deltaKg === 0) && (
+            {/* SEÇÃO 2: CONTROLE DE CARGA EM TEMPO REAL (Apple Health Card) */}
+            {pendingAdjustment && (
+              <View style={styles.appleSectionGroup}>
+                <Text style={styles.appleSectionHeader}>
+                  {isPt ? 'CONTROLE DE CARGA OPL' : 'REAL-TIME OPL LOAD'}
+                </Text>
+                <View style={styles.appleGroupedCard}>
+                  <View style={styles.appleReadinessBody}>
+                    <View style={styles.appleKneeHeader}>
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text style={[styles.appleKneeStatus, { color: adjAccent }]} numberOfLines={1}>
+                          {pendingAdjustment.deltaKg > 0
+                            ? isPt
+                              ? 'Subir carga'
+                              : 'Increase load'
+                            : pendingAdjustment.deltaKg < 0
+                            ? isPt
+                              ? 'Reduzir carga'
+                              : 'Reduce load'
+                            : isPt
+                            ? 'Carga na zona ótima'
+                            : 'Optimal load zone'}
+                        </Text>
+                        <Text style={styles.appleRowSub} numberOfLines={1}>
+                          {isPt
+                            ? `Salto medido: ${pendingAdjustment.measuredHeightCm.toFixed(1)} cm`
+                            : `Measured jump: ${pendingAdjustment.measuredHeightCm.toFixed(1)} cm`}
+                        </Text>
+                      </View>
+                      <View style={styles.appleScoreWrap}>
+                        <Text style={[styles.appleScoreNum, { color: adjAccent }]}>
+                          {pendingAdjustment.deltaKg > 0
+                            ? `+${pendingAdjustment.deltaKg}`
+                            : pendingAdjustment.deltaKg < 0
+                            ? `${pendingAdjustment.deltaKg}`
+                            : `${currentLoadKg}`}
+                        </Text>
+                        <Text style={styles.appleScoreDen}>kg</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View style={styles.appleReadinessDivider} />
+
+                  <View style={styles.appleReadinessFootnoteRow}>
+                    {hasLoadChange ? (
+                      <AlertTriangle size={14} color={adjAccent} strokeWidth={2.2} />
+                    ) : (
+                      <Check size={14} color="#34D399" strokeWidth={2.6} />
+                    )}
+                    <Text style={styles.appleRestAdviceText}>
+                      {pendingAdjustment.message}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* CTAs FINAIS (Padrão Apple) */}
+            {hasLoadChange && pendingAdjustment ? (
+              <View style={{ gap: 10 }}>
+                <TouchableOpacity
+                  style={styles.primaryCtaBtn}
+                  onPress={() => handleStartNextOplSet(true)}
+                  activeOpacity={0.88}
+                >
+                  <Text style={styles.primaryCtaText}>
+                    {isPt
+                      ? `AJUSTAR PARA ${pendingAdjustment.suggestedLoadKg} KG E IR`
+                      : `ADJUST TO ${pendingAdjustment.suggestedLoadKg} KG`}
+                  </Text>
+                  <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.backStepBtn}
+                  onPress={() => handleStartNextOplSet(false)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.backStepBtnText}>
+                    {isPt ? `Manter ${currentLoadKg} kg` : `Keep ${currentLoadKg} kg`}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
               <TouchableOpacity
                 style={styles.primaryCtaBtn}
                 onPress={() => handleStartNextOplSet(false)}
@@ -1721,12 +1838,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     ? `INICIAR SÉRIE ${currentSet + 1} (${currentLoadKg} KG)`
                     : `START SET ${currentSet + 1} (${currentLoadKg} KG)`}
                 </Text>
-                <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
+                <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
             )}
-          </View>
-        </ScrollView>
-      )}
+          </ScrollView>
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════
           PASSO 4: BLOCO COMPLEMENTAR EUR + PROTEÇÃO PATELAR (CARDS FULL-BLEED)
@@ -2117,45 +2234,64 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 5: RESUMO FINAL DO TREINO
+          PASSO 5: RESUMO FINAL DO TREINO (APPLE FITNESS+ INSET GROUPED)
       ══════════════════════════════════════════════════════════════ */}
       {step === 'summary' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={styles.cardBox}>
-            <View style={styles.summaryBadge}>
-              <Check size={13} color="#34D399" strokeWidth={3} />
-              <Text style={styles.summaryBadgeText}>{copy.completedBadge}</Text>
-            </View>
-
-            <Text style={styles.summaryTitle}>{copy.summaryTitle}</Text>
-            <Text style={styles.cardBodyText}>{copy.summarySub}</Text>
-
-            <View style={styles.summaryStatsGrid}>
-              <View style={styles.summaryStatItem}>
-                <Text style={styles.sectionLabel}>{copy.loadedJumpsStat}</Text>
-                <Text style={styles.summaryStatValue}>{totalJumpsCompleted}</Text>
+          <View style={styles.appleGroupedCard}>
+            <View style={styles.appleSummaryHero}>
+              <View style={styles.appleSummaryMedallion}>
+                <Check size={24} color="#34D399" strokeWidth={3} />
               </View>
+              <Text style={styles.appleSummaryTitle}>{copy.summaryTitle}</Text>
+              <Text style={styles.appleSummarySub}>{copy.summarySub}</Text>
+            </View>
 
-              <View style={styles.summaryStatItem}>
-                <Text style={styles.sectionLabel}>{copy.avgLoadStat}</Text>
-                <Text style={styles.summaryStatValue}>{`${currentLoadKg} kg`}</Text>
+            <View style={styles.appleReadinessDivider} />
+
+            <View style={styles.appleSummaryStatsRow}>
+              <View style={styles.appleSummaryStatCol}>
+                <Text style={styles.appleSummaryStatLabel}>{copy.loadedJumpsStat}</Text>
+                <Text style={styles.appleSummaryStatNum}>{totalJumpsCompleted}</Text>
+              </View>
+              <View style={styles.appleSummaryStatSep} />
+              <View style={styles.appleSummaryStatCol}>
+                <Text style={styles.appleSummaryStatLabel}>{copy.avgLoadStat}</Text>
+                <View style={styles.appleScoreWrap}>
+                  <Text style={styles.appleSummaryStatNum}>{currentLoadKg}</Text>
+                  <Text style={styles.appleScoreDen}> kg</Text>
+                </View>
               </View>
             </View>
-
-            <View style={styles.infoBox}>
-              <ShieldCheck size={15} color="#A1A1AA" />
-              <Text style={styles.infoBoxText}>{copy.recoveryTip}</Text>
-            </View>
-
-            <TouchableOpacity
-              style={styles.primaryCtaBtn}
-              onPress={() => navigate('Dashboard')}
-              activeOpacity={0.88}
-            >
-              <Text style={styles.primaryCtaText}>{copy.backHomeBtn}</Text>
-              <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
-            </TouchableOpacity>
           </View>
+
+          <View style={styles.appleSectionGroup}>
+            <Text style={styles.appleSectionHeader}>
+              {isPt ? 'RECUPERAÇÃO NEURAL' : 'NEURAL RECOVERY'}
+            </Text>
+            <View style={styles.appleGroupedCard}>
+              <View style={styles.appleEquipRow}>
+                <View style={[styles.appleEquipIcon, styles.appleSummaryShieldTile]}>
+                  <ShieldCheck size={17} color="#34D399" strokeWidth={2.2} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Text style={styles.appleRowTitle}>
+                    {isPt ? 'Intervalo ideal de 48h' : '48h Neural Recovery Window'}
+                  </Text>
+                  <Text style={styles.appleSummaryRecoveryText}>{copy.recoveryTip}</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={styles.primaryCtaBtn}
+            onPress={() => navigate('Dashboard')}
+            activeOpacity={0.88}
+          >
+            <Text style={styles.primaryCtaText}>{copy.backHomeBtn}</Text>
+            <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+          </TouchableOpacity>
         </ScrollView>
       )}
 
@@ -3246,6 +3382,112 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '600',
     color: '#8E8E93',
+  },
+  appleRestHero: {
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    paddingBottom: 18,
+    gap: 10,
+  },
+  appleRestDigits: {
+    fontSize: 52,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+  },
+  appleRestNextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  appleInlineLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  appleInlineLinkText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8E8E93',
+  },
+  appleRestAdviceText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#D4D4D8',
+    lineHeight: 17,
+  },
+  appleSummaryHero: {
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 20,
+    gap: 8,
+  },
+  appleSummaryMedallion: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(5, 150, 105, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  appleSummaryTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.4,
+    textAlign: 'center',
+  },
+  appleSummarySub: {
+    fontSize: 12.5,
+    color: '#8E8E93',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  appleSummaryStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+  },
+  appleSummaryStatCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  appleSummaryStatSep: {
+    width: 1,
+    height: 36,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  appleSummaryStatLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#8E8E93',
+    letterSpacing: 0.8,
+    textAlign: 'center',
+  },
+  appleSummaryStatNum: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  appleSummaryShieldTile: {
+    backgroundColor: 'rgba(5, 150, 105, 0.14)',
+  },
+  appleSummaryRecoveryText: {
+    fontSize: 12,
+    color: '#8E8E93',
+    lineHeight: 17,
   },
 
   // Compact Prescription Playlist
