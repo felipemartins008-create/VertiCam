@@ -31,6 +31,7 @@ export interface WorkoutSessionDraft {
   currentSet: number;
   currentLoadKg: number;
   restRemainingSec: number;
+  oplRestStartedAt?: number | null;
   pendingAdjustment: OplAdjustmentResult | null;
   lastLoggedSetId: string | null;
   consecutiveOutOfZone: number;

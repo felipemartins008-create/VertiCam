@@ -104,6 +104,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraCaptureInputRef = useRef<HTMLInputElement | null>(null);
+  const analysisCancelRef = useRef<boolean>(false);
   const autoDetectedSlotsRef = useRef<JumpSlot[]>([]);
   const pendingInitialSeekRef = useRef<number | null>(null);
   const pendingSeekTargetRef = useRef<number | null>(null);
@@ -131,12 +133,22 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [videoFps, setVideoFps] = useState<number>(30);
   const [autoDetectMsg, setAutoDetectMsg] = useState<{ type: 'ok' | 'warn' | 'error'; text: string } | null>(null);
 
+  const handleSkipAiToManual = () => {
+    analysisCancelRef.current = true;
+    setIsAutoDetecting(false);
+    setAutoDetectMsg(null);
+    setActiveSlotIdx(0);
+    setActiveEvent('takeoff');
+    setCameraMode('review');
+  };
+
   const handleRunAutoDetection = async () => {
     if (!recordedVideoUrl) return;
     if (reviewVideoRef.current) {
       reviewVideoRef.current.pause();
       setIsPlaying(false);
     }
+    analysisCancelRef.current = false;
     setIsAutoDetecting(true);
     setAnalysisProgress(0);
     setAutoDetectMsg(null);
@@ -145,12 +157,16 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       result = await analyzeJumpVideo(
         recordedVideoUrl,
         speedMode,
-        (p) => setAnalysisProgress(p),
+        (p) => {
+          if (!analysisCancelRef.current) setAnalysisProgress(p);
+        },
         videoFps,
         jumpType,
-        expectedSlots
+        expectedSlots,
+        () => analysisCancelRef.current
       );
     } catch {
+      if (analysisCancelRef.current) return;
       setIsAutoDetecting(false);
       setAutoDetectMsg({
         type: 'error',
@@ -161,6 +177,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     } finally {
       setIsAutoDetecting(false);
     }
+    if (analysisCancelRef.current || result.error === 'cancelled') return;
     const { jumps, fps, detectedFactor, footFocus: detectedFocus, soleTracked, visionRefined, error } = result;
     if (fps) setVideoFps(fps);
     if (detectedFactor && detectedFactor > 1) {
@@ -255,9 +272,10 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     setCameraMode('review');
   };
 
-  const handleVideoFileSelected = (event: any) => {
+  const handleVideoFileSelected = (event: any, fromNativeCapture = false) => {
     const file = event?.target?.files?.[0];
     if (!file) return;
+    if (event?.target) event.target.value = '';
 
     if (recordedVideoUrl) {
       URL.revokeObjectURL(recordedVideoUrl);
@@ -266,6 +284,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     const url = URL.createObjectURL(file);
     setRecordedVideoUrl(url);
     setSelectedVideoName(file.name || 'video_salto.mp4');
+    if (fromNativeCapture) {
+      setSpeedMode('normal');
+    }
     setAutoDetectMsg(null);
     setPlaybackFactorOverride(null);
     setVideoZoom(1);
@@ -622,12 +643,20 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       ══════════════════════════════════════════════════════════════ */}
       {cameraMode === 'tutorial' && (
         <View style={styles.cleanTutorialContainer}>
-          {/* Input oculto para selecionar vídeo do salto */}
+          {/* Input oculto para selecionar vídeo da galeria (240 fps) + input direto da câmera */}
           <input
             ref={fileInputRef as any}
             type="file"
             accept="video/*"
-            onChange={handleVideoFileSelected}
+            onChange={(e) => handleVideoFileSelected(e, false)}
+            style={{ display: 'none' }}
+          />
+          <input
+            ref={cameraCaptureInputRef as any}
+            type="file"
+            accept="video/*"
+            capture="environment"
+            onChange={(e) => handleVideoFileSelected(e, true)}
             style={{ display: 'none' }}
           />
 
@@ -729,16 +758,31 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.cleanUploadBtn}
-                  onPress={() => fileInputRef.current?.click()}
-                  activeOpacity={0.88}
-                >
-                  <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
-                    {copy.importVideoBtn}
-                  </Text>
-                </TouchableOpacity>
+                <View style={{ gap: 10 }}>
+                  <TouchableOpacity
+                    style={styles.cleanUploadBtn}
+                    onPress={() => fileInputRef.current?.click()}
+                    activeOpacity={0.88}
+                  >
+                    <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
+                      {copy.importVideoBtn}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.openNativeCamBtn}
+                    onPress={() => cameraCaptureInputRef.current?.click()}
+                    activeOpacity={0.82}
+                  >
+                    <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
+                    <Text style={styles.openNativeCamText} numberOfLines={1}>
+                      {isPt
+                        ? 'Abrir câmera agora (grava em 30/60 fps)'
+                        : 'Open camera now (records 30/60 fps)'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             ) : (
               <>
@@ -768,6 +812,19 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       {copy.importVideoBtn}
                     </Text>
                   </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.openNativeCamBtn}
+                  onPress={() => cameraCaptureInputRef.current?.click()}
+                  activeOpacity={0.82}
+                >
+                  <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
+                  <Text style={styles.openNativeCamText} numberOfLines={1}>
+                    {isPt
+                      ? 'Abrir câmera agora (grava em 30/60 fps)'
+                      : 'Open camera now (records 30/60 fps)'}
+                  </Text>
                 </TouchableOpacity>
 
                 <View style={styles.importantNoticeCard}>
@@ -903,7 +960,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   </TouchableOpacity>
                 </View>
 
-                {/* Botão de Confirmar FPS ou Barra de Progresso de Calibragem Automática */}
+                {/* Botão de Confirmar FPS ou Barra de Progresso de Calibragem Automática (com opção de pular IA) */}
                 {isAutoDetecting ? (
                   <View style={styles.preAnalysisProgressCard}>
                     <View style={styles.preAnalysisHeaderRow}>
@@ -923,20 +980,45 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       />
                     </View>
                     <Text style={styles.preAnalysisSub}>{copy.calibratingSub}</Text>
+                    <TouchableOpacity
+                      style={styles.skipAiManualBtn}
+                      onPress={handleSkipAiToManual}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.skipAiManualText}>
+                        {isPt
+                          ? 'Pular IA e calibrar manualmente →'
+                          : 'Skip AI & calibrate manually →'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 ) : (
-                  <TouchableOpacity
-                    style={styles.confirmFpsBtn}
-                    onPress={handleRunAutoDetection}
-                    activeOpacity={0.88}
-                  >
-                    <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
-                    <Text style={styles.confirmFpsBtnText}>
-                      {fmt(copy.confirmCalibrateBtn, {
-                        fps: speedMode === 'slow240' ? '240 FPS' : speedMode === 'slow120' ? '120 FPS' : '30/60 FPS',
-                      })}
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={{ gap: 8 }}>
+                    <TouchableOpacity
+                      style={styles.confirmFpsBtn}
+                      onPress={handleRunAutoDetection}
+                      activeOpacity={0.88}
+                    >
+                      <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
+                      <Text style={styles.confirmFpsBtnText}>
+                        {fmt(copy.confirmCalibrateBtn, {
+                          fps: speedMode === 'slow240' ? '240 FPS' : speedMode === 'slow120' ? '120 FPS' : '30/60 FPS',
+                        })}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.skipAiManualBtn}
+                      onPress={handleSkipAiToManual}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.skipAiManualText}>
+                        {isPt
+                          ? 'Calibrar manualmente (sem IA)'
+                          : 'Calibrate manually (skip AI)'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
 
                 {/* Texto dinâmico conforme o FPS selecionado + botão simples de tutorial */}
@@ -1699,6 +1781,36 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.6,
+  },
+  openNativeCamBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: '#111116',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  openNativeCamText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#E4E4E7',
+  },
+  skipAiManualBtn: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  skipAiManualText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D4D4D8',
   },
   checkinAppleWrapper: {
     gap: 18,

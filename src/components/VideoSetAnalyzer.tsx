@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import {
   Video,
+  Camera,
   Zap,
   Upload,
   Check,
@@ -23,6 +24,7 @@ import {
   Plus,
   Trash2,
   AlertTriangle,
+  Timer,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import {
@@ -50,6 +52,9 @@ interface VideoSetAnalyzerProps {
   demoVideoUrl?: string | null;
   targetReps: number;
   prescribedLoadKg: number;
+  restSec?: number;
+  restStartedAt?: number | null;
+  onRestStarted?: (startedAtMs: number) => void;
   targetHeightCm?: number;
   executionMode?: OplExecutionMode;
   executionReason?: string;
@@ -66,6 +71,13 @@ interface VideoSetAnalyzerProps {
   ) => void;
 }
 
+function formatTimerClock(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
 export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   currentSet,
   totalSets,
@@ -74,6 +86,9 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   demoVideoUrl,
   targetReps,
   prescribedLoadKg,
+  restSec = 150,
+  restStartedAt = null,
+  onRestStarted,
   targetHeightCm = 20,
   executionMode = 'sj_pause',
   executionReason,
@@ -93,8 +108,11 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   const [speedMode, setSpeedMode] = useState<RecordingSpeedMode>('slow240');
   const [videoFps, setVideoFps] = useState<number>(30);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [localRestStartedAt, setLocalRestStartedAt] = useState<number | null>(restStartedAt);
+  const [restRemainingLive, setRestRemainingLive] = useState<number>(restSec);
 
   // Slots de repetições detectadas na série (até 6 saltos)
   const [slots, setSlots] = useState<RepSlot[]>([]);
@@ -108,8 +126,28 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   const [footFocus, setFootFocus] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.8 });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraCaptureInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isPlayingRef = useRef<boolean>(false);
+  const analysisCancelRef = useRef<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
+
+  const effectiveRestStart = restStartedAt ?? localRestStartedAt;
+
+  // Cronômetro de descanso correndo ao vivo assim que o vídeo da série é importado (durante calibragem + revisão!)
+  useEffect(() => {
+    if (!effectiveRestStart) {
+      setRestRemainingLive(restSec);
+      return;
+    }
+    const updateClock = () => {
+      const elapsed = Math.floor((Date.now() - effectiveRestStart) / 1000);
+      setRestRemainingLive(Math.max(0, restSec - Math.max(0, elapsed)));
+    };
+    updateClock();
+    const id = setInterval(updateClock, 1000);
+    return () => clearInterval(id);
+  }, [effectiveRestStart, restSec]);
 
   const computeSlot = (slot: RepSlot) => {
     if (
@@ -194,27 +232,50 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
     }
   };
 
-  const handleVideoSelected = (event: any) => {
+  const handleVideoSelected = (event: any, fromNativeCapture = false) => {
     const file = event?.target?.files?.[0];
     if (!file) return;
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     const url = URL.createObjectURL(file);
     setVideoUrl(url);
     setVideoName(file.name || 'serie_opl.mp4');
+    if (fromNativeCapture) {
+      setSpeedMode('normal');
+    }
     setErrorMsg(null);
     setSlots([]);
     setShowEditor(false);
     setActiveIdx(0);
     setVideoZoom(1);
     setPhase('fps');
+    // Assim que a série termina e o vídeo entra para calibragem, o descanso já começa a correr!
+    if (!effectiveRestStart) {
+      const now = Date.now();
+      setLocalRestStartedAt(now);
+      onRestStarted?.(now);
+    }
     detectVideoFpsFromUrl(url)
       .then((f) => setVideoFps(f))
       .catch(() => {});
     preloadPoseModel();
   };
 
+  const handleSkipAiToManual = () => {
+    analysisCancelRef.current = true;
+    setIsAnalyzing(false);
+    setErrorMsg(null);
+    setSlots((prev) =>
+      prev.length > 0 ? prev : [{ takeoffTime: null, landingTime: null }]
+    );
+    setActiveIdx(0);
+    setActiveEvent('takeoff');
+    setShowEditor(true);
+    setPhase('summary');
+  };
+
   const handleAnalyzeSet = async () => {
     if (!videoUrl) return;
+    analysisCancelRef.current = false;
     setIsAnalyzing(true);
     setProgress(0);
     setErrorMsg(null);
@@ -224,11 +285,16 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
       const result = await analyzeJumpVideo(
         videoUrl,
         speedMode,
-        (p) => setProgress(p),
+        (p) => {
+          if (!analysisCancelRef.current) setProgress(p);
+        },
         videoFps,
         isSjPause ? 'SJ' : 'CMJ',
-        maxDetect
+        maxDetect,
+        () => analysisCancelRef.current
       );
+
+      if (analysisCancelRef.current || result.error === 'cancelled') return;
 
       if (result.fps) setVideoFps(result.fps);
       if (result.footFocus) setFootFocus(result.footFocus);
@@ -273,6 +339,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
       setShowEditor(false);
       setPhase('summary');
     } catch {
+      if (analysisCancelRef.current) return;
       setErrorMsg(
         isPt
           ? 'Erro ao ler o vídeo. Tente importar novamente ou marque os saltos abaixo.'
@@ -287,7 +354,9 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   };
 
   const handleConfirmSet = () => {
-    if (validEntries.length === 0) return;
+    if (validEntries.length === 0 || isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
 
     const liveReps: LiveRep[] = validEntries.map((entry, idx) => {
       const lossRaw =
@@ -329,6 +398,9 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   };
 
   const handleSkipWithoutVideo = () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
     const manualReps: LiveRep[] = Array.from({ length: Math.max(1, targetReps) }).map((_, i) => ({
       repNumber: i + 1,
       heightCm: 0,
@@ -399,12 +471,20 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 
   return (
     <View style={styles.wrapper}>
-      {/* Input oculto para selecionar vídeo da série */}
+      {/* Inputs ocultos: galeria (240 fps) + câmera nativa direta (30/60 fps) */}
       <input
         ref={fileInputRef as any}
         type="file"
         accept="video/*"
-        onChange={handleVideoSelected}
+        onChange={(e) => handleVideoSelected(e, false)}
+        style={{ display: 'none' }}
+      />
+      <input
+        ref={cameraCaptureInputRef as any}
+        type="file"
+        accept="video/*"
+        capture="environment"
+        onChange={(e) => handleVideoSelected(e, true)}
         style={{ display: 'none' }}
       />
 
@@ -591,26 +671,74 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             </View>
           </View>
 
-          <TouchableOpacity
-            style={styles.primaryCta}
-            onPress={() => fileInputRef.current?.click()}
-            activeOpacity={0.88}
-          >
-            <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.primaryCtaText} numberOfLines={1}>
-              {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
-            </Text>
-          </TouchableOpacity>
+          <View style={{ gap: 10 }}>
+            <TouchableOpacity
+              style={styles.primaryCta}
+              onPress={() => fileInputRef.current?.click()}
+              disabled={isSubmitting}
+              activeOpacity={0.88}
+            >
+              <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
+              <Text style={styles.primaryCtaText} numberOfLines={1}>
+                {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.openNativeCamBtn}
+              onPress={() => cameraCaptureInputRef.current?.click()}
+              disabled={isSubmitting}
+              activeOpacity={0.82}
+            >
+              <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
+              <Text style={styles.openNativeCamText} numberOfLines={1}>
+                {isPt
+                  ? 'Abrir câmera agora (grava em 30/60 fps)'
+                  : 'Open camera now (records 30/60 fps)'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={styles.ghostLinkBtn}
             onPress={handleSkipWithoutVideo}
+            disabled={isSubmitting}
             activeOpacity={0.75}
           >
             <Text style={styles.ghostLinkText}>
               {isPt ? 'Concluir série sem vídeo' : 'Complete set without video'}
             </Text>
           </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Faixa de Cronômetro de Descanso ao vivo durante calibragem & revisão (já correndo!) */}
+      {phase !== 'ready' && !isLastSet && effectiveRestStart && (
+        <View style={styles.liveRestBanner}>
+          <View style={styles.liveRestLeft}>
+            <Timer
+              size={14}
+              color={restRemainingLive === 0 ? '#34D399' : '#FBBF24'}
+              strokeWidth={2.3}
+            />
+            <Text style={styles.liveRestLabel} numberOfLines={1}>
+              {restRemainingLive === 0
+                ? isPt
+                  ? 'Descanso concluído · Pronto p/ próxima'
+                  : 'Rest complete · Ready for next set'
+                : isPt
+                ? 'Descanso já correndo'
+                : 'Rest already running'}
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.liveRestClock,
+              restRemainingLive === 0 && { color: '#34D399' },
+            ]}
+          >
+            {formatTimerClock(restRemainingLive)}
+          </Text>
         </View>
       )}
 
@@ -697,32 +825,57 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                       ? 'Detectando cada salto da série frame a frame...'
                       : 'Detecting each jump in the set frame by frame...'}
                   </Text>
+                  <TouchableOpacity
+                    style={styles.skipAiManualBtn}
+                    onPress={handleSkipAiToManual}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.skipAiManualText}>
+                      {isPt
+                        ? 'Pular IA e calibrar manualmente →'
+                        : 'Skip AI & calibrate manually →'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               ) : (
-                <TouchableOpacity
-                  style={styles.primaryCta}
-                  onPress={handleAnalyzeSet}
-                  activeOpacity={0.88}
-                >
-                  <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
-                  <Text style={styles.primaryCtaText}>
-                    {isPt
-                      ? `ANALISAR SÉRIE (${
-                          speedMode === 'slow240'
-                            ? '240 FPS'
-                            : speedMode === 'slow120'
-                            ? '120 FPS'
-                            : '30/60 FPS'
-                        })`
-                      : `ANALYZE SET (${
-                          speedMode === 'slow240'
-                            ? '240 FPS'
-                            : speedMode === 'slow120'
-                            ? '120 FPS'
-                            : '30/60 FPS'
-                        })`}
-                  </Text>
-                </TouchableOpacity>
+                <View style={{ gap: 8 }}>
+                  <TouchableOpacity
+                    style={styles.primaryCta}
+                    onPress={handleAnalyzeSet}
+                    activeOpacity={0.88}
+                  >
+                    <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
+                    <Text style={styles.primaryCtaText}>
+                      {isPt
+                        ? `ANALISAR COM IA (${
+                            speedMode === 'slow240'
+                              ? '240 FPS'
+                              : speedMode === 'slow120'
+                              ? '120 FPS'
+                              : '30/60 FPS'
+                          })`
+                        : `ANALYZE WITH AI (${
+                            speedMode === 'slow240'
+                              ? '240 FPS'
+                              : speedMode === 'slow120'
+                              ? '120 FPS'
+                              : '30/60 FPS'
+                          })`}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.skipAiManualBtn}
+                    onPress={handleSkipAiToManual}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.skipAiManualText}>
+                      {isPt
+                        ? 'Calibrar manualmente (sem IA)'
+                        : 'Calibrate manually (skip AI)'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
           </View>
@@ -1027,15 +1180,19 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
           <TouchableOpacity
             style={[
               styles.primaryCta,
-              validEntries.length === 0 && styles.primaryCtaDisabled,
+              (validEntries.length === 0 || isSubmitting) && styles.primaryCtaDisabled,
             ]}
             onPress={handleConfirmSet}
-            disabled={validEntries.length === 0}
+            disabled={validEntries.length === 0 || isSubmitting}
             activeOpacity={0.88}
           >
             <Check size={17} color="#FFFFFF" strokeWidth={2.8} />
             <Text style={styles.primaryCtaText} numberOfLines={1}>
-              {validEntries.length === 0
+              {isSubmitting
+                ? isPt
+                  ? 'SALVANDO SÉRIE...'
+                  : 'SAVING SET...'
+                : validEntries.length === 0
                 ? isPt
                   ? 'MARQUE AO MENOS 1 SALTO'
                   : 'MARK AT LEAST 1 JUMP'
@@ -1289,6 +1446,68 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#71717A',
+  },
+  openNativeCamBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: '#111116',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.09)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  openNativeCamText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#E4E4E7',
+  },
+  skipAiManualBtn: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginTop: 2,
+  },
+  skipAiManualText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D4D4D8',
+  },
+  liveRestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#111116',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.28)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  liveRestLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  liveRestLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#E4E4E7',
+  },
+  liveRestClock: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FBBF24',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.4,
   },
   fileCard: {
     flexDirection: 'row',

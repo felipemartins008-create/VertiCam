@@ -36,7 +36,7 @@ export interface JumpAnalysisResult {
   soleTracked?: boolean;
   visionRefined?: boolean;
   jumps: DetectedJump[];
-  error?: 'model_load_failed' | 'video_error' | 'no_person' | null;
+  error?: 'model_load_failed' | 'video_error' | 'no_person' | 'cancelled' | null;
 }
 
 export type RecordingSpeedMode = 'normal' | 'slow120' | 'slow240';
@@ -362,7 +362,8 @@ export async function analyzeJumpVideo(
   onProgress?: (percent: number) => void,
   knownFps?: number,
   jumpType: 'CMJ' | 'SJ' = 'CMJ',
-  expectedJumps: number = 3
+  expectedJumps: number = 3,
+  shouldCancel?: () => boolean
 ): Promise<JumpAnalysisResult> {
   let landmarker: any;
   try {
@@ -502,6 +503,10 @@ export async function analyzeJumpVideo(
   for (let k = 0; k < totalFrames; k += stride) scanIndices.push(k);
 
   for (let i = 0; i < scanIndices.length; i++) {
+    if (shouldCancel?.()) {
+      cleanup();
+      return { duration, fps, jumps: [], error: 'cancelled' };
+    }
     await detectAt(scanIndices[i]);
     if (onProgress && (i % 5 === 0 || i === scanIndices.length - 1)) {
       onProgress(Math.round(((i + 1) / scanIndices.length) * 92));
@@ -619,6 +624,10 @@ export async function analyzeJumpVideo(
       ];
       for (const [rStart, rEnd] of refineRanges) {
         for (let k = rStart; k <= rEnd; k++) {
+          if (shouldCancel?.()) {
+            cleanup();
+            return { duration, fps, jumps: [], error: 'cancelled' };
+          }
           const p = await detectAt(k, true);
           if (p) fullPoses[k] = p;
         }

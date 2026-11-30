@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -191,6 +191,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     if (!initialDraft?.activationSubmaxDone) return 'submax';
     return null;
   });
+  const [activationRestKey, setActivationRestKey] = useState<'ankle' | 'hip' | 'submax' | null>(null);
+  const [activationRestSec, setActivationRestSec] = useState<number>(0);
 
   // Modal de técnica (Prescrição do Dia + Descanso OPL)
   const [inspectedExercise, setInspectedExercise] = useState<InspectedExerciseInfo | null>(null);
@@ -201,17 +203,29 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   );
   const [plan, setPlan] = useState<GeneratedWorkoutPlan | null>(initialDraft?.plan ?? null);
 
-  // Passo 3: Execução OPL + Auto-Ajuste entre séries
+  // Passo 3: Execução OPL + Auto-Ajuste entre séries + cronômetro contínuo desde a calibragem
   const [currentSet, setCurrentSet] = useState<number>(initialDraft?.currentSet ?? 1);
   const [currentLoadKg, setCurrentLoadKg] = useState<number>(initialDraft?.currentLoadKg ?? 0);
+  const [oplRestStartedAt, setOplRestStartedAt] = useState<number | null>(
+    initialDraft?.oplRestStartedAt ?? null
+  );
   const [restRemainingSec, setRestRemainingSec] = useState<number>(() => {
     if (!initialDraft) return 150;
+    const totalRest = initialDraft.plan?.blocks.oplMain?.restSec || 150;
+    if (initialDraft.oplRestStartedAt) {
+      const elapsed = Math.floor((Date.now() - initialDraft.oplRestStartedAt) / 1000);
+      return Math.max(0, totalRest - Math.max(0, elapsed));
+    }
     if (initialDraft.step === 'rest_adjust') {
       const elapsed = Math.floor((Date.now() - initialDraft.savedAt) / 1000);
-      return Math.max(0, (initialDraft.restRemainingSec ?? 150) - Math.max(0, elapsed));
+      return Math.max(0, (initialDraft.restRemainingSec ?? totalRest) - Math.max(0, elapsed));
     }
-    return initialDraft.restRemainingSec ?? 150;
+    return initialDraft.restRemainingSec ?? totalRest;
   });
+  const [isAdvancingSet, setIsAdvancingSet] = useState<boolean>(false);
+  const isAdvancingSetRef = useRef<boolean>(false);
+  const isFinishingRef = useRef<boolean>(false);
+  const restChimePlayedRef = useRef<boolean>(false);
   const [pendingAdjustment, setPendingAdjustment] = useState<OplAdjustmentResult | null>(
     initialDraft?.pendingAdjustment ?? null
   );
@@ -282,6 +296,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       currentSet,
       currentLoadKg,
       restRemainingSec,
+      oplRestStartedAt,
       pendingAdjustment,
       lastLoggedSetId,
       consecutiveOutOfZone,
@@ -305,6 +320,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     currentSet,
     currentLoadKg,
     restRemainingSec,
+    oplRestStartedAt,
     pendingAdjustment,
     lastLoggedSetId,
     consecutiveOutOfZone,
@@ -363,6 +379,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       setCurrentLoadKg(generated.prescribedOplKg);
       setCurrentSet(1);
       setTotalJumpsCompleted(15);
+      setOplRestStartedAt(null);
+      restChimePlayedRef.current = false;
       setRestRemainingSec(generated.blocks.oplMain?.restSec || 150);
       setPendingAdjustment(
         previewStep === 'rest_adjust'
@@ -406,11 +424,11 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     };
   }, []);
 
-  // Cronômetro regressivo de descanso entre séries OPL
+  // Cronômetro regressivo opcional de intervalo na Ativação Neural (ex: 45s no CMJ 75%)
   useEffect(() => {
-    if (step !== 'rest_adjust' || restRemainingSec <= 0) return;
+    if (step !== 'neural_activation' || activationRestSec <= 0) return;
     const timer = setInterval(() => {
-      setRestRemainingSec((prev) => {
+      setActivationRestSec((prev) => {
         if (prev <= 1) {
           playTimerChime();
           return 0;
@@ -419,7 +437,41 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [step, restRemainingSec]);
+  }, [step, activationRestSec]);
+
+  // Cronômetro regressivo de descanso entre séries OPL (ancorado ao relógio real desde a calibragem!)
+  useEffect(() => {
+    if (step !== 'rest_adjust') return;
+    const totalRest = plan?.blocks.oplMain?.restSec || 150;
+    if (oplRestStartedAt) {
+      const syncFromWallClock = () => {
+        const elapsed = Math.floor((Date.now() - oplRestStartedAt) / 1000);
+        const remaining = Math.max(0, totalRest - Math.max(0, elapsed));
+        setRestRemainingSec(remaining);
+        if (remaining <= 0 && !restChimePlayedRef.current) {
+          restChimePlayedRef.current = true;
+          playTimerChime();
+        }
+      };
+      syncFromWallClock();
+      const timer = setInterval(syncFromWallClock, 1000);
+      return () => clearInterval(timer);
+    }
+    if (restRemainingSec <= 0) return;
+    const timer = setInterval(() => {
+      setRestRemainingSec((prev) => {
+        if (prev <= 1) {
+          if (!restChimePlayedRef.current) {
+            restChimePlayedRef.current = true;
+            playTimerChime();
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [step, oplRestStartedAt, plan]);
 
   // Cronômetro regressivo de descanso do Bloco Complementar EUR
   useEffect(() => {
@@ -570,6 +622,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     setPlan(generated);
     setCurrentLoadKg(generated.prescribedOplKg);
     setCurrentSet(1);
+    setOplRestStartedAt(null);
+    restChimePlayedRef.current = false;
     setConsecutiveOutOfZone(0);
     setComplementDone(false);
     setComplementSetsDone(0);
@@ -609,116 +663,154 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     repsList?: LiveRep[],
     meta?: LiveSetMeta
   ) => {
-    const hasCameraData = Boolean(meta && meta.cameraRepsCount > 0 && meta.representativeCameraJumpCm);
-    const repJumpForOpl = hasCameraData ? meta!.representativeCameraJumpCm! : 0;
-    setTotalJumpsCompleted((prev) => prev + repsCount);
+    if (isAdvancingSetRef.current) return;
+    isAdvancingSetRef.current = true;
+    setIsAdvancingSet(true);
 
-    const oplBlock = plan?.blocks.oplMain;
-    const totalSets = oplBlock?.sets || 4;
+    try {
+      const hasCameraData = Boolean(meta && meta.cameraRepsCount > 0 && meta.representativeCameraJumpCm);
+      const repJumpForOpl = hasCameraData ? meta!.representativeCameraJumpCm! : 0;
+      setTotalJumpsCompleted((prev) => prev + repsCount);
 
-    // Só roda auto-ajuste se houver medições reais de câmera (ignora repetições manuais inventadas!)
-    let nextOutOfZoneCount = 0;
-    let adj: OplAdjustmentResult | null = null;
-    if (plan && !plan.foundationMode && hasCameraData && repJumpForOpl > 0) {
-      const unloadedRef = plan.checkinCmjCm || plan.referenceCmjCm;
-      // Verifica se saiu da zona para contar séries consecutivas (suaviza ruído 30-60 fps)
-      const firstPass = calculateRealtimeOplAdjustment({
-        unloadedCmjCm: unloadedRef,
-        currentLoadKg,
-        measuredJumpCm: repJumpForOpl,
-        equipment: plan.equipmentUsed,
-        activeStrategy,
-        consecutiveOutOfZoneSets: consecutiveOutOfZone + 1,
-        cameraFps: meta?.cameraFps || 30,
-        language,
+      const oplBlock = plan?.blocks.oplMain;
+      const totalSets = oplBlock?.sets || 4;
+
+      // Só roda auto-ajuste se houver medições reais de câmera (ignora repetições manuais inventadas!)
+      let nextOutOfZoneCount = 0;
+      let adj: OplAdjustmentResult | null = null;
+      if (plan && !plan.foundationMode && hasCameraData && repJumpForOpl > 0) {
+        const unloadedRef = plan.checkinCmjCm || plan.referenceCmjCm;
+        // Verifica se saiu da zona para contar séries consecutivas (suaviza ruído 30-60 fps)
+        const firstPass = calculateRealtimeOplAdjustment({
+          unloadedCmjCm: unloadedRef,
+          currentLoadKg,
+          measuredJumpCm: repJumpForOpl,
+          equipment: plan.equipmentUsed,
+          activeStrategy,
+          consecutiveOutOfZoneSets: consecutiveOutOfZone + 1,
+          cameraFps: meta?.cameraFps || 30,
+          language,
+        });
+        if (firstPass.deltaKg !== 0) {
+          nextOutOfZoneCount = 0;
+        } else if (repJumpForOpl < 18.5 || repJumpForOpl > 21.5) {
+          nextOutOfZoneCount = consecutiveOutOfZone + 1;
+        }
+        adj = firstPass;
+      }
+      setConsecutiveOutOfZone(nextOutOfZoneCount);
+
+      const loggedId = await TrainingSupabaseService.logWorkoutSet({
+        sessionId,
+        exerciseSlug: oplBlock?.exercise.slug || 'dumbbell_jump_squat',
+        exerciseId: oplBlock?.exercise.id,
+        blockType: 'opl_main',
+        setNumber: currentSet,
+        loadKg: currentLoadKg,
+        repsCompleted: repsCount,
+        bestJumpCm: hasCameraData ? repJumpForOpl : bestJumpCm,
+        avgJumpCm: avgHeightCm,
+        velocityLossPct: finalLossPercent,
+        stoppedByFatigue: finalLossPercent >= (plan?.velocityLossCutoffPct || 10),
+        hasManualReps: Boolean(meta?.hasManualReps),
+        cameraFpsDetected: meta?.cameraFps,
+        suggestedNextLoadKg: adj && adj.deltaKg !== 0 ? adj.suggestedLoadKg : undefined,
+        repsData: (repsList || []).map((r) => ({
+          rep: r.repNumber,
+          height_cm: r.heightCm,
+          flight_ms: r.flightTimeMs,
+          loss_pct: r.lossPercent,
+          is_manual: Boolean(r.isManual),
+        })),
       });
-      if (firstPass.deltaKg !== 0) {
-        nextOutOfZoneCount = 0;
-      } else if (repJumpForOpl < 18.5 || repJumpForOpl > 21.5) {
-        nextOutOfZoneCount = consecutiveOutOfZone + 1;
-      }
-      adj = firstPass;
-    }
-    setConsecutiveOutOfZone(nextOutOfZoneCount);
+      setLastLoggedSetId(loggedId);
 
-    const loggedId = await TrainingSupabaseService.logWorkoutSet({
-      sessionId,
-      exerciseSlug: oplBlock?.exercise.slug || 'dumbbell_jump_squat',
-      exerciseId: oplBlock?.exercise.id,
-      blockType: 'opl_main',
-      setNumber: currentSet,
-      loadKg: currentLoadKg,
-      repsCompleted: repsCount,
-      bestJumpCm: hasCameraData ? repJumpForOpl : bestJumpCm,
-      avgJumpCm: avgHeightCm,
-      velocityLossPct: finalLossPercent,
-      stoppedByFatigue: finalLossPercent >= (plan?.velocityLossCutoffPct || 10),
-      hasManualReps: Boolean(meta?.hasManualReps),
-      cameraFpsDetected: meta?.cameraFps,
-      suggestedNextLoadKg: adj && adj.deltaKg !== 0 ? adj.suggestedLoadKg : undefined,
-      repsData: (repsList || []).map((r) => ({
-        rep: r.repNumber,
-        height_cm: r.heightCm,
-        flight_ms: r.flightTimeMs,
-        loss_pct: r.lossPercent,
-        is_manual: Boolean(r.isManual),
-      })),
-    });
-    setLastLoggedSetId(loggedId);
-
-    if (currentSet < totalSets) {
-      setPendingAdjustment(adj);
-      setRestRemainingSec(oplBlock?.restSec || 150);
-      setStep('rest_adjust');
-    } else {
-      if (adj && adj.deltaKg !== 0) {
-        await saveEquipmentOpl(adj.suggestedLoadKg);
-      }
-      if (plan?.blocks.eurComplement || plan?.blocks.kneeIsometric) {
-        setStep('complement_block');
+      if (currentSet < totalSets) {
+        const totalRest = oplBlock?.restSec || 150;
+        const anchorStart = oplRestStartedAt ?? Date.now();
+        if (!oplRestStartedAt) {
+          setOplRestStartedAt(anchorStart);
+        }
+        const elapsedSec = Math.max(0, Math.floor((Date.now() - anchorStart) / 1000));
+        const remainingSec = Math.max(0, totalRest - elapsedSec);
+        restChimePlayedRef.current = remainingSec <= 0;
+        setPendingAdjustment(adj);
+        setRestRemainingSec(remainingSec);
+        setStep('rest_adjust');
       } else {
-        await finishEntireWorkout(currentLoadKg, totalJumpsCompleted + repsCount);
+        setOplRestStartedAt(null);
+        restChimePlayedRef.current = false;
+        if (adj && adj.deltaKg !== 0) {
+          await saveEquipmentOpl(adj.suggestedLoadKg);
+        }
+        if (plan?.blocks.eurComplement || plan?.blocks.kneeIsometric) {
+          setStep('complement_block');
+        } else {
+          await finishEntireWorkout(currentLoadKg, totalJumpsCompleted + repsCount);
+        }
       }
+    } finally {
+      isAdvancingSetRef.current = false;
+      setIsAdvancingSet(false);
     }
   };
 
   const handleStartNextOplSet = async (acceptSuggestedLoad: boolean) => {
-    if (pendingAdjustment && pendingAdjustment.deltaKg !== 0) {
-      await TrainingSupabaseService.updateSetAdjustmentDecision(lastLoggedSetId, acceptSuggestedLoad);
+    if (isAdvancingSetRef.current) return;
+    isAdvancingSetRef.current = true;
+    setIsAdvancingSet(true);
+
+    try {
+      if (pendingAdjustment && pendingAdjustment.deltaKg !== 0) {
+        await TrainingSupabaseService.updateSetAdjustmentDecision(lastLoggedSetId, acceptSuggestedLoad);
+      }
+      let nextLoad = currentLoadKg;
+      if (acceptSuggestedLoad && pendingAdjustment && pendingAdjustment.deltaKg !== 0) {
+        nextLoad = pendingAdjustment.suggestedLoadKg;
+        setCurrentLoadKg(nextLoad);
+        await saveEquipmentOpl(nextLoad);
+      }
+      const totalSets = plan?.blocks.oplMain?.sets || 4;
+      const nextSetNum = Math.min(totalSets, currentSet + 1);
+      setOplRestStartedAt(null);
+      restChimePlayedRef.current = false;
+      setPendingAdjustment(null);
+      setCurrentSet(nextSetNum);
+      setStep('opl_sets');
+    } finally {
+      isAdvancingSetRef.current = false;
+      setIsAdvancingSet(false);
     }
-    let nextLoad = currentLoadKg;
-    if (acceptSuggestedLoad && pendingAdjustment && pendingAdjustment.deltaKg !== 0) {
-      nextLoad = pendingAdjustment.suggestedLoadKg;
-      setCurrentLoadKg(nextLoad);
-      await saveEquipmentOpl(nextLoad);
-    }
-    setPendingAdjustment(null);
-    setCurrentSet((prev) => prev + 1);
-    setStep('opl_sets');
   };
 
   const finishEntireWorkout = async (finalLoadKg: number, totalJumps: number) => {
-    const nextMap: OplByEquipment = { ...(userProfile.oplByEquipment || {}) };
-    if (
-      finalLoadKg > 0 &&
-      (equipment === 'barbell' || equipment === 'dumbbells' || equipment === 'homemade')
-    ) {
-      nextMap[equipment] = finalLoadKg;
+    if (isFinishingRef.current) return;
+    isFinishingRef.current = true;
+    try {
+      const nextMap: OplByEquipment = { ...(userProfile.oplByEquipment || {}) };
+      if (
+        finalLoadKg > 0 &&
+        (equipment === 'barbell' || equipment === 'dumbbells' || equipment === 'homemade')
+      ) {
+        nextMap[equipment] = finalLoadKg;
+      }
+      if (finalLoadKg > 0) {
+        await updateProfile({ calibratedOplKg: finalLoadKg, oplByEquipment: nextMap });
+      }
+      await TrainingSupabaseService.completeWorkoutSession({
+        sessionId,
+        equipmentUsed: equipment,
+        finalOplKg: finalLoadKg,
+        oplByEquipment: nextMap,
+        totalValidJumps: totalJumps,
+        newCompletedCount: completedSessionsCount + 1,
+      });
+      await incrementCompletedSessions();
+      clearWorkoutDraft();
+      setStep('summary');
+    } finally {
+      isFinishingRef.current = false;
     }
-    if (finalLoadKg > 0) {
-      await updateProfile({ calibratedOplKg: finalLoadKg, oplByEquipment: nextMap });
-    }
-    await TrainingSupabaseService.completeWorkoutSession({
-      sessionId,
-      equipmentUsed: equipment,
-      finalOplKg: finalLoadKg,
-      oplByEquipment: nextMap,
-      totalValidJumps: totalJumps,
-      newCompletedCount: completedSessionsCount + 1,
-    });
-    await incrementCompletedSessions();
-    clearWorkoutDraft();
-    setStep('summary');
   };
 
   const formatClock = (sec: number) => {
@@ -1094,6 +1186,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           shortTitle: string;
           title: string;
           rx: string;
+          restSec: number;
+          restLabel: string;
           done: boolean;
           videoUrl?: string | null;
         }> = [
@@ -1104,6 +1198,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: isPt ? 'Tornozelo' : 'Ankle',
             title: isPt ? 'Mobilidade de Tornozelo' : 'Ankle Mobility',
             rx: isPt ? '1×10 / lado' : '1×10 / side',
+            restSec: 30,
+            restLabel: isPt ? '30s entre lados' : '30s between sides',
             done: activationMobilityDone,
           },
           {
@@ -1113,6 +1209,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: isPt ? 'Quadril' : 'Hip',
             title: isPt ? 'Quadril 90/90' : '90/90 Hip Switch',
             rx: isPt ? '1×10 trocas' : '1×10 reps',
+            restSec: 30,
+            restLabel: isPt ? '30s após o bloco' : '30s after block',
             done: activationHipDone,
           },
           {
@@ -1122,6 +1220,15 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: 'CMJ 75%',
             title: isPt ? 'Saltos CMJ Submáximos' : 'Submax CMJ Priming',
             rx: kneePain >= 4 ? '1×4 · 70%' : '2×4 · 75%',
+            restSec: kneePain >= 4 ? 30 : 45,
+            restLabel:
+              kneePain >= 4
+                ? isPt
+                  ? '30s antes do Check Neural'
+                  : '30s before Neural Check'
+                : isPt
+                ? '45s entre séries'
+                : '45s between sets',
             done: activationSubmaxDone,
             videoUrl: getCatalogVideoUrl('submax_cmj_priming'),
           },
@@ -1131,8 +1238,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           activationItems.find((i) => i.key === activeKey) || activationItems[0];
         const allWarmupDone =
           activationMobilityDone && activationHipDone && activationSubmaxDone;
+        const isTimerActiveForItem =
+          activationRestKey === activeItem.key && activationRestSec > 0;
 
         const handleAdvanceActive = () => {
+          setActivationRestKey(null);
+          setActivationRestSec(0);
           if (activeItem.key === 'ankle') {
             setActivationMobilityDone(true);
             setExpandedActivation('hip');
@@ -1160,7 +1271,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       styles.iosSegmentTab,
                       isCurr && styles.iosSegmentTabActive,
                     ]}
-                    onPress={() => setExpandedActivation(item.key)}
+                    onPress={() => {
+                      setExpandedActivation(item.key);
+                      if (activationRestKey !== item.key) {
+                        setActivationRestKey(null);
+                        setActivationRestSec(0);
+                      }
+                    }}
                     activeOpacity={0.82}
                   >
                     {item.done && (
@@ -1208,6 +1325,59 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   accent={activeItem.done ? 'emerald' : 'crimson'}
                 />
 
+                {/* Barra compacta de intervalo + cronômetro opcional 1-toque */}
+                <View style={styles.activationRestRow}>
+                  <View style={styles.activationRestLeft}>
+                    <Timer
+                      size={14}
+                      color={isTimerActiveForItem ? '#34D399' : '#A1A1AA'}
+                      strokeWidth={2.2}
+                    />
+                    <View style={{ gap: 1 }}>
+                      <Text style={styles.activationRestKicker}>
+                        {isPt ? 'INTERVALO' : 'REST INTERVAL'}
+                      </Text>
+                      <Text style={styles.activationRestSub}>
+                        {isTimerActiveForItem
+                          ? isPt
+                            ? `Descansando · ${formatClock(activationRestSec)}`
+                            : `Resting · ${formatClock(activationRestSec)}`
+                          : activeItem.restLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.activationRestBtn,
+                      isTimerActiveForItem && styles.activationRestBtnActive,
+                    ]}
+                    onPress={() => {
+                      if (isTimerActiveForItem) {
+                        setActivationRestKey(null);
+                        setActivationRestSec(0);
+                      } else {
+                        setActivationRestKey(activeItem.key);
+                        setActivationRestSec(activeItem.restSec);
+                      }
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.activationRestBtnText,
+                        isTimerActiveForItem && { color: '#34D399' },
+                      ]}
+                    >
+                      {isTimerActiveForItem
+                        ? isPt
+                          ? 'Zerar'
+                          : 'Reset'
+                        : formatClock(activeItem.restSec)}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
                 <TouchableOpacity
                   style={[
                     styles.heroStepBtn,
@@ -1246,6 +1416,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <TouchableOpacity
               style={styles.primaryCtaBtn}
               onPress={() => {
+                setActivationRestKey(null);
+                setActivationRestSec(0);
                 setActivationMobilityDone(true);
                 setActivationHipDone(true);
                 setActivationSubmaxDone(true);
@@ -1262,9 +1434,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   ? 'AQUECIDO — CHECK NEURAL'
                   : 'WARMED UP — NEURAL CHECK'}
               </Text>
-              <View style={styles.ctaArrowChip}>
-                <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.5} />
-              </View>
+              <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -1556,6 +1726,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <TouchableOpacity
               style={styles.primaryCtaBtn}
               onPress={() => {
+                setOplRestStartedAt(null);
+                restChimePlayedRef.current = false;
                 if (plan.blocks.oplMain) {
                   setStep('opl_sets');
                 } else {
@@ -1573,6 +1745,25 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   : isPt
                   ? 'INICIAR SESSÃO PROTETORA'
                   : 'START PROTECTIVE SESSION'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.backStepBtn}
+              onPress={() => {
+                setStep(kneePain >= 7 ? 'pre_setup' : 'readiness_check');
+              }}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+              <Text style={styles.backStepBtnText}>
+                {kneePain >= 7
+                  ? isPt
+                    ? 'Equipamento e joelho'
+                    : 'Gear & knee check'
+                  : isPt
+                  ? 'Voltar para Check Neural'
+                  : 'Back to Neural Check'}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -1598,6 +1789,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             }
             targetReps={plan.blocks.oplMain.reps}
             prescribedLoadKg={currentLoadKg}
+            restSec={plan.blocks.oplMain.restSec}
+            restStartedAt={oplRestStartedAt}
+            onRestStarted={(ts) => {
+              restChimePlayedRef.current = false;
+              setOplRestStartedAt(ts);
+            }}
             targetHeightCm={plan.oplTargetHeightCm || 20}
             executionMode={plan.oplExecutionMode || 'sj_pause'}
             executionReason={plan.oplExecutionReason}
@@ -1619,6 +1816,31 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             }
             onSetCompleted={handleOplSetCompleted}
           />
+
+          <TouchableOpacity
+            style={styles.backStepBtn}
+            onPress={() => {
+              setOplRestStartedAt(null);
+              restChimePlayedRef.current = false;
+              if (currentSet > 1) {
+                setCurrentSet((prev) => Math.max(1, prev - 1));
+              } else {
+                setStep('plan_overview');
+              }
+            }}
+            activeOpacity={0.75}
+          >
+            <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+            <Text style={styles.backStepBtnText}>
+              {currentSet > 1
+                ? isPt
+                  ? `Voltar para Série ${currentSet - 1}`
+                  : `Back to Set ${currentSet - 1}`
+                : isPt
+                ? 'Prescrição do Dia'
+                : 'Daily Prescription'}
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
       )}
 
@@ -1806,8 +2028,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             {hasLoadChange && pendingAdjustment ? (
               <View style={{ gap: 10 }}>
                 <TouchableOpacity
-                  style={styles.primaryCtaBtn}
+                  style={[styles.primaryCtaBtn, isAdvancingSet && { opacity: 0.65 }]}
                   onPress={() => handleStartNextOplSet(true)}
+                  disabled={isAdvancingSet}
                   activeOpacity={0.88}
                 >
                   <Text style={styles.primaryCtaText}>
@@ -1818,19 +2041,21 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={styles.backStepBtn}
+                  style={[styles.secondaryBtn, isAdvancingSet && { opacity: 0.65 }]}
                   onPress={() => handleStartNextOplSet(false)}
+                  disabled={isAdvancingSet}
                   activeOpacity={0.75}
                 >
-                  <Text style={styles.backStepBtnText}>
+                  <Text style={styles.secondaryBtnText}>
                     {isPt ? `Manter ${currentLoadKg} kg` : `Keep ${currentLoadKg} kg`}
                   </Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <TouchableOpacity
-                style={styles.primaryCtaBtn}
+                style={[styles.primaryCtaBtn, isAdvancingSet && { opacity: 0.65 }]}
                 onPress={() => handleStartNextOplSet(false)}
+                disabled={isAdvancingSet}
                 activeOpacity={0.88}
               >
                 <Text style={styles.primaryCtaText}>
@@ -1841,6 +2066,22 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              style={styles.backStepBtn}
+              onPress={() => {
+                setOplRestStartedAt(null);
+                restChimePlayedRef.current = false;
+                setPendingAdjustment(null);
+                setStep('opl_sets');
+              }}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+              <Text style={styles.backStepBtnText}>
+                {isPt ? `Voltar para Série ${currentSet}` : `Back to Set ${currentSet}`}
+              </Text>
+            </TouchableOpacity>
           </ScrollView>
         );
       })()}
@@ -1913,7 +2154,40 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     <Text style={styles.heroExerciseTitle} numberOfLines={1}>
                       {comp.name}
                     </Text>
-                    <Text style={styles.heroExerciseRx}>{`${comp.sets}×${comp.reps}`}</Text>
+                    <Text
+                      style={[
+                        styles.heroExerciseRx,
+                        complementDone && { color: '#34D399' },
+                      ]}
+                    >
+                      {`${Math.min(complementSetsDone, comp.sets)}/${comp.sets}`}
+                    </Text>
+                  </View>
+
+                  {/* Strip Apple Health 3 colunas: Séries | Repetições | Descanso */}
+                  <View style={styles.compMetricsStrip}>
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'SÉRIES' : 'SETS'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>{comp.sets}</Text>
+                    </View>
+                    <View style={styles.compMetricSep} />
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'REPETIÇÕES' : 'REPS'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>{comp.reps}</Text>
+                    </View>
+                    <View style={styles.compMetricSep} />
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'DESCANSO' : 'REST'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>
+                        {formatClock(comp.restSec)}
+                      </Text>
+                    </View>
                   </View>
 
                   {/* Barra minimalista segmentada de séries */}
@@ -1932,9 +2206,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         />
                       );
                     })}
-                    <Text style={styles.segBarCount}>
-                      {`${Math.min(complementSetsDone, comp.sets)}/${comp.sets}`}
-                    </Text>
                   </View>
 
                   {/* Toggle discreto de dicas (fechado por padrão → zero poluição) */}
@@ -2002,6 +2273,23 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       </Text>
                     </TouchableOpacity>
                   )}
+
+                  {complementSetsDone > 0 && (
+                    <TouchableOpacity
+                      style={styles.undoSetBtn}
+                      onPress={() => {
+                        setComplementRestSec(0);
+                        setComplementDone(false);
+                        setComplementSetsDone((prev) => Math.max(0, prev - 1));
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <RotateCcw size={11} color="#71717A" strokeWidth={2.2} />
+                      <Text style={styles.undoSetText}>
+                        {isPt ? 'Desfazer última série' : 'Undo last set'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );
@@ -2033,7 +2321,40 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     <Text style={styles.heroExerciseTitle} numberOfLines={1}>
                       {iso.name}
                     </Text>
-                    <Text style={styles.heroExerciseRx}>{`${iso.sets}×${iso.reps}s`}</Text>
+                    <Text
+                      style={[
+                        styles.heroExerciseRx,
+                        isometricDone && { color: '#34D399' },
+                      ]}
+                    >
+                      {`${Math.min(isometricSetsDone, iso.sets)}/${iso.sets}`}
+                    </Text>
+                  </View>
+
+                  {/* Strip Apple Health 3 colunas: Séries | Tempo | Descanso */}
+                  <View style={styles.compMetricsStrip}>
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'SÉRIES' : 'SETS'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>{iso.sets}</Text>
+                    </View>
+                    <View style={styles.compMetricSep} />
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'TEMPO' : 'HOLD'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>{`${iso.reps}s`}</Text>
+                    </View>
+                    <View style={styles.compMetricSep} />
+                    <View style={styles.compMetricCol}>
+                      <Text style={styles.compMetricLabel}>
+                        {isPt ? 'DESCANSO' : 'REST'}
+                      </Text>
+                      <Text style={styles.compMetricVal}>
+                        {formatClock(iso.restSec)}
+                      </Text>
+                    </View>
                   </View>
 
                   {/* Barra minimalista segmentada de séries */}
@@ -2052,9 +2373,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         />
                       );
                     })}
-                    <Text style={styles.segBarCount}>
-                      {`${Math.min(isometricSetsDone, iso.sets)}/${iso.sets}`}
-                    </Text>
                   </View>
 
                   <TouchableOpacity
@@ -2215,19 +2533,85 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       </TouchableOpacity>
                     </View>
                   )}
+
+                  {isometricSetsDone > 0 && (
+                    <TouchableOpacity
+                      style={styles.undoSetBtn}
+                      onPress={() => {
+                        setIsoRunning(false);
+                        setIsoPhase('ready');
+                        setIsoTimerSec(iso.reps);
+                        setIsometricDone(false);
+                        setIsometricSetsDone((prev) => Math.max(0, prev - 1));
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <RotateCcw size={11} color="#71717A" strokeWidth={2.2} />
+                      <Text style={styles.undoSetText}>
+                        {isPt ? 'Desfazer última série' : 'Undo last set'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );
           })()}
 
+          {(() => {
+            const allBlocksDone =
+              (!plan.blocks.eurComplement || complementDone) &&
+              (!plan.blocks.kneeIsometric || isometricDone);
+            return (
+              <TouchableOpacity
+                style={allBlocksDone ? styles.primaryCtaBtn : styles.secondaryFinishBtn}
+                onPress={() => finishEntireWorkout(currentLoadKg, totalJumpsCompleted)}
+                activeOpacity={0.88}
+              >
+                <Check
+                  size={16}
+                  color={allBlocksDone ? '#FFFFFF' : '#A1A1AA'}
+                  strokeWidth={2.5}
+                />
+                <Text
+                  style={
+                    allBlocksDone ? styles.primaryCtaText : styles.secondaryFinishText
+                  }
+                >
+                  {allBlocksDone
+                    ? isPt
+                      ? 'FINALIZAR TREINO'
+                      : 'FINISH WORKOUT'
+                    : isPt
+                    ? 'Finalizar treino agora'
+                    : 'Finish workout now'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
+
           <TouchableOpacity
-            style={styles.primaryCtaBtn}
-            onPress={() => finishEntireWorkout(currentLoadKg, totalJumpsCompleted)}
-            activeOpacity={0.88}
+            style={styles.backStepBtn}
+            onPress={() => {
+              setOplRestStartedAt(null);
+              restChimePlayedRef.current = false;
+              if (plan.blocks.oplMain) {
+                setCurrentSet(plan.blocks.oplMain.sets);
+                setStep('opl_sets');
+              } else {
+                setStep('plan_overview');
+              }
+            }}
+            activeOpacity={0.75}
           >
-            <Check size={17} color="#FFFFFF" strokeWidth={2.5} />
-            <Text style={styles.primaryCtaText}>
-              {isPt ? 'FINALIZAR TREINO' : 'FINISH WORKOUT'}
+            <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+            <Text style={styles.backStepBtnText}>
+              {plan.blocks.oplMain
+                ? isPt
+                  ? `Voltar para Série ${plan.blocks.oplMain.sets} (OPL)`
+                  : `Back to Set ${plan.blocks.oplMain.sets} (OPL)`
+                : isPt
+                ? 'Prescrição do Dia'
+                : 'Daily Prescription'}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -2292,6 +2676,27 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <Text style={styles.primaryCtaText}>{copy.backHomeBtn}</Text>
             <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
+
+          {plan && (
+            <TouchableOpacity
+              style={styles.backStepBtn}
+              onPress={() => {
+                if (plan.blocks.eurComplement || plan.blocks.kneeIsometric) {
+                  setStep('complement_block');
+                } else if (plan.blocks.oplMain) {
+                  setStep('opl_sets');
+                } else {
+                  setStep('plan_overview');
+                }
+              }}
+              activeOpacity={0.75}
+            >
+              <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
+              <Text style={styles.backStepBtnText}>
+                {isPt ? 'Voltar para o treino' : 'Back to workout'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       )}
 
@@ -3804,5 +4209,123 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FAFAFA',
     fontVariant: ['tabular-nums'],
+  },
+
+  // Activation Interval Strip (Foto 1)
+  activationRestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#0A0A0E',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+  },
+  activationRestLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flex: 1,
+    minWidth: 0,
+  },
+  activationRestKicker: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.8,
+  },
+  activationRestSub: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#E4E4E7',
+    fontVariant: ['tabular-nums'],
+  },
+  activationRestBtn: {
+    paddingHorizontal: 11,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: '#181820',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activationRestBtnActive: {
+    backgroundColor: 'rgba(5, 150, 105, 0.14)',
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+  },
+  activationRestBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FAFAFA',
+    fontVariant: ['tabular-nums'],
+  },
+
+  // Complement 3-Column Apple Health Metrics Strip (Foto 4)
+  compMetricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0A0A0E',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    paddingVertical: 10,
+  },
+  compMetricCol: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  compMetricSep: {
+    width: 1,
+    height: 26,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  compMetricLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#71717A',
+    letterSpacing: 0.7,
+  },
+  compMetricVal: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FAFAFA',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums'],
+  },
+  undoSetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 4,
+  },
+  undoSetText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  secondaryFinishBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#13131A',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    height: 48,
+    borderRadius: 14,
+    paddingHorizontal: 18,
+  },
+  secondaryFinishText: {
+    color: '#D4D4D8',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });
