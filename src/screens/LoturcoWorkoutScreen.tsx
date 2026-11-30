@@ -1284,229 +1284,268 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 3: PRESCRIÇÃO DO DIA (PLAYLIST MINIMALISTA COM MINIATURAS 3D)
+          PASSO 3: PRESCRIÇÃO DO DIA (APPLE iOS INSET GROUPED)
       ══════════════════════════════════════════════════════════════ */}
-      {step === 'plan_overview' && plan && (
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Header Compacto de Prontidão (sem paredes de texto) */}
-          <View style={styles.readinessCompactCard}>
-            <View style={styles.planStatusRow}>
-              <View style={{ flex: 1, gap: 6 }}>
-                <View
-                  style={[
-                    styles.zoneTag,
-                    plan.readinessZone === 'GREEN' && styles.zoneTagGreen,
-                    plan.readinessZone === 'YELLOW' && styles.zoneTagYellow,
-                    plan.readinessZone === 'RED' && styles.zoneTagRed,
-                  ]}
-                >
-                  <Text style={styles.zoneTagText}>
-                    {plan.readinessZone === 'GREEN'
-                      ? copy.zoneGreen
-                      : plan.readinessZone === 'YELLOW'
-                      ? copy.zoneYellow
-                      : copy.zoneRed}
-                  </Text>
+      {step === 'plan_overview' && plan && (() => {
+        const zoneAccent =
+          plan.readinessZone === 'GREEN'
+            ? '#34D399'
+            : plan.readinessZone === 'YELLOW'
+            ? '#FBBF24'
+            : '#F87171';
+        const zoneBarColor =
+          plan.readinessZone === 'GREEN'
+            ? '#059669'
+            : plan.readinessZone === 'YELLOW'
+            ? '#D97706'
+            : '#B91C1C';
+        const zoneTitle =
+          plan.readinessZone === 'GREEN'
+            ? isPt
+              ? 'Prontidão ótima'
+              : 'Optimal readiness'
+            : plan.readinessZone === 'YELLOW'
+            ? isPt
+              ? 'Fadiga leve · Volume reduzido'
+              : 'Mild fatigue · Reduced volume'
+            : isPt
+            ? 'Fadiga alta · Recuperação'
+            : 'High fatigue · Recovery';
+
+        const lineupItems: Array<{
+          key: string;
+          slug: string;
+          demoVideoUrl?: string | null;
+          roleLabel: string;
+          roleColor: string;
+          name: string;
+          subtitle: string;
+          rxLabel: string;
+        }> = [];
+
+        if (plan.blocks.oplMain) {
+          lineupItems.push({
+            key: 'opl',
+            slug: plan.blocks.oplMain.exercise.slug,
+            demoVideoUrl: plan.blocks.oplMain.exercise.demoVideoUrl,
+            roleLabel: plan.foundationMode
+              ? isPt
+                ? 'NÚCLEO FUNDAÇÃO'
+                : 'FOUNDATION CORE'
+              : isPt
+              ? 'NÚCLEO OPL'
+              : 'OPL CORE',
+            roleColor: '#EF4444',
+            name: plan.blocks.oplMain.name,
+            subtitle: plan.foundationMode
+              ? `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${
+                  isPt ? 'Alvo ~20 cm' : '~20 cm target'
+                }`
+              : `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${currentLoadKg} kg · ${
+                  isPt ? 'Alvo ~20 cm' : '~20 cm'
+                }`,
+            rxLabel: `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} • ${
+              currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
+            } • ${formatClock(plan.blocks.oplMain.restSec)}`,
+          });
+        }
+
+        if (plan.blocks.eurComplement) {
+          lineupItems.push({
+            key: 'eur',
+            slug: plan.blocks.eurComplement.exercise.slug,
+            demoVideoUrl: plan.blocks.eurComplement.exercise.demoVideoUrl,
+            roleLabel: isPt ? 'COMPLEMENTO' : 'COMPLEMENT',
+            roleColor: '#8E8E93',
+            name: plan.blocks.eurComplement.name,
+            subtitle: `${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} · ${formatClock(
+              plan.blocks.eurComplement.restSec
+            )} ${isPt ? 'descanso' : 'rest'}`,
+            rxLabel: `${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} • ${formatClock(
+              plan.blocks.eurComplement.restSec
+            )}`,
+          });
+        }
+
+        if (plan.blocks.kneeIsometric) {
+          lineupItems.push({
+            key: 'iso',
+            slug: plan.blocks.kneeIsometric.exercise.slug,
+            demoVideoUrl: plan.blocks.kneeIsometric.exercise.demoVideoUrl,
+            roleLabel: isPt ? 'PROTEÇÃO PATELAR' : 'TENDON SHIELD',
+            roleColor: '#34D399',
+            name: plan.blocks.kneeIsometric.name,
+            subtitle: `${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s · ${formatClock(
+              plan.blocks.kneeIsometric.restSec
+            )} ${isPt ? 'descanso' : 'rest'}`,
+            rxLabel: `${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s • ${formatClock(
+              plan.blocks.kneeIsometric.restSec
+            )}`,
+          });
+        }
+
+        return (
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            {/* SEÇÃO 1: PRONTIDÃO NEURAL (Apple Health Summary Card) */}
+            <View style={styles.appleSectionGroup}>
+              <Text style={styles.appleSectionHeader}>
+                {isPt ? 'PRONTIDÃO NEURAL' : 'NEURAL READINESS'}
+              </Text>
+              <View style={styles.appleGroupedCard}>
+                <View style={styles.appleReadinessBody}>
+                  <View style={styles.appleKneeHeader}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text
+                        style={[styles.appleKneeStatus, { color: zoneAccent }]}
+                        numberOfLines={1}
+                      >
+                        {zoneTitle}
+                      </Text>
+                      <Text style={styles.appleRowSub} numberOfLines={1}>
+                        {`${getStrategyDisplayName(plan.activeStrategy, language)} · EUR ${plan.eurRatio.toFixed(2)}`}
+                      </Text>
+                    </View>
+                    <View style={styles.appleScoreWrap}>
+                      <Text style={[styles.appleScoreNum, { color: zoneAccent }]}>
+                        {plan.readinessPct}
+                      </Text>
+                      <Text style={styles.appleScoreDen}>%</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.appleReadinessTrack}>
+                    <View
+                      style={[
+                        styles.appleReadinessFill,
+                        {
+                          width: `${Math.max(8, Math.min(100, plan.readinessPct))}%` as any,
+                          backgroundColor: zoneBarColor,
+                        },
+                      ]}
+                    />
+                  </View>
                 </View>
-                <Text style={styles.readinessCompactMeta} numberOfLines={1}>
-                  {`${getStrategyDisplayName(plan.activeStrategy, language)} • EUR ${plan.eurRatio.toFixed(2)}`}
-                </Text>
+
+                {plan.kneeStatus !== 'normal' && (
+                  <>
+                    <View style={styles.appleReadinessDivider} />
+                    <View style={styles.appleReadinessFootnoteRow}>
+                      <ShieldCheck
+                        size={14}
+                        color={plan.kneeStatus === 'blocked' ? '#F87171' : '#FBBF24'}
+                        strokeWidth={2.2}
+                      />
+                      <Text
+                        style={[
+                          styles.appleReadinessFootnoteText,
+                          { color: plan.kneeStatus === 'blocked' ? '#FCA5A5' : '#FDE68A' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {plan.kneeStatus === 'blocked'
+                          ? isPt
+                            ? 'Saltos pausados · Sessão isométrica protetora'
+                            : 'Jumps paused · Protective isometric session'
+                          : isPt
+                          ? 'Proteção patelar · -1 série OPL + Wall Sit'
+                          : 'Tendon shield · -1 OPL set + Wall Sit'}
+                      </Text>
+                    </View>
+                  </>
+                )}
               </View>
-              <Text style={styles.readinessBigPct}>{`${plan.readinessPct}%`}</Text>
             </View>
 
-            {plan.kneeStatus !== 'normal' && (
-              <View style={styles.kneeInlineNote}>
-                <ShieldCheck
-                  size={13}
-                  color={plan.kneeStatus === 'blocked' ? '#F87171' : '#FBBF24'}
-                />
-                <Text
-                  style={[
-                    styles.kneeInlineNoteText,
-                    { color: plan.kneeStatus === 'blocked' ? '#FCA5A5' : '#FDE68A' },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {plan.kneeStatus === 'blocked'
-                    ? isPt
-                      ? 'Saltos pausados (dor ≥ 7) • Sessão isométrica protetora'
-                      : 'Jumps paused (pain ≥ 7) • Protective isometric session'
-                    : isPt
-                    ? 'Proteção patelar ativa • -1 série OPL + Wall Sit 60°'
-                    : 'Tendon shield active • -1 OPL set + 60° Wall Sit'}
+            {/* SEÇÃO 2: ROTEIRO DE HOJE (Apple Inset Grouped Playlist) */}
+            <View style={styles.appleSectionGroup}>
+              <View style={styles.appleSectionHeaderRow}>
+                <Text style={styles.appleSectionHeader}>
+                  {isPt ? 'ROTEIRO DE HOJE' : 'TODAY’S LINEUP'}
+                </Text>
+                <Text style={styles.appleSectionRightHint}>
+                  {isPt ? 'Toque para ver 3D' : 'Tap for 3D'}
                 </Text>
               </View>
-            )}
-          </View>
 
-          {/* Lista Limpa de Exercícios (toque direto na linha para abrir o Modal 3D) */}
-          <View style={styles.playlistCard}>
-            <View style={styles.playlistHeaderRow}>
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'ROTEIRO DE HOJE' : 'TODAY’S LINEUP'}
-              </Text>
-              <Text style={styles.playlistHint}>
-                {isPt ? 'Toque p/ ver 3D' : 'Tap for 3D'}
-              </Text>
-            </View>
+              <View style={styles.appleGroupedCard}>
+                {lineupItems.map((item, idx) => (
+                  <React.Fragment key={item.key}>
+                    {idx > 0 && <View style={styles.appleLineupDivider} />}
+                    <TouchableOpacity
+                      style={styles.appleLineupRow}
+                      onPress={() =>
+                        setInspectedExercise({
+                          slug: item.slug,
+                          name: item.name,
+                          rxLabel: item.rxLabel,
+                          demoVideoUrl: item.demoVideoUrl,
+                        })
+                      }
+                      activeOpacity={0.75}
+                    >
+                      <ExerciseThumb
+                        slug={item.slug}
+                        demoVideoUrl={item.demoVideoUrl}
+                        language={language}
+                        size={52}
+                      />
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text
+                          style={[styles.appleLineupRole, { color: item.roleColor }]}
+                          numberOfLines={1}
+                        >
+                          {item.roleLabel}
+                        </Text>
+                        <Text style={styles.appleRowTitle} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.appleRowSub} numberOfLines={1}>
+                          {item.subtitle}
+                        </Text>
+                      </View>
+                      <ChevronRight size={16} color="#52525B" />
+                    </TouchableOpacity>
+                  </React.Fragment>
+                ))}
+              </View>
 
-            {plan.blocks.oplMain && (
-              <TouchableOpacity
-                style={styles.playlistRow}
-                onPress={() =>
-                  setInspectedExercise({
-                    slug: plan.blocks.oplMain!.exercise.slug,
-                    name: plan.blocks.oplMain!.name,
-                    rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${
-                      currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
-                    } • ${formatClock(plan.blocks.oplMain!.restSec)}`,
-                    demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
-                  })
-                }
-                activeOpacity={0.78}
-              >
-                <ExerciseThumb
-                  slug={plan.blocks.oplMain.exercise.slug}
-                  demoVideoUrl={plan.blocks.oplMain.exercise.demoVideoUrl}
-                  language={language}
-                />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.planBlockTag, { color: '#EF4444' }]}>
-                    {plan.foundationMode
-                      ? isPt
-                        ? 'NÚCLEO FUNDAÇÃO'
-                        : 'FOUNDATION CORE'
-                      : isPt
-                      ? `NÚCLEO OPL • ${currentLoadKg} KG`
-                      : `OPL CORE • ${currentLoadKg} KG`}
-                  </Text>
-                  <Text style={styles.playlistName} numberOfLines={1}>
-                    {plan.blocks.oplMain.name}
-                  </Text>
-                  <Text style={styles.playlistSub}>
-                    {`${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} • ${
-                      isPt ? 'Alvo ~20 cm' : '~20 cm target'
-                    }`}
-                  </Text>
-                </View>
-                <ChevronRight size={16} color="#52525B" />
-              </TouchableOpacity>
-            )}
-
-            {plan.blocks.eurComplement && (
-              <TouchableOpacity
-                style={[styles.playlistRow, styles.rowBorder]}
-                onPress={() =>
-                  setInspectedExercise({
-                    slug: plan.blocks.eurComplement!.exercise.slug,
-                    name: plan.blocks.eurComplement!.name,
-                    rxLabel: `${plan.blocks.eurComplement!.sets}×${plan.blocks.eurComplement!.reps} • ${formatClock(
-                      plan.blocks.eurComplement!.restSec
-                    )}`,
-                    demoVideoUrl: plan.blocks.eurComplement!.exercise.demoVideoUrl,
-                  })
-                }
-                activeOpacity={0.78}
-              >
-                <ExerciseThumb
-                  slug={plan.blocks.eurComplement.exercise.slug}
-                  demoVideoUrl={plan.blocks.eurComplement.exercise.demoVideoUrl}
-                  language={language}
-                />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.planBlockTag}>
+              {plan.kneeStatus !== 'blocked' && (
+                <View style={styles.appleSectionFooterRow}>
+                  <Check size={12} color="#34D399" strokeWidth={3} />
+                  <Text style={styles.appleSectionFooterText} numberOfLines={1}>
                     {isPt
-                      ? `COMPLEMENTO EUR (${plan.eurRatio.toFixed(2)})`
-                      : `EUR COMPLEMENT (${plan.eurRatio.toFixed(2)})`}
-                  </Text>
-                  <Text style={styles.playlistName} numberOfLines={1}>
-                    {plan.blocks.eurComplement.name}
-                  </Text>
-                  <Text style={styles.playlistSub}>
-                    {`${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} • ${formatClock(
-                      plan.blocks.eurComplement.restSec
-                    )}`}
+                      ? 'Ativação concluída · Tornozelo, Quadril e CMJ'
+                      : 'Activation complete · Ankle, Hip & CMJ'}
                   </Text>
                 </View>
-                <ChevronRight size={16} color="#52525B" />
-              </TouchableOpacity>
-            )}
+              )}
+            </View>
 
-            {plan.blocks.kneeIsometric && (
-              <TouchableOpacity
-                style={[styles.playlistRow, styles.rowBorder]}
-                onPress={() =>
-                  setInspectedExercise({
-                    slug: plan.blocks.kneeIsometric!.exercise.slug,
-                    name: plan.blocks.kneeIsometric!.name,
-                    rxLabel: `${plan.blocks.kneeIsometric!.sets}×${plan.blocks.kneeIsometric!.reps}s • ${formatClock(
-                      plan.blocks.kneeIsometric!.restSec
-                    )}`,
-                    demoVideoUrl: plan.blocks.kneeIsometric!.exercise.demoVideoUrl,
-                  })
+            <TouchableOpacity
+              style={styles.primaryCtaBtn}
+              onPress={() => {
+                if (plan.blocks.oplMain) {
+                  setStep('opl_sets');
+                } else {
+                  setStep('complement_block');
                 }
-                activeOpacity={0.78}
-              >
-                <ExerciseThumb
-                  slug={plan.blocks.kneeIsometric.exercise.slug}
-                  demoVideoUrl={plan.blocks.kneeIsometric.exercise.demoVideoUrl}
-                  language={language}
-                />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[styles.planBlockTag, { color: '#34D399' }]}>
-                    {isPt ? 'PROTEÇÃO PATELAR' : 'TENDON SHIELD'}
-                  </Text>
-                  <Text style={styles.playlistName} numberOfLines={1}>
-                    {plan.blocks.kneeIsometric.name}
-                  </Text>
-                  <Text style={styles.playlistSub}>
-                    {`${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s • ${formatClock(
-                      plan.blocks.kneeIsometric.restSec
-                    )}`}
-                  </Text>
-                </View>
-                <ChevronRight size={16} color="#52525B" />
-              </TouchableOpacity>
-            )}
-
-            {/* Resumo compacto da Ativação já feita (1 única linha limpa) */}
-            {plan.kneeStatus !== 'blocked' && (
-              <View style={[styles.doneActivationStrip, styles.rowBorder]}>
-                <Check size={13} color="#34D399" strokeWidth={3} />
-                <Text style={styles.doneActivationText}>
-                  {isPt
-                    ? 'Ativação Neural concluída (Tornozelo · Quadril · CMJ)'
-                    : 'Neural Activation completed (Ankle · Hip · CMJ)'}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          <TouchableOpacity
-            style={styles.primaryCtaBtn}
-            onPress={() => {
-              if (plan.blocks.oplMain) {
-                setStep('opl_sets');
-              } else {
-                setStep('complement_block');
-              }
-            }}
-            activeOpacity={0.88}
-          >
-            <Zap size={16} color="#FFFFFF" fill="#FFFFFF" />
-            <Text style={styles.primaryCtaText} numberOfLines={1}>
-              {plan.blocks.oplMain
-                ? isPt
-                  ? 'INICIAR TREINO NA CÂMERA'
-                  : 'START CAMERA WORKOUT'
-                : isPt
-                ? 'INICIAR SESSÃO PROTETORA'
-                : 'START PROTECTIVE SESSION'}
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
-      )}
+              }}
+              activeOpacity={0.88}
+            >
+              <Zap size={16} color="#FFFFFF" fill="#FFFFFF" />
+              <Text style={styles.primaryCtaText} numberOfLines={1}>
+                {plan.blocks.oplMain
+                  ? isPt
+                    ? 'INICIAR TREINO NA CÂMERA'
+                    : 'START CAMERA WORKOUT'
+                  : isPt
+                  ? 'INICIAR SESSÃO PROTETORA'
+                  : 'START PROTECTIVE SESSION'}
+              </Text>
+            </TouchableOpacity>
+          </ScrollView>
+        );
+      })()}
 
       {/* ══════════════════════════════════════════════════════════════
           PASSO 3: SÉRIES OPL AO VIVO NA CÂMERA (CORTE >= 10%)
@@ -3088,6 +3127,78 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '600',
     color: '#636366',
+  },
+  appleSectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: 6,
+  },
+  appleSectionRightHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#636366',
+  },
+  appleReadinessBody: {
+    padding: 16,
+    gap: 12,
+  },
+  appleReadinessTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#1C1C24',
+    overflow: 'hidden',
+  },
+  appleReadinessFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  appleReadinessDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginLeft: 16,
+  },
+  appleReadinessFootnoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+  },
+  appleReadinessFootnoteText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  appleLineupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  appleLineupDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginLeft: 78,
+  },
+  appleLineupRole: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  appleSectionFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 6,
+    paddingTop: 2,
+  },
+  appleSectionFooterText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#8E8E93',
   },
 
   // Compact Prescription Playlist
