@@ -160,20 +160,20 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
     pt: {
       focusTag: 'OPL • CASEIRO',
       steps: [
-        'Carga justa nos ombros ou mochila firme',
+        'Mochila bem justa nas costas · mãos na cintura',
         'Desça rápido a ~90° e exploda (~20 cm)',
-        'Amorteça macio · pause 2s por rep',
+        'Amorteça macio · pause 2–3s por rep',
       ],
-      avoid: 'Carga frouxa balançando no tronco',
+      avoid: 'Mochila frouxa balançando nas costas',
     },
     en: {
       focusTag: 'OPL • HOME',
       steps: [
-        'Lock bottles or cinch backpack tight',
+        'Cinch backpack tight · hands on hips',
         'Fast dip (~90°), explode to ~20 cm',
-        'Soft landing · 2s reset per rep',
+        'Soft landing · 2–3s reset per rep',
       ],
-      avoid: 'Loose bouncing weight',
+      avoid: 'Loose backpack bouncing on back',
     },
   },
 
