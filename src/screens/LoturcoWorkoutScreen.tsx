@@ -720,7 +720,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     {
       id: 'barbell',
       label: isPt ? 'Barra' : 'Barbell',
-      sub: isPt ? 'Barra livre ou Smith' : 'Free bar or Smith machine',
+      sub: isPt ? 'Livre ou Smith' : 'Free bar or Smith',
     },
     {
       id: 'dumbbells',
@@ -730,7 +730,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     {
       id: 'homemade',
       label: isPt ? 'Pesos Caseiros' : 'Home Weights',
-      sub: isPt ? 'Mochila ou garrafas' : 'Loaded backpack or bottles',
+      sub: isPt ? 'Mochila ou garrafas' : 'Backpack or bottles',
     },
   ];
 
@@ -738,38 +738,29 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   const painZone =
     kneePain <= 3
       ? {
-          color: '#10B981',
+          color: '#059669',
           textColor: '#34D399',
-          bg: 'rgba(16, 185, 129, 0.12)',
-          border: 'rgba(16, 185, 129, 0.45)',
-          tag: isPt ? 'LIBERADO' : 'CLEARED',
-          headline: isPt ? 'Tendão pronto para salto máximo' : 'Tendon cleared for maximal jumps',
+          headline: isPt ? 'Tendão pronto' : 'Tendon cleared',
           desc: isPt
-            ? 'Treino completo liberado. Saltar sem dor maximiza o recrutamento neural.'
-            : 'Full session unlocked. Pain-free jumping maximizes fast-twitch recruitment.',
+            ? 'Treino completo liberado'
+            : 'Full session unlocked',
         }
       : kneePain <= 6
       ? {
-          color: '#F59E0B',
+          color: '#D97706',
           textColor: '#FBBF24',
-          bg: 'rgba(245, 158, 11, 0.12)',
-          border: 'rgba(245, 158, 11, 0.45)',
-          tag: isPt ? 'ALERTA' : 'CAUTION',
-          headline: isPt ? 'Ajuste protetor automático ativado' : 'Protective volume trim active',
+          headline: isPt ? 'Ajuste protetor' : 'Protective trim',
           desc: isPt
-            ? 'Retiramos alto impacto, reduzimos 1 série no OPL e incluímos Wall Sit isométrico.'
-            : 'Removing high-impact jumps, trimming 1 OPL set, and adding isometric Wall Sit.',
+            ? 'Sem alto impacto · -1 série OPL + Wall Sit'
+            : 'No high impact · -1 OPL set + Wall Sit',
         }
       : {
-          color: '#DC2626',
+          color: '#B91C1C',
           textColor: '#F87171',
-          bg: 'rgba(220, 38, 38, 0.14)',
-          border: 'rgba(220, 38, 38, 0.5)',
-          tag: isPt ? 'PROTEÇÃO' : 'PROTECTED',
-          headline: isPt ? 'Bloqueio protetor do tendão patelar' : 'Patellar tendon safety lock',
+          headline: isPt ? 'Saltos pausados' : 'Jumps paused',
           desc: isPt
-            ? 'Saltos pausados hoje para evitar lesão. Sessão focada em isometria analgésica (4×45s) e mobilidade.'
-            : 'Jumps paused today to prevent injury. Focused on analgesic isometrics (4×45s) and mobility.',
+            ? 'Sessão analgésica: mobilidade + Wall Sit 4×45s'
+            : 'Analgesic session: mobility + 4×45s Wall Sit',
         };
 
   const intakeStepNum =
@@ -872,178 +863,157 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
-          PASSO 0: PRÉ-TREINO (EQUIPAMENTO + PROTEÇÃO DO JOELHO 0–10)
+          PASSO 0: PRÉ-TREINO — PADRÃO APPLE iOS INSET GROUPED
       ══════════════════════════════════════════════════════════════ */}
       {step === 'pre_setup' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {isUnder48hRest && (
-            <View style={styles.restWarnCard}>
-              <View style={styles.restWarnHeader}>
-                <View style={styles.restWarnIconWrap}>
-                  <AlertTriangle size={14} color="#FBBF24" />
-                </View>
-                <Text style={styles.restWarnTitle}>
-                  {isPt ? 'Aviso de Recuperação (< 48h)' : 'Recovery Warning (< 48h)'}
-                </Text>
-              </View>
-              <Text style={styles.cardBodyText}>
+            <View style={styles.appleWarnStrip}>
+              <AlertTriangle size={14} color="#FBBF24" />
+              <Text style={styles.appleWarnText}>
                 {isPt
-                  ? `Seu último treino foi há ${hoursSinceLastSession}h. O SNC precisa de ~48h entre sessões balísticas para máxima potência. Se continuar hoje, registraremos como override.`
-                  : `Your last session was ${hoursSinceLastSession}h ago. CNS recovery typically requires ~48h between ballistic sessions. Continuing will be logged as an override.`}
+                  ? `Último treino há ${hoursSinceLastSession}h (ideal ≥ 48h de recuperação).`
+                  : `Last session ${hoursSinceLastSession}h ago (ideal ≥ 48h recovery).`}
               </Text>
             </View>
           )}
 
-          {/* CARD 1: EQUIPAMENTO */}
-          <View style={styles.cardBox}>
-            <View style={styles.stepHeaderRow}>
-              <View style={styles.stepNumBadge}>
-                <Text style={styles.stepNumText}>01</Text>
-              </View>
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'EQUIPAMENTO DE HOJE' : 'TODAY’S EQUIPMENT'}
-              </Text>
-            </View>
-            <Text style={styles.cardHeaderTitle}>
-              {isPt ? 'O que você tem disponível hoje?' : 'What equipment do you have today?'}
+          {/* SEÇÃO 1: EQUIPAMENTO (iOS Inset Grouped List) */}
+          <View style={styles.appleSectionGroup}>
+            <Text style={styles.appleSectionHeader}>
+              {isPt ? 'EQUIPAMENTO' : 'EQUIPMENT'}
             </Text>
 
-            <View style={styles.equipList}>
-              {equipmentOptions.map((opt) => {
+            <View style={styles.appleGroupedCard}>
+              {equipmentOptions.map((opt, idx) => {
                 const active = equipment === opt.id;
                 const preview = getEquipPreviewLoad(opt.id);
                 return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    style={[styles.equipRowCard, active && styles.equipRowCardActive]}
-                    onPress={() => setEquipment(opt.id)}
-                    activeOpacity={0.82}
-                  >
-                    <View style={[styles.equipIconTile, active && styles.equipIconTileActive]}>
-                      <EquipmentVectorIcon type={opt.id} color={active ? '#FAFAFA' : '#8A8A95'} />
-                    </View>
+                  <View key={opt.id}>
+                    {idx > 0 && <View style={styles.appleInsetDivider} />}
+                    <TouchableOpacity
+                      style={styles.appleEquipRow}
+                      onPress={() => setEquipment(opt.id)}
+                      activeOpacity={0.72}
+                    >
+                      <View
+                        style={[
+                          styles.appleEquipIcon,
+                          active && styles.appleEquipIconActive,
+                        ]}
+                      >
+                        <EquipmentVectorIcon
+                          type={opt.id}
+                          color={active ? '#FFFFFF' : '#8E8E93'}
+                        />
+                      </View>
 
-                    <View style={styles.equipTextCol}>
-                      <Text style={[styles.equipTitle, active && styles.equipTitleActive]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={styles.equipSub} numberOfLines={1}>
-                        {opt.sub}
-                      </Text>
-                    </View>
-
-                    <View style={styles.equipRightCol}>
-                      <View style={[styles.equipLoadPill, active && styles.equipLoadPillActive]}>
-                        <Text style={[styles.equipLoadText, active && styles.equipLoadTextActive]}>
-                          {preview.kg === 0
-                            ? '0 kg'
-                            : preview.calibrated
-                            ? `${preview.kg} kg`
-                            : `~${preview.kg} kg`}
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text
+                          style={[
+                            styles.appleRowTitle,
+                            active && { color: '#FFFFFF' },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        <Text style={styles.appleRowSub} numberOfLines={1}>
+                          {opt.sub}
                         </Text>
                       </View>
-                      <View style={[styles.radioOuter, active && styles.radioOuterActive]}>
-                        {active && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
+
+                      <Text
+                        style={[
+                          styles.appleRowLoad,
+                          active && { color: '#FAFAFA' },
+                        ]}
+                      >
+                        {preview.kg === 0
+                          ? '0 kg'
+                          : preview.calibrated
+                          ? `${preview.kg} kg`
+                          : `~${preview.kg} kg`}
+                      </Text>
+
+                      <View style={styles.appleCheckSlot}>
+                        {active && (
+                          <Check size={16} color="#EF4444" strokeWidth={2.8} />
+                        )}
                       </View>
-                    </View>
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+                  </View>
                 );
               })}
             </View>
           </View>
 
-          {/* CARD 2: PROTEÇÃO DO TENDÃO PATELAR */}
-          <View style={styles.cardBox}>
-            <View style={styles.stepHeaderRow}>
-              <View style={styles.stepNumBadge}>
-                <Text style={styles.stepNumText}>02</Text>
-              </View>
-              <Text style={styles.sectionLabel}>
-                {isPt ? 'PROTEÇÃO PATELAR' : 'PATELLAR TENDON CHECK'}
-              </Text>
-            </View>
-
-            <Text style={styles.cardHeaderTitle}>
-              {isPt ? 'Como está seu joelho hoje?' : 'How does your knee feel today?'}
+          {/* SEÇÃO 2: DOR NO JOELHO (iOS Health Card + Trilho Contínuo 0–10) */}
+          <View style={styles.appleSectionGroup}>
+            <Text style={styles.appleSectionHeader}>
+              {isPt ? 'JOELHO & TENDÃO' : 'KNEE & TENDON'}
             </Text>
 
-            <View style={styles.painRailShell}>
-              <View style={styles.painScaleRow}>
+            <View style={styles.appleKneeCard}>
+              <View style={styles.appleKneeHeader}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[styles.appleKneeStatus, { color: painZone.textColor }]}>
+                    {painZone.headline}
+                  </Text>
+                  <Text style={styles.appleRowSub}>{painZone.desc}</Text>
+                </View>
+
+                <View style={styles.appleScoreWrap}>
+                  <Text style={[styles.appleScoreNum, { color: painZone.textColor }]}>
+                    {kneePain}
+                  </Text>
+                  <Text style={styles.appleScoreDen}>/10</Text>
+                </View>
+              </View>
+
+              {/* Trilho contínuo Apple 0–10 sem bordas entre os números */}
+              <View style={styles.applePainTrack}>
                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => {
                   const selected = kneePain === val;
-                  const segColor = val <= 3 ? '#10B981' : val <= 6 ? '#F59E0B' : '#DC2626';
-                  const segBg =
-                    val <= 3
-                      ? 'rgba(16, 185, 129, 0.22)'
-                      : val <= 6
-                      ? 'rgba(245, 158, 11, 0.22)'
-                      : 'rgba(220, 38, 38, 0.26)';
+                  const activeBg =
+                    val <= 3 ? '#059669' : val <= 6 ? '#D97706' : '#B91C1C';
                   return (
                     <TouchableOpacity
                       key={val}
                       style={[
-                        styles.painPill,
-                        selected && {
-                          backgroundColor: segBg,
-                          borderColor: segColor,
-                        },
+                        styles.applePainCell,
+                        selected && { backgroundColor: activeBg },
                       ]}
                       onPress={() => setKneePain(val)}
-                      activeOpacity={0.78}
+                      activeOpacity={0.75}
                     >
                       <Text
                         style={[
-                          styles.painPillText,
-                          selected && { color: '#FFFFFF', fontWeight: '800' },
+                          styles.applePainCellText,
+                          selected && styles.applePainCellTextSelected,
                         ]}
                       >
                         {val}
                       </Text>
-                      <View
-                        style={[
-                          styles.painPillZoneBar,
-                          { backgroundColor: segColor, opacity: selected ? 1 : 0.28 },
-                        ]}
-                      />
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
-              <View style={styles.painLegendRow}>
-                <Text style={[styles.painLegendLabel, kneePain <= 3 && { color: '#34D399' }]}>
+              <View style={styles.applePainLegendRow}>
+                <Text style={[styles.applePainLegend, kneePain <= 3 && { color: '#34D399' }]}>
                   {isPt ? '0–3 Sem dor' : '0–3 Pain-free'}
                 </Text>
                 <Text
                   style={[
-                    styles.painLegendLabel,
+                    styles.applePainLegend,
                     kneePain >= 4 && kneePain <= 6 && { color: '#FBBF24' },
                   ]}
                 >
                   {isPt ? '4–6 Moderada' : '4–6 Moderate'}
                 </Text>
-                <Text style={[styles.painLegendLabel, kneePain >= 7 && { color: '#F87171' }]}>
+                <Text style={[styles.applePainLegend, kneePain >= 7 && { color: '#F87171' }]}>
                   {isPt ? '7–10 Bloqueio' : '7–10 Locked'}
                 </Text>
-              </View>
-            </View>
-
-            <View
-              style={[
-                styles.clinicalCallout,
-                { borderLeftColor: painZone.color, backgroundColor: 'rgba(255,255,255,0.025)' },
-              ]}
-            >
-              {kneePain <= 3 ? (
-                <ShieldCheck size={16} color={painZone.textColor} style={{ marginTop: 1 }} />
-              ) : (
-                <AlertTriangle size={16} color={painZone.textColor} style={{ marginTop: 1 }} />
-              )}
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.clinicalCalloutTitle, { color: painZone.textColor }]}>
-                  {painZone.headline}
-                </Text>
-                <Text style={styles.clinicalCalloutDesc}>{painZone.desc}</Text>
               </View>
             </View>
           </View>
@@ -1059,23 +1029,21 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <Text style={styles.primaryCtaText}>
               {isUnder48hRest && !rest48hConfirmed
                 ? isPt
-                  ? 'ENTENDI — CONTINUAR MESMO ASSIM'
-                  : 'UNDERSTOOD — CONTINUE ANYWAY'
+                  ? 'CONTINUAR MESMO ASSIM'
+                  : 'CONTINUE ANYWAY'
                 : kneePain >= 7
                 ? isPt
                   ? 'GERAR SESSÃO PROTETORA'
                   : 'GENERATE PROTECTIVE SESSION'
                 : isPt
-                ? 'AVANÇAR PARA ATIVAÇÃO NEURAL'
-                : 'CONTINUE TO NEURAL ACTIVATION'}
+                ? 'CONTINUAR PARA ATIVAÇÃO'
+                : 'CONTINUE TO ACTIVATION'}
             </Text>
-            <View style={styles.ctaArrowChip}>
-              {kneePain >= 7 ? (
-                <ShieldCheck size={15} color="#FFFFFF" strokeWidth={2.4} />
-              ) : (
-                <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.5} />
-              )}
-            </View>
+            {kneePain >= 7 ? (
+              <ShieldCheck size={16} color="#FFFFFF" strokeWidth={2.4} />
+            ) : (
+              <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+            )}
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -2968,6 +2936,156 @@ const styles = StyleSheet.create({
   iosSegmentTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+
+  // ── APPLE iOS INSET GROUPED SETUP (ETAPA 1 DE 4) ──
+  appleWarnStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.25)',
+  },
+  appleWarnText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FDE68A',
+  },
+  appleSectionGroup: {
+    gap: 8,
+  },
+  appleSectionHeader: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8E8E93',
+    letterSpacing: 0.9,
+    paddingLeft: 6,
+  },
+  appleGroupedCard: {
+    backgroundColor: '#111116',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    overflow: 'hidden',
+  },
+  appleInsetDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    marginLeft: 64,
+  },
+  appleEquipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  appleEquipIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#1C1C24',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appleEquipIconActive: {
+    backgroundColor: '#B91C1C',
+  },
+  appleRowTitle: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: '#E4E4E7',
+    letterSpacing: -0.2,
+  },
+  appleRowSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#8E8E93',
+  },
+  appleRowLoad: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#71717A',
+    fontVariant: ['tabular-nums'],
+  },
+  appleCheckSlot: {
+    width: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appleKneeCard: {
+    backgroundColor: '#111116',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 14,
+  },
+  appleKneeHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  appleKneeStatus: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  appleScoreWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 1,
+  },
+  appleScoreNum: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
+  },
+  appleScoreDen: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#71717A',
+  },
+  applePainTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#181820',
+    borderRadius: 12,
+    padding: 3,
+    height: 40,
+  },
+  applePainCell: {
+    flex: 1,
+    height: '100%',
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applePainCellText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8E8E93',
+    fontVariant: ['tabular-nums'],
+  },
+  applePainCellTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  applePainLegendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  applePainLegend: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#636366',
   },
 
   // Compact Prescription Playlist
