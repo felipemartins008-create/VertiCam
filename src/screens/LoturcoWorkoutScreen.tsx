@@ -1186,8 +1186,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           shortTitle: string;
           title: string;
           rx: string;
-          restSec: number;
-          restLabel: string;
+          restSec?: number;
+          restLabel?: string;
           done: boolean;
           videoUrl?: string | null;
         }> = [
@@ -1198,8 +1198,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: isPt ? 'Tornozelo' : 'Ankle',
             title: isPt ? 'Mobilidade de Tornozelo' : 'Ankle Mobility',
             rx: isPt ? '1×10 / lado' : '1×10 / side',
-            restSec: 30,
-            restLabel: isPt ? '30s entre lados' : '30s between sides',
             done: activationMobilityDone,
           },
           {
@@ -1209,8 +1207,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: isPt ? 'Quadril' : 'Hip',
             title: isPt ? 'Quadril 90/90' : '90/90 Hip Switch',
             rx: isPt ? '1×10 trocas' : '1×10 reps',
-            restSec: 30,
-            restLabel: isPt ? '30s após o bloco' : '30s after block',
             done: activationHipDone,
           },
           {
@@ -1220,12 +1216,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             shortTitle: 'CMJ 75%',
             title: isPt ? 'Saltos CMJ Submáximos' : 'Submax CMJ Priming',
             rx: kneePain >= 4 ? '1×4 · 70%' : '2×4 · 75%',
-            restSec: kneePain >= 4 ? 30 : 45,
+            restSec: kneePain >= 4 ? undefined : 45,
             restLabel:
               kneePain >= 4
-                ? isPt
-                  ? '30s antes do Check Neural'
-                  : '30s before Neural Check'
+                ? undefined
                 : isPt
                 ? '45s entre séries'
                 : '45s between sets',
@@ -1325,58 +1319,60 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   accent={activeItem.done ? 'emerald' : 'crimson'}
                 />
 
-                {/* Barra compacta de intervalo + cronômetro opcional 1-toque */}
-                <View style={styles.activationRestRow}>
-                  <View style={styles.activationRestLeft}>
-                    <Timer
-                      size={14}
-                      color={isTimerActiveForItem ? '#34D399' : '#A1A1AA'}
-                      strokeWidth={2.2}
-                    />
-                    <View style={{ gap: 1 }}>
-                      <Text style={styles.activationRestKicker}>
-                        {isPt ? 'INTERVALO' : 'REST INTERVAL'}
-                      </Text>
-                      <Text style={styles.activationRestSub}>
+                {/* Barra compacta de intervalo somente quando o exercício tem 2+ séries (ex: CMJ 2×4) */}
+                {activeItem.restSec && activeItem.restLabel && (
+                  <View style={styles.activationRestRow}>
+                    <View style={styles.activationRestLeft}>
+                      <Timer
+                        size={14}
+                        color={isTimerActiveForItem ? '#34D399' : '#A1A1AA'}
+                        strokeWidth={2.2}
+                      />
+                      <View style={{ gap: 1 }}>
+                        <Text style={styles.activationRestKicker}>
+                          {isPt ? 'INTERVALO' : 'REST INTERVAL'}
+                        </Text>
+                        <Text style={styles.activationRestSub}>
+                          {isTimerActiveForItem
+                            ? isPt
+                              ? `Descansando · ${formatClock(activationRestSec)}`
+                              : `Resting · ${formatClock(activationRestSec)}`
+                            : activeItem.restLabel}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.activationRestBtn,
+                        isTimerActiveForItem && styles.activationRestBtnActive,
+                      ]}
+                      onPress={() => {
+                        if (isTimerActiveForItem) {
+                          setActivationRestKey(null);
+                          setActivationRestSec(0);
+                        } else {
+                          setActivationRestKey(activeItem.key);
+                          setActivationRestSec(activeItem.restSec!);
+                        }
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.activationRestBtnText,
+                          isTimerActiveForItem && { color: '#34D399' },
+                        ]}
+                      >
                         {isTimerActiveForItem
                           ? isPt
-                            ? `Descansando · ${formatClock(activationRestSec)}`
-                            : `Resting · ${formatClock(activationRestSec)}`
-                          : activeItem.restLabel}
+                            ? 'Zerar'
+                            : 'Reset'
+                          : formatClock(activeItem.restSec)}
                       </Text>
-                    </View>
+                    </TouchableOpacity>
                   </View>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.activationRestBtn,
-                      isTimerActiveForItem && styles.activationRestBtnActive,
-                    ]}
-                    onPress={() => {
-                      if (isTimerActiveForItem) {
-                        setActivationRestKey(null);
-                        setActivationRestSec(0);
-                      } else {
-                        setActivationRestKey(activeItem.key);
-                        setActivationRestSec(activeItem.restSec);
-                      }
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.activationRestBtnText,
-                        isTimerActiveForItem && { color: '#34D399' },
-                      ]}
-                    >
-                      {isTimerActiveForItem
-                        ? isPt
-                          ? 'Zerar'
-                          : 'Reset'
-                        : formatClock(activeItem.restSec)}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                )}
 
                 <TouchableOpacity
                   style={[
