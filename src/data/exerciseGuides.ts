@@ -178,9 +178,8 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   // Variantes OPL Sem Contramovimento (Squat Jump · Pausa estática 2s a 90°)
-  // Prontas para receber os vídeos editados no Google Flow assim que forem adicionados em public/exercises/
   barbell_squat_jump_pause: {
-    defaultVideoUrl: '/exercises/barbell_jump_squat.mp4',
+    defaultVideoUrl: '/exercises/barbell_squat_jump_pause.mp4',
     pt: {
       focusTag: 'OPL • PAUSA 2S (90°)',
       steps: [
@@ -202,7 +201,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   dumbbell_squat_jump_pause: {
-    defaultVideoUrl: '/exercises/dumbbell_jump_squat.mp4',
+    defaultVideoUrl: '/exercises/dumbbell_squat_jump_pause.mp4',
     pt: {
       focusTag: 'OPL • PAUSA 2S (90°)',
       steps: [
@@ -224,7 +223,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   homemade_squat_jump_pause: {
-    defaultVideoUrl: '/exercises/homemade_jump_squat.mp4',
+    defaultVideoUrl: '/exercises/homemade_squat_jump_pause.mp4',
     pt: {
       focusTag: 'OPL • PAUSA 2S (90°)',
       steps: [
