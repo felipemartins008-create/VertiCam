@@ -1147,13 +1147,47 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
+            {/* Segmented Control estilo iOS no topo (Tornozelo | Quadril | CMJ 75%) */}
+            <View style={styles.iosSegmentedShell}>
+              {activationItems.map((item) => {
+                const isCurr = item.key === activeItem.key;
+                return (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[
+                      styles.iosSegmentTab,
+                      isCurr && styles.iosSegmentTabActive,
+                    ]}
+                    onPress={() => setExpandedActivation(item.key)}
+                    activeOpacity={0.82}
+                  >
+                    {item.done && (
+                      <Check
+                        size={11}
+                        color="#34D399"
+                        strokeWidth={3}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.iosSegmentText,
+                        isCurr && styles.iosSegmentTextActive,
+                        item.done && !isCurr && { color: '#34D399' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.shortTitle}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
             {/* Card Protagonista Full-Bleed do Exercício Atual */}
             <View style={styles.heroMediaCard}>
               <ExerciseMediaHero
                 slug={activeItem.slug}
                 demoVideoUrl={activeItem.videoUrl}
-                tag={`${activeItem.indexLabel} • ${getExerciseGuide(activeItem.slug, language).focusTag}`}
-                tagAccent={activeItem.done ? 'emerald' : 'crimson'}
                 height={196}
                 language={language}
               />
@@ -1205,46 +1239,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               </View>
-            </View>
-
-            {/* Seletor Compacto de 3 Itens (1 linha cada) */}
-            <View style={styles.warmupRail}>
-              {activationItems.map((item) => {
-                const isCurr = item.key === activeItem.key;
-                return (
-                  <TouchableOpacity
-                    key={item.key}
-                    style={[
-                      styles.warmupChip,
-                      isCurr && styles.warmupChipCurrent,
-                      item.done && !isCurr && styles.warmupChipDone,
-                    ]}
-                    onPress={() => setExpandedActivation(item.key)}
-                    activeOpacity={0.8}
-                  >
-                    <View
-                      style={[
-                        styles.warmupMiniDot,
-                        item.done
-                          ? { backgroundColor: '#10B981' }
-                          : isCurr
-                          ? { backgroundColor: '#DC2626' }
-                          : { backgroundColor: '#3F3F46' },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.warmupChipLabel,
-                        isCurr && { color: '#FAFAFA' },
-                        item.done && !isCurr && { color: '#34D399' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {item.shortTitle}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
             </View>
 
             <TouchableOpacity
@@ -2938,41 +2932,42 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FAFAFA',
   },
-  warmupRail: {
+  iosSegmentedShell: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: '#111116',
+    borderRadius: 14,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 2,
   },
-  warmupChip: {
+  iosSegmentTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 40,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#111116',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    gap: 5,
+    height: 36,
+    borderRadius: 10,
+    paddingHorizontal: 6,
   },
-  warmupChipCurrent: {
-    borderColor: 'rgba(220, 38, 38, 0.65)',
-    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+  iosSegmentTabActive: {
+    backgroundColor: '#22222B',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.35,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  warmupChipDone: {
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+  iosSegmentText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#71717A',
+    letterSpacing: -0.1,
   },
-  warmupMiniDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    flexShrink: 0,
-  },
-  warmupChipLabel: {
-    fontSize: 11,
+  iosSegmentTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
-    color: '#A1A1AA',
   },
 
   // Compact Prescription Playlist
