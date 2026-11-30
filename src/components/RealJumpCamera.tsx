@@ -34,6 +34,7 @@ import {
   preloadPoseModel,
   DetectedJump,
   getSlowMoFactor,
+  resolveEffectiveSlowMoFactor,
   RecordingSpeedMode,
 } from '../utils/jumpVideoAnalyzer';
 import { JumpTutorialPlayer } from './JumpTutorialPlayer';
@@ -146,7 +147,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
         speedMode,
         (p) => setAnalysisProgress(p),
         videoFps,
-        jumpType
+        jumpType,
+        expectedSlots
       );
     } catch {
       setIsAutoDetecting(false);
@@ -161,7 +163,14 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     }
     const { jumps, fps, detectedFactor, footFocus: detectedFocus, soleTracked, visionRefined, error } = result;
     if (fps) setVideoFps(fps);
-    if (detectedFactor) setPlaybackFactorOverride(detectedFactor);
+    if (detectedFactor && detectedFactor > 1) {
+      setPlaybackFactorOverride(detectedFactor);
+      if (speedMode === 'normal') {
+        setSpeedMode(detectedFactor >= 8 ? 'slow240' : 'slow120');
+      }
+    } else {
+      setPlaybackFactorOverride(null);
+    }
     if (detectedFocus) setFootFocus(detectedFocus);
 
     if (error === 'model_load_failed') {
@@ -184,7 +193,15 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       setCameraMode('review');
       return;
     }
-    const relevantJumps = isSingleJump ? jumps.slice(0, 1) : jumps;
+    const relevantJumps = isSingleJump
+      ? [
+          [...jumps].sort(
+            (a, b) =>
+              b.flightTimeSec * (0.55 + 0.45 * b.confidence) -
+              a.flightTimeSec * (0.55 + 0.45 * a.confidence)
+          )[0],
+        ]
+      : jumps;
     const lowConf = relevantJumps.some((j) => j.confidence < 0.6);
     const modeLabel = soleTracked
       ? copy.subpixelMode
@@ -227,11 +244,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       autoDetectedSlotsRef.current = newSlots.map((s) => ({ ...s }));
       setActiveSlotIdx(0);
       setActiveEvent('takeoff');
-      if (jumps[0].takeoffTime !== null) {
-        pendingInitialSeekRef.current = jumps[0].takeoffTime;
-        setCurrentTime(jumps[0].takeoffTime);
+      if (relevantJumps[0].takeoffTime !== null) {
+        pendingInitialSeekRef.current = relevantJumps[0].takeoffTime;
+        setCurrentTime(relevantJumps[0].takeoffTime);
         if (reviewVideoRef.current) {
-          seekToFrameTime(jumps[0].takeoffTime, fps || videoFps);
+          seekToFrameTime(relevantJumps[0].takeoffTime, fps || videoFps);
         }
       }
     }
@@ -291,16 +308,17 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     });
   };
 
-  // Cálculo individual de cada salto baseado no framerate ativo
-  const getSlotStats = (slot: JumpSlot, factor: number) => {
+  // Cálculo individual de cada salto baseado no framerate ativo (imune a override preso em 1x)
+  const getSlotStats = (slot: JumpSlot) => {
     if (slot.takeoffTime !== null && slot.landingTime !== null && slot.landingTime > slot.takeoffTime) {
       const rawDelta = Math.max(0, slot.landingTime - slot.takeoffTime);
-      const effectiveFactor = rawDelta <= 1.05 ? 1 : factor;
+      const effectiveFactor = resolveEffectiveSlowMoFactor(rawDelta, speedMode);
       const flightSec = Math.round((rawDelta / effectiveFactor) * 1000) / 1000;
       const height = calculateJumpHeightCm(flightSec);
       return {
         valid: true,
         rawDeltaSec: rawDelta,
+        effectiveFactor,
         flightSec,
         flightMs: Math.round(flightSec * 1000),
         height,
@@ -309,13 +327,14 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     return {
       valid: false,
       rawDeltaSec: 0,
+      effectiveFactor: 1,
       flightSec: 0,
       flightMs: 0,
       height: 0,
     };
   };
 
-  const slotStats = jumpSlots.map((s) => getSlotStats(s, slowMoFactor));
+  const slotStats = jumpSlots.map((s) => getSlotStats(s));
   const visibleSlotStats = slotStats.slice(0, expectedSlots);
   const activeStats = slotStats[activeSlotIdx];
   const activeSlot = jumpSlots[activeSlotIdx];
@@ -516,7 +535,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
         videoUrl: recordedVideoUrl,
         jumpType,
         fps: videoFps,
-        slowMoFactor,
+        slowMoFactor: validStats[0]?.effectiveFactor ?? slowMoFactor,
         footFocus,
         slots: jumpSlots.slice(0, expectedSlots),
         autoSlots: autoDetectedSlotsRef.current.slice(0, expectedSlots),
@@ -997,17 +1016,34 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             </Text>
           )}
 
-          {/* Guia rápido expansível: Como ajustar manualmente */}
-          <TouchableOpacity
-            style={styles.guideToggleBtn}
-            onPress={() => setShowAdjustGuide((v) => !v)}
-            activeOpacity={0.8}
-          >
-            <AlertCircle size={14} color="#FFFFFF" />
-            <Text style={styles.guideToggleText}>
-              {showAdjustGuide ? copy.hideAdjustGuide : copy.showAdjustGuide}
-            </Text>
-          </TouchableOpacity>
+          {/* Guia rápido expansível + seletor rápido de FPS no check-in */}
+          <View style={styles.reviewTopActionRow}>
+            <TouchableOpacity
+              style={[styles.guideToggleBtn, { flex: 1 }]}
+              onPress={() => setShowAdjustGuide((v) => !v)}
+              activeOpacity={0.8}
+            >
+              <AlertCircle size={14} color="#FFFFFF" />
+              <Text style={styles.guideToggleText} numberOfLines={1}>
+                {showAdjustGuide ? copy.hideAdjustGuide : copy.showAdjustGuide}
+              </Text>
+            </TouchableOpacity>
+            {isCheckin && (
+              <TouchableOpacity
+                onPress={() => setCameraMode('tutorial')}
+                style={styles.reviewFpsChip}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.reviewFpsChipText}>
+                  {speedMode === 'slow240'
+                    ? '240 fps ✎'
+                    : speedMode === 'slow120'
+                    ? '120 fps ✎'
+                    : '30/60 fps ✎'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
           {showAdjustGuide && (
             <View style={styles.adjustGuideCard}>
@@ -1786,6 +1822,25 @@ const styles = StyleSheet.create({
   },
   reviewContainer: {
     gap: 14,
+  },
+  reviewTopActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reviewFpsChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: '#111116',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  reviewFpsChipText: {
+    color: '#D4D4D8',
+    fontSize: 11.5,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   guideBanner: {
     flexDirection: 'row',

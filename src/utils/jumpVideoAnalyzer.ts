@@ -47,6 +47,23 @@ export function getSlowMoFactor(mode: RecordingSpeedMode): number {
   return 1;
 }
 
+/**
+ * Resolve o fator real de câmera lenta para um intervalo (pouso - decolagem) no relógio do vídeo.
+ * - <= 1.05s: o vídeo já está em tempo real (1x), mesmo que gravado em 120/240 fps nativos.
+ * - > 1.05s: o vídeo está em câmera lenta; respeita o modo escolhido (240 fps = 8x, 120 fps = 4x)
+ *   e impede que um override incorreto (= 1) gere alturas impossíveis (ex.: 2374 cm).
+ */
+export function resolveEffectiveSlowMoFactor(
+  rawDeltaSec: number,
+  speedMode: RecordingSpeedMode
+): number {
+  if (rawDeltaSec <= 1.05) return 1;
+  const userFactor = getSlowMoFactor(speedMode);
+  if (userFactor === 8) return 8;
+  if (userFactor === 4) return rawDeltaSec > 4.2 ? 8 : 4;
+  return rawDeltaSec > 2.2 ? 8 : 4;
+}
+
 export function calculateJumpHeightCm(flightTimeSec: number): number {
   if (flightTimeSec <= 0) return 0;
   return Math.max(0, Math.round(((9.81 * flightTimeSec ** 2) / 8) * 100 * 10) / 10);
@@ -320,7 +337,8 @@ export async function analyzeJumpVideo(
   speedMode: RecordingSpeedMode,
   onProgress?: (percent: number) => void,
   knownFps?: number,
-  jumpType: 'CMJ' | 'SJ' = 'CMJ'
+  jumpType: 'CMJ' | 'SJ' = 'CMJ',
+  expectedJumps: number = 3
 ): Promise<JumpAnalysisResult> {
   let landmarker: any;
   try {
@@ -564,7 +582,7 @@ export async function analyzeJumpVideo(
 
     // Se o voo no relógio do vídeo dura <= 1.05s, o arquivo está em tempo real (1x),
     // mesmo que tenha sido gravado em 60/120/240 fps nativos!
-    const effFactor = rawRunSec <= 1.05 ? 1 : factor > 1 ? factor : rawRunSec > 2.2 ? 8 : 4;
+    const effFactor = resolveEffectiveSlowMoFactor(rawRunSec, speedMode);
     const halfWin = Math.round(0.65 * effFactor * fps);
 
     // Se stride > 1, refina frame a frame as transições reais de decolagem (antes de run.a) e pouso (após run.b)
@@ -744,7 +762,7 @@ export async function analyzeJumpVideo(
     const takeoffTime = takeoffK / fps;
     const landingTime = landingK / fps;
     const rawDelta = landingTime - takeoffTime;
-    const finalFactor = rawDelta <= 1.05 ? 1 : effFactor;
+    const finalFactor = resolveEffectiveSlowMoFactor(rawDelta, speedMode);
     const flightTimeSec = rawDelta / finalFactor;
     if (flightTimeSec < 0.25 || flightTimeSec > 1.0) continue;
 
@@ -774,13 +792,30 @@ export async function analyzeJumpVideo(
     });
   }
 
-  // 4. Seleção inteligente dos 3 saltos da tomada:
-  // Se o vídeo tiver um corte de câmera (ex.: 3 saltos frontais CMJ seguidos de 3 saltos laterais SJ),
-  // agrupa por cena contínua (mesma orientação corporal shoulderW) para nunca misturar cenas diferentes!
+  // 4. Seleção inteligente dos saltos da tomada:
+  // Em vídeos em câmera lenta (factor > 1), descarta falsos positivos curtos em 1x (ex.: passos ao se afastar da câmera)
+  // sempre que houver pelo menos um salto real em câmera lenta detectado.
   let selectedPool = candidates;
-  if (candidates.length > 3) {
+  if (factor > 1) {
+    const slowMoCandidates = candidates.filter((c) => c.effFactor > 1);
+    if (slowMoCandidates.length > 0) {
+      selectedPool = slowMoCandidates;
+    }
+  }
+
+  if (expectedJumps === 1 && selectedPool.length > 1) {
+    // Check-in de 1 salto: escolhe o salto principal mais expressivo e confiável (evita passos/preparação)
+    const bestSingle = [...selectedPool].sort((a, b) => {
+      const scoreA = a.flightTimeSec * (0.55 + 0.45 * a.confidence);
+      const scoreB = b.flightTimeSec * (0.55 + 0.45 * b.confidence);
+      return scoreB - scoreA;
+    })[0];
+    selectedPool = [bestSingle];
+  } else if (selectedPool.length > 3) {
+    // Se o vídeo tiver um corte de câmera (ex.: 3 saltos frontais CMJ seguidos de 3 saltos laterais SJ),
+    // agrupa por cena contínua (mesma orientação corporal shoulderW) para nunca misturar cenas diferentes!
     const scenes: CandidateJump[][] = [];
-    for (const c of candidates) {
+    for (const c of selectedPool) {
       const lastScene = scenes[scenes.length - 1];
       if (!lastScene) {
         scenes.push([c]);
@@ -805,7 +840,7 @@ export async function analyzeJumpVideo(
 
   // Descarta apenas pequenos saltitos de desequilíbrio (< 65% da mediana dos 3 maiores da tomada)
   // e preserva a ordem cronológica exata dos 3 primeiros saltos reais!
-  if (selectedPool.length > 3) {
+  if (expectedJumps > 1 && selectedPool.length > 3) {
     const top3Sorted = [...selectedPool]
       .sort((a, b) => b.flightTimeSec - a.flightTimeSec)
       .slice(0, 3);
@@ -817,7 +852,7 @@ export async function analyzeJumpVideo(
   // 5. Refinamento Subpixel por Rastreamento da Ponta da Sola (NCC em resolução nativa):
   // Mede o deslocamento vertical real de cada pé em relação ao repouso, imune a sombras e reflexos no piso.
   const finalSelection = [...selectedPool]
-    .slice(0, 3)
+    .slice(0, Math.max(1, expectedJumps))
     .sort((a, b) => a.takeoffTime - b.takeoffTime);
 
   const soleTrackedSet = new Set<number>();
@@ -1387,8 +1422,14 @@ export async function analyzeJumpVideo(
     confidence: j.confidence,
   }));
 
+  const maxRawDelta = finalSelection.reduce(
+    (m, j) => Math.max(m, j.landingTime - j.takeoffTime),
+    0
+  );
   const detectedFactor =
-    jumps.length > 0 && jumps[0].landingTime - jumps[0].takeoffTime <= 1.05 ? 1 : factor;
+    finalSelection.length > 0
+      ? resolveEffectiveSlowMoFactor(maxRawDelta, speedMode)
+      : factor;
 
   const goodFootPoses = validPoses.filter((p) => p.footVis >= 0.5);
   const footPool = goodFootPoses.length >= 5 ? goodFootPoses : validPoses;
