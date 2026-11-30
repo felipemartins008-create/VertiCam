@@ -23,6 +23,7 @@ export interface WorkoutSessionDraft {
   kneePain: number;
   rest48hConfirmed: boolean;
   activationMobilityDone?: boolean;
+  activationHipDone?: boolean;
   activationSubmaxDone?: boolean;
   isRecordingCheckin: boolean;
   sessionId: string | null;

@@ -65,6 +65,18 @@ const RootNavigator: React.FC = () => {
 
   // No desktop web, padrão é exibir a moldura mobile do smartphone
   const [useMobileFrame, setUseMobileFrame] = useState(true);
+  const [workoutPreviewStep, setWorkoutPreviewStep] = useState<
+    'pre_setup' | 'neural_activation' | 'plan_overview' | 'complement_block' | null
+  >(null);
+  const [workoutPreviewNonce, setWorkoutPreviewNonce] = useState<number>(0);
+
+  const openWorkoutPreview = (
+    target: 'pre_setup' | 'neural_activation' | 'plan_overview' | 'complement_block'
+  ) => {
+    setWorkoutPreviewStep(target);
+    setWorkoutPreviewNonce((n) => n + 1);
+    navigate('LoturcoWorkout');
+  };
 
   // Bloqueia zoom automático do iOS Safari ao tocar em campos ou botões
   useEffect(() => {
@@ -135,7 +147,12 @@ const RootNavigator: React.FC = () => {
       case 'BaselineEvaluation':
         return <BaselineEvaluationScreen />;
       case 'LoturcoWorkout':
-        return <LoturcoWorkoutScreen />;
+        return (
+          <LoturcoWorkoutScreen
+            previewStep={workoutPreviewStep}
+            previewNonce={workoutPreviewNonce}
+          />
+        );
       case 'Dashboard':
       default:
         return <DashboardScreen />;
@@ -277,6 +294,34 @@ const RootNavigator: React.FC = () => {
               <Text style={webStyles.simModeToggleText}>Tela Cheia</Text>
             </TouchableOpacity>
           </View>
+
+          {/* Sub-barra de prévia rápida das telas do Treino (somente Simulador Desktop) */}
+          {currentScreen === 'LoturcoWorkout' && (
+            <View style={webStyles.workoutPreviewBar}>
+              <Text style={webStyles.workoutPreviewLabel}>PRÉVIA DO TREINO:</Text>
+              {(
+                [
+                  { id: 'pre_setup', label: '1. Setup' },
+                  { id: 'neural_activation', label: '2. Ativação (Acordeão)' },
+                  { id: 'plan_overview', label: '4. Prescrição + Modal' },
+                  { id: 'complement_block', label: '5. Complemento & Timers' },
+                ] as const
+              ).map((item) => {
+                const active = workoutPreviewStep === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => openWorkoutPreview(item.id)}
+                    style={[webStyles.simPill, active && webStyles.simPillActive]}
+                  >
+                    <Text style={[webStyles.simPillText, active && webStyles.simPillTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           {/* Moldura do Celular */}
           <View style={webStyles.phoneBezel}>
@@ -475,6 +520,29 @@ const webStyles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#A1A1AA',
+  },
+  workoutPreviewBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    width: '100%',
+    maxWidth: 880,
+    backgroundColor: '#0E0E13',
+    borderWidth: 1,
+    borderColor: 'rgba(185, 28, 28, 0.3)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 10,
+  },
+  workoutPreviewLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#F87171',
+    letterSpacing: 0.8,
+    marginRight: 4,
   },
 
   // Smartphone Moldura (iPhone 15 Pro — adaptado para telas de notebook)

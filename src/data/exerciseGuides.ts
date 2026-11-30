@@ -1,30 +1,15 @@
 import { SupportedLanguage } from '../locales/appTranslations';
 
-export type ExerciseVisualKey =
-  | 'mobility'
-  | 'cmj_submax'
-  | 'barbell_jump'
-  | 'dumbbell_jump'
-  | 'homemade_jump'
-  | 'free_cmj'
-  | 'pogo'
-  | 'drop_jump'
-  | 'rebound'
-  | 'approach'
-  | 'sj_pause'
-  | 'split_jump'
-  | 'wall_sit';
-
 export interface ExerciseGuideContent {
   slug: string;
-  visual: ExerciseVisualKey;
+  defaultVideoUrl: string;
   focusTag: string;
   steps: [string, string, string];
   avoid: string;
 }
 
 interface BilingualGuide {
-  visual: ExerciseVisualKey;
+  defaultVideoUrl: string;
   pt: {
     focusTag: string;
     steps: [string, string, string];
@@ -38,35 +23,79 @@ interface BilingualGuide {
 }
 
 const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
+  ankle_mobility: {
+    defaultVideoUrl: '/exercises/ankle_mobility.mp4',
+    pt: {
+      focusTag: 'TORNOZELO • MOBILIDADE',
+      steps: [
+        'Em base de afundo ajoelhado, alinhe o pé da frente inteiro firme no chão.',
+        'Avance o joelho à frente da ponta do pé empurrando suavemente até o limite confortável.',
+        'Faça 10 repetições controladas por lado sem deixar o calcanhar descolar do solo.',
+      ],
+      avoid: 'Tirar o calcanhar do chão ou deixar o joelho cair para dentro durante o avanço.',
+    },
+    en: {
+      focusTag: 'ANKLE MOBILITY',
+      steps: [
+        'Start in a half-kneeling lunge with your front foot planted flat on the floor.',
+        'Drive the front knee smoothly forward past your toes to end-range dorsiflexion.',
+        'Complete 10 controlled reps per side keeping the heel glued down.',
+      ],
+      avoid: 'Lifting your heel off the floor or letting your knee cave inward.',
+    },
+  },
+
+  hip_mobility: {
+    defaultVideoUrl: '/exercises/hip_mobility.mp4',
+    pt: {
+      focusTag: 'QUADRIL • FLUXO 90/90',
+      steps: [
+        'Sente no chão com as duas pernas dobradas a 90° (uma em rotação externa, outra interna).',
+        'Mantendo o tronco alto e firme, gire os dois joelhos juntos para o lado oposto.',
+        'Alterne de forma fluida por 10 trocas totais abrindo bem o quadril a cada lado.',
+      ],
+      avoid: 'Arredondar demais a lombar ou jogar o tronco para trás para compensar a rotação.',
+    },
+    en: {
+      focusTag: 'HIP MOBILITY (90/90)',
+      steps: [
+        'Sit tall with both knees bent at 90° (front leg externally rotated, trail leg internally rotated).',
+        'Keeping your torso upright, smoothly rotate both knees across to the opposite side.',
+        'Flow through 10 controlled transitions opening the hips fully on each side.',
+      ],
+      avoid: 'Slouching your lower back or leaning far backward to force the switch.',
+    },
+  },
+
   ankle_hip_mobility_flow: {
-    visual: 'mobility',
+    defaultVideoUrl: '/exercises/ankle_mobility.mp4',
     pt: {
       focusTag: 'MOBILIDADE ARTICULAR',
       steps: [
-        'Em base ajoelhada ou em pé, avance o joelho à frente da ponta do pé mantendo o calcanhar colado no chão.',
-        'Em seguida, faça rotações amplas e controladas de quadril (abertura lateral e extensão de glúteo).',
-        'Execute 10 movimentos fluidos por lado em ritmo contínuo, sem dor e sem impacto.',
+        'Em base ajoelhada, avance o joelho à frente da ponta do pé mantendo o calcanhar colado no chão (10×/lado).',
+        'Em seguida, faça o fluxo 90/90 de quadril alternando a rotação dos joelhos com tronco ereto.',
+        'Execute em ritmo fluido, sem dor e sem impacto para lubrificar tornozelos e quadris.',
       ],
       avoid: 'Tirar o calcanhar do chão ou apressar o movimento sem chegar ao final da amplitude.',
     },
     en: {
       focusTag: 'JOINT MOBILITY',
       steps: [
-        'In a half-kneeling or split stance, drive your knee forward over your toes keeping the heel flat.',
-        'Follow with wide, controlled hip circles and glute extensions to open the hip flexors.',
-        'Complete 10 smooth reps per side at a steady, pain-free, zero-impact tempo.',
+        'In a half-kneeling stance, drive the knee forward over your toes keeping the heel flat (10×/side).',
+        'Follow with seated 90/90 hip switches keeping your chest tall and controlled.',
+        'Move smoothly at a steady, pain-free, zero-impact tempo.',
       ],
       avoid: 'Lifting your heel off the ground or rushing before reaching end-range mobility.',
     },
   },
 
   submax_cmj_priming: {
-    visual: 'cmj_submax',
+    defaultVideoUrl: '/exercises/submax_cmj_priming.mp4',
     pt: {
       focusTag: 'ATIVAÇÃO NEURAL (SNC)',
       steps: [
-        'Fique em pé com pés na largura dos ombros e mãos na cintura (ou balanço leve de braços).',
-        'Agache rápido até cerca de 90° e salte de forma elástica usando ~75% da sua força máxima.',
+        'Fique em pé com pés na largura dos ombros e mãos firmes na cintura.',
+        'Agache rápido até ~90° e salte de forma elástica usando ~75% da sua força máxima.',
         'Amorteça suavemente na ponta dos pés e aguarde 2 segundos antes do próximo salto.',
       ],
       avoid: 'Saltar no esforço máximo já na ativação ou aterrissar com os joelhos travados.',
@@ -74,7 +103,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
     en: {
       focusTag: 'CNS PRIMING',
       steps: [
-        'Stand shoulder-width apart with hands on hips (or light natural arm swing).',
+        'Stand shoulder-width apart with hands locked on your hips.',
         'Dip briskly toward ~90° and jump elastically at roughly ~75% of maximal effort.',
         'Land softly through the balls of your feet and reset 2 seconds before the next jump.',
       ],
@@ -83,7 +112,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   barbell_jump_squat: {
-    visual: 'barbell_jump',
+    defaultVideoUrl: '/exercises/barbell_jump_squat.mp4',
     pt: {
       focusTag: 'POTÊNCIA OPL • ALVO ~20 CM',
       steps: [
@@ -105,7 +134,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   dumbbell_jump_squat: {
-    visual: 'dumbbell_jump',
+    defaultVideoUrl: '/exercises/dumbbell_jump_squat.mp4',
     pt: {
       focusTag: 'POTÊNCIA OPL • ALVO ~20 CM',
       steps: [
@@ -127,29 +156,29 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   homemade_jump_squat: {
-    visual: 'homemade_jump',
+    defaultVideoUrl: '/exercises/homemade_jump_squat.mp4',
     pt: {
       focusTag: 'POTÊNCIA OPL • CARGA CASEIRA',
       steps: [
-        'Ajuste a mochila bem justa nas costas (alças curtas) ou segure as garrafas coladas ao corpo.',
+        'Apoie as garrafas firmes nos ombros ou ajuste a mochila bem justa nas costas (sem folga).',
         'Agache rápido até ~90° mantendo a carga estável e exploda verticalmente mirando ~20 cm.',
         'Amorteça o impacto na descida e reorganize a postura por 2s antes de saltar novamente.',
       ],
-      avoid: 'Usar mochila frouxa balançando nas costas ou inclinar demais o tronco para frente.',
+      avoid: 'Deixar a carga balançando nos ombros ou inclinar demais o tronco para frente.',
     },
     en: {
       focusTag: 'OPL POWER • HOME LOAD',
       steps: [
-        'Cinch the backpack straps tightly against your upper back or hold weighted bottles tight.',
+        'Hold weighted bottles firmly on shoulders or cinch a snug backpack tightly on your upper back.',
         'Dip briskly to ~90° keeping the load stable and explode vertically targeting ~20 cm.',
         'Absorb the landing smoothly and reset posture for 2s before each jump.',
       ],
-      avoid: 'Using a loose bouncing backpack or collapsing your torso forward.',
+      avoid: 'Using a loose bouncing load or collapsing your torso forward.',
     },
   },
 
   foundation_cmj_free: {
-    visual: 'free_cmj',
+    defaultVideoUrl: '/exercises/submax_cmj_priming.mp4',
     pt: {
       focusTag: 'BASE EXPLOSIVA (0 KG)',
       steps: [
@@ -171,7 +200,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   pogo_jumps: {
-    visual: 'pogo',
+    defaultVideoUrl: '/exercises/pogo_jumps.mp4',
     pt: {
       focusTag: 'RIGIDEZ ELÁSTICA (EUR)',
       steps: [
@@ -193,7 +222,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   drop_jump_low_step: {
-    visual: 'drop_jump',
+    defaultVideoUrl: '/exercises/drop_jump_low_step.mp4',
     pt: {
       focusTag: 'REATIVIDADE ELÁSTICA (EUR)',
       steps: [
@@ -215,20 +244,20 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   continuous_rebound_cmj: {
-    visual: 'rebound',
+    defaultVideoUrl: '/exercises/continuous_rebound_cmj.mp4',
     pt: {
       focusTag: 'CICLO ELÁSTICO CONTÍNUO',
       steps: [
-        'Execute o 1º CMJ máximo mantendo os braços coordenados ou mãos na cintura.',
+        'Execute o 1º salto vertical máximo mantendo o tronco firme e alinhado.',
         'Ao tocar o chão, transforme imediatamente a aterrissagem no embalo do próximo salto.',
-        'Mantenha o tronco alinhado e a mesma altura máxima do 1º ao último salto da série.',
+        'Mantenha a mesma altura explosiva do 1º ao último salto da série sem parar.',
       ],
       avoid: 'Parar entre um salto e outro ou deixar os joelhos fecharem para dentro (valgo).',
     },
     en: {
       focusTag: 'CONTINUOUS ELASTIC REBOUND',
       steps: [
-        'Perform your first maximal CMJ with crisp alignment.',
+        'Perform your first maximal vertical jump with crisp alignment.',
         'The moment your feet touch down, immediately rebound into the next maximal jump.',
         'Keep your torso tall and sustain peak height from rep 1 to the final rep.',
       ],
@@ -237,12 +266,12 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   max_free_cmj_pape: {
-    visual: 'free_cmj',
+    defaultVideoUrl: '/exercises/max_free_cmj_pape.mp4',
     pt: {
       focusTag: 'CONTRASTE NEURAL (PAPE)',
       steps: [
         'Aproveite o sistema nervoso altamente ativado após o bloco OPL (sem peso extra).',
-        'Faça um contra-movimento rápido com intenção máxima de tocar o ponto mais alto possível.',
+        'Use o balanço coordenado dos braços + contra-movimento rápido com intenção máxima.',
         'Descanse 5–8 segundos entre cada repetição para garantir 100% de explosão em todas.',
       ],
       avoid: 'Executar saltos seguidos sem pausa ou relaxar o foco achando que é "só peso corporal".',
@@ -251,7 +280,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
       focusTag: 'NEURAL CONTRAST (PAPE)',
       steps: [
         'Capitalize on the heightened neural drive right after your loaded OPL block (bodyweight only).',
-        'Dip fast and jump with 100% intent to reach your highest possible peak.',
+        'Use a forceful arm swing + brisk countermovement with 100% maximal jump intent.',
         'Reset 5–8 seconds between reps so every jump stays truly maximal.',
       ],
       avoid: 'Rushing reps without resetting or treating bodyweight jumps casually.',
@@ -259,7 +288,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   approach_vertical_jump: {
-    visual: 'approach',
+    defaultVideoUrl: '/exercises/max_free_cmj_pape.mp4',
     pt: {
       focusTag: 'TRANSFERÊNCIA DE QUADRA',
       steps: [
@@ -281,11 +310,11 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   squat_jump_pause_2s: {
-    visual: 'sj_pause',
+    defaultVideoUrl: '/exercises/squat_jump_pause_2s.mp4',
     pt: {
       focusTag: 'FORÇA CONCÊNTRICA PURA (EUR)',
       steps: [
-        'Mãos firmes na cintura; desça de forma controlada até ~90° de flexão de joelhos.',
+        'Desça de forma controlada até ~90° de flexão de joelhos com tronco estável.',
         'Fique 100% imóvel por 2 segundos completos (1... 2...) para zerar toda energia elástica.',
         'Exploda direto para cima sem fazer nenhum mini-afundamento antes de subir.',
       ],
@@ -294,21 +323,21 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
     en: {
       focusTag: 'PURE CONCENTRIC FORCE (EUR)',
       steps: [
-        'Lock hands on hips and lower smoothly to a ~90° knee-bend position.',
+        'Lower smoothly to a ~90° knee-bend position with a stable torso.',
         'Hold completely motionless for 2 full seconds (1... 2...) to eliminate elastic recoil.',
-        'Explode straight upward with zero dip prior to takeoff.',
+        'Explode straight upward with zero downward dip prior to takeoff.',
       ],
       avoid: 'Doing a tiny downward dip before jumping (turns SJ into a CMJ).',
     },
   },
 
   split_squat_jump: {
-    visual: 'split_jump',
+    defaultVideoUrl: '/exercises/split_squat_jump.mp4',
     pt: {
       focusTag: 'FORÇA UNILATERAL (EUR)',
       steps: [
         'Posicione um pé à frente e outro atrás em base de afundo com tronco ereto.',
-        'Desça controlando o joelho traseiro próximo ao chão e exploda verticalmente trocando (ou mantendo) a base.',
+        'Desça controlando o joelho traseiro próximo ao chão e exploda verticalmente alternando as pernas no ar.',
         'Aterrisse alinhado com o joelho frontal apontando na mesma direção da ponta do pé.',
       ],
       avoid: 'Deixar o joelho da frente cair para dentro ou inclinar o peito sobre a coxa.',
@@ -317,7 +346,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
       focusTag: 'UNILATERAL POWER (EUR)',
       steps: [
         'Set a split lunge stance with torso tall and weight balanced.',
-        'Lower under control and drive explosively straight up through the front leg.',
+        'Lower under control and drive explosively straight up switching legs mid-air.',
         'Land softly with the front knee tracking cleanly over the toes.',
       ],
       avoid: 'Letting the front knee collapse inward or pitching the torso forward.',
@@ -325,7 +354,7 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   },
 
   wall_sit_iso_60: {
-    visual: 'wall_sit',
+    defaultVideoUrl: '/exercises/wall_sit_iso_60.mp4',
     pt: {
       focusTag: 'ISOMETRIA ANALGÉSICA PATELAR',
       steps: [
@@ -355,7 +384,7 @@ export function getExerciseGuide(
   const localized = language === 'pt' ? entry.pt : entry.en;
   return {
     slug,
-    visual: entry.visual,
+    defaultVideoUrl: entry.defaultVideoUrl,
     focusTag: localized.focusTag,
     steps: localized.steps,
     avoid: localized.avoid,

@@ -106,7 +106,15 @@ type WorkoutStep =
   | 'complement_block'
   | 'summary';
 
-export const LoturcoWorkoutScreen: React.FC = () => {
+interface LoturcoWorkoutScreenProps {
+  previewStep?: WorkoutStep | null;
+  previewNonce?: number;
+}
+
+export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
+  previewStep,
+  previewNonce,
+}) => {
   const {
     navigate,
     athleteBaseline,
@@ -168,11 +176,15 @@ export const LoturcoWorkoutScreen: React.FC = () => {
   const [activationMobilityDone, setActivationMobilityDone] = useState<boolean>(
     Boolean(initialDraft?.activationMobilityDone)
   );
+  const [activationHipDone, setActivationHipDone] = useState<boolean>(
+    Boolean(initialDraft?.activationHipDone)
+  );
   const [activationSubmaxDone, setActivationSubmaxDone] = useState<boolean>(
     Boolean(initialDraft?.activationSubmaxDone)
   );
-  const [expandedActivation, setExpandedActivation] = useState<'mobility' | 'submax' | null>(() => {
-    if (!initialDraft?.activationMobilityDone) return 'mobility';
+  const [expandedActivation, setExpandedActivation] = useState<'ankle' | 'hip' | 'submax' | null>(() => {
+    if (!initialDraft?.activationMobilityDone) return 'ankle';
+    if (!initialDraft?.activationHipDone) return 'hip';
     if (!initialDraft?.activationSubmaxDone) return 'submax';
     return null;
   });
@@ -259,6 +271,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
       kneePain,
       rest48hConfirmed,
       activationMobilityDone,
+      activationHipDone,
       activationSubmaxDone,
       isRecordingCheckin,
       sessionId,
@@ -281,6 +294,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
     kneePain,
     rest48hConfirmed,
     activationMobilityDone,
+    activationHipDone,
     activationSubmaxDone,
     isRecordingCheckin,
     sessionId,
@@ -297,6 +311,56 @@ export const LoturcoWorkoutScreen: React.FC = () => {
     complementSetsDone,
     isometricSetsDone,
   ]);
+
+  useEffect(() => {
+    if (!previewStep || !previewNonce) return;
+    setInspectedExercise(null);
+    if (previewStep === 'pre_setup') {
+      setStep('pre_setup');
+      return;
+    }
+    if (previewStep === 'neural_activation') {
+      setActivationMobilityDone(false);
+      setActivationHipDone(false);
+      setActivationSubmaxDone(false);
+      setExpandedActivation('ankle');
+      setStep('neural_activation');
+      return;
+    }
+    if (previewStep === 'plan_overview' || previewStep === 'complement_block' || previewStep === 'rest_adjust') {
+      const sampleRef = athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || 38.3;
+      const generated = generateIntelligentWorkoutPlan({
+        catalog,
+        equipmentUsed: 'barbell',
+        kneePainScore: 4,
+        checkinCmjCm: Math.round(sampleRef * 0.939 * 10) / 10,
+        referenceCmjCm: sampleRef,
+        eurRatio: 1.05,
+        weightKg: userProfile.weightKg || 68,
+        calibratedOplKg: 14,
+        oplByEquipment: { barbell: 14 },
+        completedSessionsCount: Math.max(completedSessionsCount, 6),
+        lastComplementSlug: null,
+        activeStrategy,
+        language,
+      });
+      setEquipment('barbell');
+      setKneePain(4);
+      setPlan(generated);
+      setCurrentLoadKg(generated.prescribedOplKg);
+      setCurrentSet(1);
+      setRestRemainingSec(generated.blocks.oplMain?.restSec || 150);
+      setComplementDone(false);
+      setComplementSetsDone(0);
+      setComplementRestSec(0);
+      setIsometricDone(false);
+      setIsometricSetsDone(0);
+      setIsoPhase('ready');
+      setIsoRunning(false);
+      setIsoTimerSec(generated.blocks.kneeIsometric?.reps || 45);
+      setStep(previewStep);
+    }
+  }, [previewStep, previewNonce]);
 
   useEffect(() => {
     let mounted = true;
@@ -1041,7 +1105,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
             </Text>
 
             <View style={styles.activationChecklist}>
-              {/* ── CARD ACORDEÃO 1: MOBILIDADE TORNOZELO + QUADRIL ── */}
+              {/* ── CARD ACORDEÃO 1: MOBILIDADE DE TORNOZELO ── */}
               <View
                 style={[
                   styles.accordionCard,
@@ -1051,7 +1115,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                 <TouchableOpacity
                   style={styles.accordionHeaderRow}
                   onPress={() =>
-                    setExpandedActivation((prev) => (prev === 'mobility' ? null : 'mobility'))
+                    setExpandedActivation((prev) => (prev === 'ankle' ? null : 'ankle'))
                   }
                   activeOpacity={0.82}
                 >
@@ -1064,7 +1128,9 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                       const next = !activationMobilityDone;
                       setActivationMobilityDone(next);
                       if (next) {
-                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
+                        setExpandedActivation(
+                          !activationHipDone ? 'hip' : !activationSubmaxDone ? 'submax' : null
+                        );
                       }
                     }}
                     activeOpacity={0.8}
@@ -1076,30 +1142,27 @@ export const LoturcoWorkoutScreen: React.FC = () => {
 
                   <View style={{ flex: 1 }}>
                     <Text style={styles.planBlockName}>
-                      {isPt
-                        ? 'Mobilidade Tornozelo + Quadril'
-                        : 'Ankle + Hip Mobility Flow'}
+                      {isPt ? 'Mobilidade de Tornozelo' : 'Ankle Dorsiflexion Mobility'}
                     </Text>
                     <Text style={styles.planBlockCue}>
                       {isPt
-                        ? '10 reps fluidas por lado sem impacto'
-                        : '10 smooth reps per side, zero impact'}
+                        ? '10 reps fluidas por lado mantendo o calcanhar no chão'
+                        : '10 smooth reps per side keeping heel flat'}
                     </Text>
                   </View>
 
                   <Text style={styles.planBlockRx}>1×10</Text>
-                  {expandedActivation === 'mobility' ? (
+                  {expandedActivation === 'ankle' ? (
                     <ChevronUp size={16} color="#A1A1AA" />
                   ) : (
                     <ChevronDown size={16} color="#71717A" />
                   )}
                 </TouchableOpacity>
 
-                {expandedActivation === 'mobility' && (
+                {expandedActivation === 'ankle' && (
                   <View style={styles.accordionBody}>
                     <ExerciseGuideBody
-                      slug="ankle_hip_mobility_flow"
-                      demoVideoUrl={getCatalogVideoUrl('ankle_hip_mobility_flow')}
+                      slug="ankle_mobility"
                       language={language}
                       compact
                     />
@@ -1110,7 +1173,9 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                       ]}
                       onPress={() => {
                         setActivationMobilityDone(true);
-                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
+                        setExpandedActivation(
+                          !activationHipDone ? 'hip' : !activationSubmaxDone ? 'submax' : null
+                        );
                       }}
                       activeOpacity={0.84}
                     >
@@ -1118,18 +1183,103 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                       <Text style={styles.accordionDoneBtnText}>
                         {activationMobilityDone
                           ? isPt
-                            ? 'Mobilidade concluída'
-                            : 'Mobility completed'
+                            ? 'Tornozelo concluído'
+                            : 'Ankle mobility completed'
                           : isPt
-                          ? 'Concluir mobilidade e avançar'
-                          : 'Complete mobility & continue'}
+                          ? 'Concluir tornozelo e avançar'
+                          : 'Complete ankle & continue'}
                       </Text>
                     </TouchableOpacity>
                   </View>
                 )}
               </View>
 
-              {/* ── CARD ACORDEÃO 2: SALTOS CMJ SUBMÁXIMOS ── */}
+              {/* ── CARD ACORDEÃO 2: MOBILIDADE DE QUADRIL (90/90) ── */}
+              <View
+                style={[
+                  styles.accordionCard,
+                  activationHipDone && styles.accordionCardDone,
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.accordionHeaderRow}
+                  onPress={() =>
+                    setExpandedActivation((prev) => (prev === 'hip' ? null : 'hip'))
+                  }
+                  activeOpacity={0.82}
+                >
+                  <TouchableOpacity
+                    style={[
+                      styles.activationCheckbox,
+                      activationHipDone && styles.activationCheckboxDone,
+                    ]}
+                    onPress={() => {
+                      const next = !activationHipDone;
+                      setActivationHipDone(next);
+                      if (next) {
+                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
+                      }
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    {activationHipDone && (
+                      <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                    )}
+                  </TouchableOpacity>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.planBlockName}>
+                      {isPt ? 'Mobilidade de Quadril (90/90)' : '90/90 Hip Mobility Switch'}
+                    </Text>
+                    <Text style={styles.planBlockCue}>
+                      {isPt
+                        ? '10 trocas fluidas abrindo o quadril com tronco ereto'
+                        : '10 smooth switches opening both hips upright'}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.planBlockRx}>1×10</Text>
+                  {expandedActivation === 'hip' ? (
+                    <ChevronUp size={16} color="#A1A1AA" />
+                  ) : (
+                    <ChevronDown size={16} color="#71717A" />
+                  )}
+                </TouchableOpacity>
+
+                {expandedActivation === 'hip' && (
+                  <View style={styles.accordionBody}>
+                    <ExerciseGuideBody
+                      slug="hip_mobility"
+                      language={language}
+                      compact
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.accordionDoneBtn,
+                        activationHipDone && styles.doneBtnActive,
+                      ]}
+                      onPress={() => {
+                        setActivationHipDone(true);
+                        setExpandedActivation(!activationSubmaxDone ? 'submax' : null);
+                      }}
+                      activeOpacity={0.84}
+                    >
+                      <Check size={14} color={activationHipDone ? '#34D399' : '#FAFAFA'} />
+                      <Text style={styles.accordionDoneBtnText}>
+                        {activationHipDone
+                          ? isPt
+                            ? 'Quadril concluído'
+                            : 'Hip mobility completed'
+                          : isPt
+                          ? 'Concluir quadril e avançar'
+                          : 'Complete hip & continue'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+
+              {/* ── CARD ACORDEÃO 3: SALTOS CMJ SUBMÁXIMOS ── */}
               <View
                 style={[
                   styles.accordionCard,
@@ -1241,6 +1391,7 @@ export const LoturcoWorkoutScreen: React.FC = () => {
             style={styles.primaryCtaBtn}
             onPress={() => {
               setActivationMobilityDone(true);
+              setActivationHipDone(true);
               setActivationSubmaxDone(true);
               setStep('readiness_check');
             }}
@@ -1731,10 +1882,10 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                   )}`}
                 </Text>
 
-                {/* Player / Guia Biomecânico embutido */}
+                {/* Player 3D Anatômico embutido */}
                 <ExerciseMediaPreview
+                  slug={comp.exercise.slug}
                   demoVideoUrl={comp.exercise.demoVideoUrl}
-                  visual={compGuide.visual}
                   focusTag={compGuide.focusTag}
                   compact
                   language={language}
@@ -1884,8 +2035,8 @@ export const LoturcoWorkoutScreen: React.FC = () => {
                 </Text>
 
                 <ExerciseMediaPreview
+                  slug={iso.exercise.slug}
                   demoVideoUrl={iso.exercise.demoVideoUrl}
-                  visual={isoGuide.visual}
                   focusTag={isoGuide.focusTag}
                   compact
                   language={language}
