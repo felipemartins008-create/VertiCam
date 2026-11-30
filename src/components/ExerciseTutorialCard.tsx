@@ -10,7 +10,7 @@ import {
   Platform,
   Image,
 } from 'react-native';
-import { Play, Pause, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { SupportedLanguage } from '../locales/appTranslations';
 import { ExerciseGuideContent, getExerciseGuide } from '../data/exerciseGuides';
 
@@ -63,8 +63,7 @@ export const ExerciseThumb: React.FC<{
 };
 
 /**
- * Palco 3D Full-Bleed estilo Apple Fitness+ / Whoop:
- * Sem barras grossas em cima nem embaixo — controles em vidro fosco flutuando discretamente nos cantos.
+ * Palco 3D Full-Bleed 100% limpo — sem badges nem controles sobre o vídeo.
  */
 export const ExerciseMediaHero: React.FC<{
   slug?: string;
@@ -77,8 +76,6 @@ export const ExerciseMediaHero: React.FC<{
 }> = ({
   slug,
   demoVideoUrl,
-  tag,
-  tagAccent = 'crimson',
   height = 188,
   language,
   topRightElement,
@@ -88,45 +85,18 @@ export const ExerciseMediaHero: React.FC<{
     demoVideoUrl && demoVideoUrl.trim().length > 0 ? demoVideoUrl.trim() : fallbackUrl;
 
   const [mediaFailed, setMediaFailed] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [slowMo, setSlowMo] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     setMediaFailed(false);
-    setSlowMo(false);
-    setIsPlaying(true);
     const v = videoRef.current;
     if (v) {
-      v.playbackRate = 1.0;
       v.muted = true;
       v.play().catch(() => {});
     }
   }, [resolvedUrl]);
 
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) {
-      v.play().catch(() => {});
-      setIsPlaying(true);
-    } else {
-      v.pause();
-      setIsPlaying(false);
-    }
-  };
-
-  const toggleSlowMo = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    const next = !slowMo;
-    v.playbackRate = next ? 0.5 : 1.0;
-    setSlowMo(next);
-  };
-
   const isImg = Boolean(resolvedUrl && isImageMediaUrl(resolvedUrl));
-  const dotColor =
-    tagAccent === 'emerald' ? '#10B981' : tagAccent === 'neutral' ? '#A1A1AA' : '#DC2626';
 
   return (
     <View style={[styles.heroStage, { height }]}>
@@ -159,40 +129,8 @@ export const ExerciseMediaHero: React.FC<{
         ) : null
       ) : null}
 
-      {/* Pill flutuante superior esquerda (discreta em vidro fosco escuro) */}
-      {tag ? (
-        <View style={styles.floatingTag}>
-          <View style={[styles.floatingDot, { backgroundColor: dotColor }]} />
-          <Text style={styles.floatingTagText}>{tag}</Text>
-        </View>
-      ) : null}
-
-      {/* Elemento opcional superior direito (ex.: botão X do modal) */}
+      {/* Apenas o botão X quando exibido dentro do modal */}
       {topRightElement ? <View style={styles.floatingTopRight}>{topRightElement}</View> : null}
-
-      {/* Controles minimalistas flutuantes inferior direito (0.5× + Pausar) */}
-      {resolvedUrl && !mediaFailed && !isImg && Platform.OS === 'web' && (
-        <View style={styles.floatingControls}>
-          <TouchableOpacity
-            style={[styles.glassPillBtn, slowMo && styles.glassPillBtnActive]}
-            onPress={toggleSlowMo}
-            activeOpacity={0.82}
-          >
-            <Text style={styles.glassPillText}>{slowMo ? '0.5×' : '1×'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.glassIconBtn}
-            onPress={togglePlay}
-            activeOpacity={0.82}
-          >
-            {isPlaying ? (
-              <Pause size={12} color="#FFFFFF" />
-            ) : (
-              <Play size={12} color="#FFFFFF" fill="#FFFFFF" />
-            )}
-          </TouchableOpacity>
-        </View>
-      )}
     </View>
   );
 };
