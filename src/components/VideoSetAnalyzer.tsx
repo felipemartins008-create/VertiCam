@@ -232,16 +232,14 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
     }
   };
 
-  const handleVideoSelected = (event: any, fromNativeCapture = false) => {
+  const handleVideoSelected = (event: any) => {
     const file = event?.target?.files?.[0];
     if (!file) return;
+    if (event?.target) event.target.value = '';
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     const url = URL.createObjectURL(file);
     setVideoUrl(url);
     setVideoName(file.name || 'serie_opl.mp4');
-    if (fromNativeCapture) {
-      setSpeedMode('normal');
-    }
     setErrorMsg(null);
     setSlots([]);
     setShowEditor(false);
@@ -476,7 +474,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         ref={fileInputRef as any}
         type="file"
         accept="video/*"
-        onChange={(e) => handleVideoSelected(e, false)}
+        onChange={handleVideoSelected}
         style={{ display: 'none' }}
       />
       <input
@@ -484,7 +482,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         type="file"
         accept="video/*"
         capture="environment"
-        onChange={(e) => handleVideoSelected(e, true)}
+        onChange={handleVideoSelected}
         style={{ display: 'none' }}
       />
 
@@ -673,6 +671,18 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 
           <View style={{ gap: 10 }}>
             <TouchableOpacity
+              style={styles.openNativeCamBtn}
+              onPress={() => cameraCaptureInputRef.current?.click()}
+              disabled={isSubmitting}
+              activeOpacity={0.82}
+            >
+              <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
+              <Text style={styles.openNativeCamText} numberOfLines={1}>
+                {isPt ? 'Abrir câmera' : 'Open camera'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               style={styles.primaryCta}
               onPress={() => fileInputRef.current?.click()}
               disabled={isSubmitting}
@@ -681,20 +691,6 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
               <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
               <Text style={styles.primaryCtaText} numberOfLines={1}>
                 {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.openNativeCamBtn}
-              onPress={() => cameraCaptureInputRef.current?.click()}
-              disabled={isSubmitting}
-              activeOpacity={0.82}
-            >
-              <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
-              <Text style={styles.openNativeCamText} numberOfLines={1}>
-                {isPt
-                  ? 'Abrir câmera agora (grava em 30/60 fps)'
-                  : 'Open camera now (records 30/60 fps)'}
               </Text>
             </TouchableOpacity>
           </View>

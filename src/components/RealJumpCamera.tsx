@@ -272,7 +272,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     setCameraMode('review');
   };
 
-  const handleVideoFileSelected = (event: any, fromNativeCapture = false) => {
+  const handleVideoFileSelected = (event: any) => {
     const file = event?.target?.files?.[0];
     if (!file) return;
     if (event?.target) event.target.value = '';
@@ -284,9 +284,6 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     const url = URL.createObjectURL(file);
     setRecordedVideoUrl(url);
     setSelectedVideoName(file.name || 'video_salto.mp4');
-    if (fromNativeCapture) {
-      setSpeedMode('normal');
-    }
     setAutoDetectMsg(null);
     setPlaybackFactorOverride(null);
     setVideoZoom(1);
@@ -648,7 +645,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             ref={fileInputRef as any}
             type="file"
             accept="video/*"
-            onChange={(e) => handleVideoFileSelected(e, false)}
+            onChange={handleVideoFileSelected}
             style={{ display: 'none' }}
           />
           <input
@@ -656,7 +653,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             type="file"
             accept="video/*"
             capture="environment"
-            onChange={(e) => handleVideoFileSelected(e, true)}
+            onChange={handleVideoFileSelected}
             style={{ display: 'none' }}
           />
 
@@ -760,6 +757,17 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
 
                 <View style={{ gap: 10 }}>
                   <TouchableOpacity
+                    style={styles.openNativeCamBtn}
+                    onPress={() => cameraCaptureInputRef.current?.click()}
+                    activeOpacity={0.82}
+                  >
+                    <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
+                    <Text style={styles.openNativeCamText} numberOfLines={1}>
+                      {isPt ? 'Abrir câmera' : 'Open camera'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
                     style={styles.cleanUploadBtn}
                     onPress={() => fileInputRef.current?.click()}
                     activeOpacity={0.88}
@@ -769,23 +777,21 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       {copy.importVideoBtn}
                     </Text>
                   </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.openNativeCamBtn}
-                    onPress={() => cameraCaptureInputRef.current?.click()}
-                    activeOpacity={0.82}
-                  >
-                    <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
-                    <Text style={styles.openNativeCamText} numberOfLines={1}>
-                      {isPt
-                        ? 'Abrir câmera agora (grava em 30/60 fps)'
-                        : 'Open camera now (records 30/60 fps)'}
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               </View>
             ) : (
               <>
+                <TouchableOpacity
+                  style={styles.openNativeCamBtn}
+                  onPress={() => cameraCaptureInputRef.current?.click()}
+                  activeOpacity={0.82}
+                >
+                  <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
+                  <Text style={styles.openNativeCamText} numberOfLines={1}>
+                    {isPt ? 'Abrir câmera' : 'Open camera'}
+                  </Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                   style={styles.uploadDropzone}
                   onPress={() => fileInputRef.current?.click()}
@@ -812,19 +818,6 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       {copy.importVideoBtn}
                     </Text>
                   </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.openNativeCamBtn}
-                  onPress={() => cameraCaptureInputRef.current?.click()}
-                  activeOpacity={0.82}
-                >
-                  <Camera size={15} color="#E4E4E7" strokeWidth={2.2} />
-                  <Text style={styles.openNativeCamText} numberOfLines={1}>
-                    {isPt
-                      ? 'Abrir câmera agora (grava em 30/60 fps)'
-                      : 'Open camera now (records 30/60 fps)'}
-                  </Text>
                 </TouchableOpacity>
 
                 <View style={styles.importantNoticeCard}>
