@@ -126,7 +126,6 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   const [footFocus, setFootFocus] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.8 });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraCaptureInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const analysisCancelRef = useRef<boolean>(false);
@@ -469,19 +468,11 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 
   return (
     <View style={styles.wrapper}>
-      {/* Inputs ocultos: galeria (240 fps) + câmera nativa direta (30/60 fps) */}
+      {/* Input oculto para selecionar vídeo 240 fps da galeria */}
       <input
         ref={fileInputRef as any}
         type="file"
         accept="video/*"
-        onChange={handleVideoSelected}
-        style={{ display: 'none' }}
-      />
-      <input
-        ref={cameraCaptureInputRef as any}
-        type="file"
-        accept="video/*"
-        capture="environment"
         onChange={handleVideoSelected}
         style={{ display: 'none' }}
       />
@@ -669,31 +660,17 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             </View>
           </View>
 
-          <View style={{ gap: 10 }}>
-            <TouchableOpacity
-              style={styles.openNativeCamBtn}
-              onPress={() => cameraCaptureInputRef.current?.click()}
-              disabled={isSubmitting}
-              activeOpacity={0.82}
-            >
-              <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
-              <Text style={styles.openNativeCamText} numberOfLines={1}>
-                {isPt ? 'Abrir câmera' : 'Open camera'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.primaryCta}
-              onPress={() => fileInputRef.current?.click()}
-              disabled={isSubmitting}
-              activeOpacity={0.88}
-            >
-              <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
-              <Text style={styles.primaryCtaText} numberOfLines={1}>
-                {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={styles.primaryCta}
+            onPress={() => fileInputRef.current?.click()}
+            disabled={isSubmitting}
+            activeOpacity={0.88}
+          >
+            <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.primaryCtaText} numberOfLines={1}>
+              {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.ghostLinkBtn}

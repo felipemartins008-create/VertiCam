@@ -104,7 +104,6 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const cameraCaptureInputRef = useRef<HTMLInputElement | null>(null);
   const analysisCancelRef = useRef<boolean>(false);
   const autoDetectedSlotsRef = useRef<JumpSlot[]>([]);
   const pendingInitialSeekRef = useRef<number | null>(null);
@@ -640,19 +639,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       ══════════════════════════════════════════════════════════════ */}
       {cameraMode === 'tutorial' && (
         <View style={styles.cleanTutorialContainer}>
-          {/* Input oculto para selecionar vídeo da galeria (240 fps) + input direto da câmera */}
+          {/* Input oculto para selecionar vídeo da galeria (240 fps) */}
           <input
             ref={fileInputRef as any}
             type="file"
             accept="video/*"
-            onChange={handleVideoFileSelected}
-            style={{ display: 'none' }}
-          />
-          <input
-            ref={cameraCaptureInputRef as any}
-            type="file"
-            accept="video/*"
-            capture="environment"
             onChange={handleVideoFileSelected}
             style={{ display: 'none' }}
           />
@@ -755,43 +746,19 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   </View>
                 </View>
 
-                <View style={{ gap: 10 }}>
-                  <TouchableOpacity
-                    style={styles.openNativeCamBtn}
-                    onPress={() => cameraCaptureInputRef.current?.click()}
-                    activeOpacity={0.82}
-                  >
-                    <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
-                    <Text style={styles.openNativeCamText} numberOfLines={1}>
-                      {isPt ? 'Abrir câmera' : 'Open camera'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.cleanUploadBtn}
-                    onPress={() => fileInputRef.current?.click()}
-                    activeOpacity={0.88}
-                  >
-                    <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
-                    <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
-                      {copy.importVideoBtn}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={styles.cleanUploadBtn}
+                  onPress={() => fileInputRef.current?.click()}
+                  activeOpacity={0.88}
+                >
+                  <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.cleanUploadBtnText} numberOfLines={1}>
+                    {copy.importVideoBtn}
+                  </Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <>
-                <TouchableOpacity
-                  style={styles.openNativeCamBtn}
-                  onPress={() => cameraCaptureInputRef.current?.click()}
-                  activeOpacity={0.82}
-                >
-                  <Camera size={16} color="#FAFAFA" strokeWidth={2.2} />
-                  <Text style={styles.openNativeCamText} numberOfLines={1}>
-                    {isPt ? 'Abrir câmera' : 'Open camera'}
-                  </Text>
-                </TouchableOpacity>
-
                 <TouchableOpacity
                   style={styles.uploadDropzone}
                   onPress={() => fileInputRef.current?.click()}
