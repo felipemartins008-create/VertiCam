@@ -166,7 +166,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     if (error === 'model_load_failed') {
       setAutoDetectMsg({
         type: 'error',
-        text: copy.errorAiModel,
+        text: isSingleJump
+          ? isPt
+            ? 'Não foi possível carregar o modelo de IA (verifique a internet). Marque o salto manualmente.'
+            : 'Could not load AI model (check internet). Mark the jump manually below.'
+          : copy.errorAiModel,
       });
       setCameraMode('review');
       return;
@@ -194,7 +198,13 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             ? `Salto calibrado (${fps || 30} fps • ${modeLabel}).`
             : `Jump calibrated (${fps || 30} fps • ${modeLabel}).`
           : fmt(copy.calibratedOk, { count: relevantJumps.length, fps: fps || 30, mode: modeLabel })) +
-        (lowConf ? copy.lowConfSuffix : copy.checkAdjustSuffix),
+        (lowConf
+          ? isSingleJump
+            ? isPt
+              ? ' Pés pouco visíveis no salto — confira os frames.'
+              : ' Feet had low visibility — double-check frames.'
+            : copy.lowConfSuffix
+          : copy.checkAdjustSuffix),
     });
 
     if (relevantJumps.length > 0) {
@@ -834,7 +844,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                     <View style={styles.preAnalysisHeaderRow}>
                       <ActivityIndicator size="small" color={Colors.primary} />
                       <Text style={styles.preAnalysisTitle}>
-                        {fmt(copy.calibratingPct, { pct: analysisProgress })}
+                        {fmt(isSingleJump ? copy.calibratingSinglePct : copy.calibratingPct, {
+                          pct: analysisProgress,
+                        })}
                       </Text>
                     </View>
                     <View style={styles.preAnalysisTrack}>
@@ -907,7 +919,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       {cameraMode === 'analyzing' && (
         <View style={styles.analyzingBox}>
           <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.analyzingTitle}>{copy.detectingTitle}</Text>
+          <Text style={styles.analyzingTitle}>
+            {isSingleJump ? copy.detectingSingleTitle : copy.detectingTitle}
+          </Text>
           <Text style={styles.analyzingSub}>
             {fmt(copy.analyzingFramesPct, { pct: analysisProgress })}
           </Text>

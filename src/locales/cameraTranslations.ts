@@ -20,6 +20,7 @@ export interface CameraDictionary {
     slowMo: string;
     standard: string;
     calibratingPct: string;
+    calibratingSinglePct: string;
     calibratingSub: string;
     confirmCalibrateBtn: string;
     fps240Note: string;
@@ -31,6 +32,7 @@ export interface CameraDictionary {
     fpsTipIphone: string;
     fpsTipAndroid: string;
     detectingTitle: string;
+    detectingSingleTitle: string;
     analyzingFramesPct: string;
     hideAdjustGuide: string;
     showAdjustGuide: string;
@@ -102,6 +104,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Câmera Lenta',
       standard: 'Normal',
       calibratingPct: 'CALIBRANDO OS 3 SALTOS... {{pct}}%',
+      calibratingSinglePct: 'CALIBRANDO O SALTO... {{pct}}%',
       calibratingSub: 'Detectando decolagem e pouso frame a frame antes de abrir a revisão...',
       confirmCalibrateBtn: 'CONFIRMAR E CALIBRAR ({{fps}})',
       fps240Note: '✓ Excelente! 240 fps é o padrão ideal e garante 100% de precisão científica na medição do seu salto. Se o vídeo foi gravado em 240 fps, clique em Confirmar.',
@@ -113,6 +116,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Ajustes ➔ Câmera ➔ Gravar Câmera Lenta ➔ 1080p a 240 fps.',
       fpsTipAndroid: '• Android: Câmera ➔ Mais ➔ Câmera Lenta ➔ selecione 240 fps no topo.',
       detectingTitle: 'Detectando os saltos no vídeo...',
+      detectingSingleTitle: 'Detectando o salto no vídeo...',
       analyzingFramesPct: 'Analisando quadros do vídeo ({{pct}}%)',
       hideAdjustGuide: 'Ocultar guia de ajuste manual',
       showAdjustGuide: 'Como ajustar os frames manualmente?',
@@ -183,6 +187,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Slow-Mo',
       standard: 'Standard',
       calibratingPct: 'CALIBRATING 3 JUMPS... {{pct}}%',
+      calibratingSinglePct: 'CALIBRATING JUMP... {{pct}}%',
       calibratingSub: 'Detecting takeoff and landing frame-by-frame before opening review...',
       confirmCalibrateBtn: 'CONFIRM & CALIBRATE ({{fps}})',
       fps240Note: '✓ Excellent! 240 fps is the gold standard and ensures 100% scientific accuracy. If recorded at 240 fps, tap Confirm.',
@@ -194,6 +199,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Settings ➔ Camera ➔ Record Slo-mo ➔ 1080p at 240 fps.',
       fpsTipAndroid: '• Android: Camera ➔ More ➔ Slow Motion ➔ select 240 fps at top.',
       detectingTitle: 'Detecting jumps in video...',
+      detectingSingleTitle: 'Detecting jump in video...',
       analyzingFramesPct: 'Analyzing video frames ({{pct}}%)',
       hideAdjustGuide: 'Hide manual adjustment guide',
       showAdjustGuide: 'How to adjust frames manually?',
@@ -264,6 +270,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Cámara Lenta',
       standard: 'Normal',
       calibratingPct: 'CALIBRANDO LOS 3 SALTOS... {{pct}}%',
+      calibratingSinglePct: 'CALIBRANDO EL SALTO... {{pct}}%',
       calibratingSub: 'Detectando despegue y aterrizaje cuadro a cuadro...',
       confirmCalibrateBtn: 'CONFIRMAR Y CALIBRAR ({{fps}})',
       fps240Note: '✓ ¡Excelente! 240 fps es el estándar ideal y garantiza 100% de precisión científica. Pulsa Confirmar.',
@@ -275,6 +282,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Ajustes ➔ Cámara ➔ Grabar cámara lenta ➔ 1080p a 240 fps.',
       fpsTipAndroid: '• Android: Cámara ➔ Más ➔ Cámara lenta ➔ selecciona 240 fps.',
       detectingTitle: 'Detectando los saltos en el video...',
+      detectingSingleTitle: 'Detectando el salto en el video...',
       analyzingFramesPct: 'Analizando cuadros ({{pct}}%)',
       hideAdjustGuide: 'Ocultar guía manual',
       showAdjustGuide: '¿Cómo ajustar los cuadros manualmente?',
@@ -345,6 +353,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Slow-Mo',
       standard: 'Standard',
       calibratingPct: 'CALIBRAZIONE 3 SALTI... {{pct}}%',
+      calibratingSinglePct: 'CALIBRAZIONE SALTO... {{pct}}%',
       calibratingSub: 'Rilevamento stacco e atterraggio frame per frame...',
       confirmCalibrateBtn: 'CONFERMA E CALIBRA ({{fps}})',
       fps240Note: '✓ Eccellente! 240 fps garantisce il 100% di precisione scientifica. Clicca su Conferma per continuare.',
@@ -356,6 +365,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Impostazioni ➔ Fotocamera ➔ Slow-Mo ➔ 1080p a 240 fps.',
       fpsTipAndroid: '• Android: Fotocamera ➔ Altro ➔ Slow Motion ➔ seleziona 240 fps.',
       detectingTitle: 'Rilevamento salti nel video...',
+      detectingSingleTitle: 'Rilevamento salto nel video...',
       analyzingFramesPct: 'Analisi fotogrammi ({{pct}}%)',
       hideAdjustGuide: 'Nascondi guida manuale',
       showAdjustGuide: 'Come regolare i frame manualmente?',
@@ -426,6 +436,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Ralenti',
       standard: 'Standard',
       calibratingPct: 'CALIBRATION DES 3 SAUTS... {{pct}}%',
+      calibratingSinglePct: 'CALIBRATION DU SAUT... {{pct}}%',
       calibratingSub: 'Détection décollage et réception image par image...',
       confirmCalibrateBtn: 'CONFIRMER ET CALIBRER ({{fps}})',
       fps240Note: '✓ Excellent ! 240 fps garantit 100% de précision scientifique. Cliquez sur Confirmer.',
@@ -437,6 +448,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone : Réglages ➔ Appareil photo ➔ Ralenti ➔ 1080p à 240 ips.',
       fpsTipAndroid: '• Android : Caméra ➔ Plus ➔ Ralenti ➔ sélectionnez 240 ips.',
       detectingTitle: 'Détection des sauts en cours...',
+      detectingSingleTitle: 'Détection du saut en cours...',
       analyzingFramesPct: 'Analyse des images ({{pct}}%)',
       hideAdjustGuide: 'Masquer le guide manuel',
       showAdjustGuide: 'Comment ajuster les images ?',
@@ -507,6 +519,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Zeitlupe',
       standard: 'Standard',
       calibratingPct: 'KALIBRIERE 3 SPRÜNGE... {{pct}}%',
+      calibratingSinglePct: 'KALIBRIERE SPRUNG... {{pct}}%',
       calibratingSub: 'Erkenne Absprung und Landung Frame für Frame...',
       confirmCalibrateBtn: 'BESTÄTIGEN & KALIBRIEREN ({{fps}})',
       fps240Note: '✓ Perfekt! 240 fps garantiert 100% wissenschaftliche Messgenauigkeit. Klicke auf Bestätigen.',
@@ -518,6 +531,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Einstellungen ➔ Kamera ➔ Zeitlupe ➔ 1080p mit 240 fps.',
       fpsTipAndroid: '• Android: Kamera ➔ Mehr ➔ Zeitlupe ➔ oben 240 fps wählen.',
       detectingTitle: 'Erkenne Sprünge im Video...',
+      detectingSingleTitle: 'Erkenne Sprung im Video...',
       analyzingFramesPct: 'Analysiere Frames ({{pct}}%)',
       hideAdjustGuide: 'Anleitung ausblenden',
       showAdjustGuide: 'Wie stelle ich Frames manuell ein?',
@@ -588,6 +602,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Slow-Mo',
       standard: 'Standard',
       calibratingPct: 'KALIBRACJA 3 SKOKÓW... {{pct}}%',
+      calibratingSinglePct: 'KALIBRACJA SKOKU... {{pct}}%',
       calibratingSub: 'Wykrywanie wybicia i lądowania klatka po klatce...',
       confirmCalibrateBtn: 'POTWIERDŹ I KALIBRUJ ({{fps}})',
       fps240Note: '✓ Świetnie! 240 fps gwarantuje 100% naukowej precyzji. Kliknij Potwierdź.',
@@ -599,6 +614,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Ustawienia ➔ Aparat ➔ Zwolnione tempo ➔ 1080p 240 kl./s.',
       fpsTipAndroid: '• Android: Aparat ➔ Więcej ➔ Zwolnione tempo ➔ wybierz 240 fps.',
       detectingTitle: 'Wykrywanie skoków na wideo...',
+      detectingSingleTitle: 'Wykrywanie skoku na wideo...',
       analyzingFramesPct: 'Analiza klatek ({{pct}}%)',
       hideAdjustGuide: 'Ukryj instrukcję ręczną',
       showAdjustGuide: 'Jak ręcznie ustawić klatki?',
@@ -669,6 +685,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'スロー',
       standard: '標準',
       calibratingPct: '3回のジャンプを校正中... {{pct}}%',
+      calibratingSinglePct: 'ジャンプを校正中... {{pct}}%',
       calibratingSub: '離地と着地を1フレーム単位で検出しています...',
       confirmCalibrateBtn: '確定して校正 ({{fps}})',
       fps240Note: '✓ 最適！240 fpsは100%の科学的精度を保証します。確定を押して進んでください。',
@@ -680,6 +697,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: 設定 ➔ カメラ ➔ スローモーション撮影 ➔ 1080p 240 fps。',
       fpsTipAndroid: '• Android: カメラ ➔ その他 ➔ スローモーション ➔ 上部で240 fpsを選択。',
       detectingTitle: '動画内のジャンプを検出中...',
+      detectingSingleTitle: '動画内のジャンプを検出中...',
       analyzingFramesPct: 'フレーム解析中 ({{pct}}%)',
       hideAdjustGuide: '手動調整ガイドを閉じる',
       showAdjustGuide: 'フレームの手動調整方法は？',
@@ -750,6 +768,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: '슬로모션',
       standard: '일반',
       calibratingPct: '3회 점프 보정 중... {{pct}}%',
+      calibratingSinglePct: '점프 보정 중... {{pct}}%',
       calibratingSub: '프레임 단위로 이륙과 착지를 감지하는 중...',
       confirmCalibrateBtn: '확인 및 보정 ({{fps}})',
       fps240Note: '✓ 완벽합니다! 240 fps는 100% 과학적 정밀도를 보장합니다. 확인을 누르세요.',
@@ -761,6 +780,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: 설정 ➔ 카메라 ➔ 슬로 모션 녹화 ➔ 1080p 240 fps.',
       fpsTipAndroid: '• Android: 카메라 ➔ 더보기 ➔ 슬로 모션 ➔ 상단에서 240 fps 선택.',
       detectingTitle: '영상에서 점프 감지 중...',
+      detectingSingleTitle: '영상에서 점프 감지 중...',
       analyzingFramesPct: '프레임 분석 중 ({{pct}}%)',
       hideAdjustGuide: '수동 조정 가이드 숨기기',
       showAdjustGuide: '프레임을 수동으로 조정하는 방법?',
@@ -831,6 +851,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Ağır Çekim',
       standard: 'Standart',
       calibratingPct: '3 SIÇRAMA KALİBRE EDİLİYOR... %{{pct}}',
+      calibratingSinglePct: 'SIÇRAMA KALİBRE EDİLİYOR... %{{pct}}',
       calibratingSub: 'Kare kare yerden ayrılma ve iniş tespit ediliyor...',
       confirmCalibrateBtn: 'ONAYLA VE KALİBRE ET ({{fps}})',
       fps240Note: '✓ Mükemmel! 240 fps %100 bilimsel hassasiyet sağlar. Devam etmek için Onayla’ya dokun.',
@@ -842,6 +863,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Ayarlar ➔ Kamera ➔ Ağır Çekim ➔ 1080p 240 fps.',
       fpsTipAndroid: '• Android: Kamera ➔ Diğer ➔ Ağır Çekim ➔ üstten 240 fps seç.',
       detectingTitle: 'Videodaki sıçramalar tespit ediliyor...',
+      detectingSingleTitle: 'Videodaki sıçrama tespit ediliyor...',
       analyzingFramesPct: 'Kareler analiz ediliyor (%{{pct}})',
       hideAdjustGuide: 'Manuel ayar rehberini gizle',
       showAdjustGuide: 'Kareler manuel nasıl ayarlanır?',
@@ -912,6 +934,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       slowMo: 'Замедл.',
       standard: 'Обычное',
       calibratingPct: 'КАЛИБРОВКА 3 ПРЫЖКОВ... {{pct}}%',
+      calibratingSinglePct: 'КАЛИБРОВКА ПРЫЖКА... {{pct}}%',
       calibratingSub: 'Покадровый поиск отрыва и приземления...',
       confirmCalibrateBtn: 'ПОДТВЕРДИТЬ И КАЛИБРОВАТЬ ({{fps}})',
       fps240Note: '✓ Отлично! 240 fps обеспечивает 100% научную точность. Нажмите Подтвердить.',
@@ -923,6 +946,7 @@ export const CAMERA_TRANSLATIONS: Record<SupportedLanguage, CameraDictionary> = 
       fpsTipIphone: '• iPhone: Настройки ➔ Камера ➔ Замедленная съёмка ➔ 1080p 240 кадр/с.',
       fpsTipAndroid: '• Android: Камера ➔ Ещё ➔ Замедление ➔ выберите 240 fps.',
       detectingTitle: 'Поиск прыжков на видео...',
+      detectingSingleTitle: 'Поиск прыжка на видео...',
       analyzingFramesPct: 'Анализ кадров ({{pct}}%)',
       hideAdjustGuide: 'Скрыть инструкцию',
       showAdjustGuide: 'Как настроить кадры вручную?',
