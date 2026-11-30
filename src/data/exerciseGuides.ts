@@ -158,22 +158,90 @@ const EXERCISE_GUIDES: Record<string, BilingualGuide> = {
   homemade_jump_squat: {
     defaultVideoUrl: '/exercises/homemade_jump_squat.mp4',
     pt: {
-      focusTag: 'OPL • CASEIRO',
+      focusTag: 'OPL • CONTRAMOVIMENTO',
       steps: [
         'Mochila bem justa nas costas · mãos na cintura',
         'Desça rápido a ~90° e exploda (~20 cm)',
-        'Amorteça macio · pause 2–3s por rep',
+        'Amorteça macio · pause 2–3s no chão por rep',
       ],
       avoid: 'Mochila frouxa balançando nas costas',
     },
     en: {
-      focusTag: 'OPL • HOME',
+      focusTag: 'OPL • COUNTERMOVEMENT',
       steps: [
         'Cinch backpack tight · hands on hips',
         'Fast dip (~90°), explode to ~20 cm',
-        'Soft landing · 2–3s reset per rep',
+        'Soft landing · 2–3s floor reset per rep',
       ],
       avoid: 'Loose backpack bouncing on back',
+    },
+  },
+
+  // Variantes OPL Sem Contramovimento (Squat Jump · Pausa estática 2s a 90°)
+  // Prontas para receber os vídeos editados no Google Flow assim que forem adicionados em public/exercises/
+  barbell_squat_jump_pause: {
+    defaultVideoUrl: '/exercises/barbell_jump_squat.mp4',
+    pt: {
+      focusTag: 'OPL • PAUSA 2S (90°)',
+      steps: [
+        'Barra travada firme no trapézio · desça a ~90°',
+        'Segure 2 segundos imóvel embaixo, sem embalo',
+        'Exploda direto para cima (~20 cm) · pouso macio',
+      ],
+      avoid: 'Fazer um "soco" para baixo antes de saltar',
+    },
+    en: {
+      focusTag: 'OPL • 2S PAUSE (90°)',
+      steps: [
+        'Lock bar tight on traps · descend to ~90°',
+        'Hold completely still for 2s at the bottom',
+        'Explode straight up (~20 cm) · soft landing',
+      ],
+      avoid: 'Dipping downward before takeoff',
+    },
+  },
+
+  dumbbell_squat_jump_pause: {
+    defaultVideoUrl: '/exercises/dumbbell_jump_squat.mp4',
+    pt: {
+      focusTag: 'OPL • PAUSA 2S (90°)',
+      steps: [
+        'Braços estendidos firmes ao lado · desça a ~90°',
+        'Segure 2 segundos imóvel embaixo, sem embalo',
+        'Exploda direto para cima (~20 cm) · pouso macio',
+      ],
+      avoid: 'Balançar halteres ou fazer contramovimento',
+    },
+    en: {
+      focusTag: 'OPL • 2S PAUSE (90°)',
+      steps: [
+        'Arms locked straight at sides · descend to ~90°',
+        'Hold completely still for 2s at the bottom',
+        'Explode straight up (~20 cm) · soft landing',
+      ],
+      avoid: 'Swinging dumbbells or dipping before takeoff',
+    },
+  },
+
+  homemade_squat_jump_pause: {
+    defaultVideoUrl: '/exercises/homemade_jump_squat.mp4',
+    pt: {
+      focusTag: 'OPL • PAUSA 2S (90°)',
+      steps: [
+        'Mochila bem justa nas costas · desça a ~90°',
+        'Segure 2 segundos imóvel embaixo, sem embalo',
+        'Exploda direto para cima (~20 cm) · pouso macio',
+      ],
+      avoid: 'Dar embalo para baixo ou mochila frouxa',
+    },
+    en: {
+      focusTag: 'OPL • 2S PAUSE (90°)',
+      steps: [
+        'Cinch backpack tight · descend to ~90°',
+        'Hold completely still for 2s at the bottom',
+        'Explode straight up (~20 cm) · soft landing',
+      ],
+      avoid: 'Dipping downward or letting backpack bounce',
     },
   },
 

@@ -35,6 +35,7 @@ import {
 } from '../utils/jumpVideoAnalyzer';
 import { LiveRep, LiveSetMeta } from './LiveWorkoutCamera';
 import { ExerciseMediaHero } from './ExerciseTutorialCard';
+import { OplExecutionMode } from '../services/trainingEngine';
 
 interface RepSlot {
   takeoffTime: number | null;
@@ -49,6 +50,9 @@ interface VideoSetAnalyzerProps {
   demoVideoUrl?: string | null;
   targetReps: number;
   prescribedLoadKg: number;
+  targetHeightCm?: number;
+  executionMode?: OplExecutionMode;
+  executionReason?: string;
   foundationMode?: boolean;
   velocityLossCutoffPct?: number;
   onInspectExercise?: () => void;
@@ -70,6 +74,9 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   demoVideoUrl,
   targetReps,
   prescribedLoadKg,
+  targetHeightCm = 20,
+  executionMode = 'sj_pause',
+  executionReason,
   foundationMode = false,
   velocityLossCutoffPct = 10,
   onInspectExercise,
@@ -77,6 +84,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 }) => {
   const { language } = useApp();
   const isPt = language === 'pt';
+  const isSjPause = !foundationMode && executionMode === 'sj_pause';
 
   // Fases: 'ready' (passo a passo + importar) -> 'fps' (confirmar 240 fps + analisar) -> 'summary' (resumo 1-toque + ajuste opcional)
   const [phase, setPhase] = useState<'ready' | 'fps' | 'summary'>('ready');
@@ -218,7 +226,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         speedMode,
         (p) => setProgress(p),
         videoFps,
-        'CMJ',
+        isSjPause ? 'SJ' : 'CMJ',
         maxDetect
       );
 
@@ -441,7 +449,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             <ExerciseMediaHero
               slug={exerciseSlug}
               demoVideoUrl={demoVideoUrl}
-              height={162}
+              height={158}
               language={language}
             />
             <TouchableOpacity
@@ -457,11 +465,15 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 <Text style={styles.rowSub} numberOfLines={1}>
                   {foundationMode
                     ? isPt
-                      ? `${targetReps} saltos · Pause 2–3s no chão`
-                      : `${targetReps} jumps · Pause 2–3s on floor`
+                      ? `${targetReps} saltos livres · Máxima explosão`
+                      : `${targetReps} free jumps · Max explosiveness`
+                    : isSjPause
+                    ? isPt
+                      ? `${prescribedLoadKg} kg · Pausa 2s a 90° · Alvo ~${targetHeightCm} cm`
+                      : `${prescribedLoadKg} kg · 2s pause 90° · ~${targetHeightCm} cm`
                     : isPt
-                    ? `${prescribedLoadKg} kg · ${targetReps} saltos · Alvo ~20 cm`
-                    : `${prescribedLoadKg} kg · ${targetReps} jumps · ~20 cm target`}
+                    ? `${prescribedLoadKg} kg · Contramovimento · Alvo ~${targetHeightCm} cm`
+                    : `${prescribedLoadKg} kg · Countermov. · ~${targetHeightCm} cm`}
                 </Text>
               </View>
               {onInspectExercise && (
@@ -471,6 +483,22 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 </View>
               )}
             </TouchableOpacity>
+            {!foundationMode && executionReason && (
+              <>
+                <View style={styles.fullHairline} />
+                <View style={styles.heroReasonRow}>
+                  <View
+                    style={[
+                      styles.heroReasonDot,
+                      { backgroundColor: isSjPause ? '#FBBF24' : '#34D399' },
+                    ]}
+                  />
+                  <Text style={styles.heroReasonText} numberOfLines={1}>
+                    {executionReason}
+                  </Text>
+                </View>
+              </>
+            )}
           </View>
 
           {/* Card 2: Passo a Passo Apple iOS Inset Grouped (compacto, 1 tela) */}
@@ -500,9 +528,13 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                       : isPt
                       ? `Faça ${targetReps} saltos com ${prescribedLoadKg} kg`
                       : `Do ${targetReps} jumps at ${prescribedLoadKg} kg`,
-                    desc: isPt
-                      ? 'Pause 2–3s no chão entre saltos'
-                      : 'Pause 2–3s between each jump',
+                    desc: isSjPause
+                      ? isPt
+                        ? 'Segure 2s a 90° · salte sem embalo'
+                        : 'Hold 2s at 90° · jump, no dip'
+                      : isPt
+                      ? 'Contramovimento rápido · pause 2–3s'
+                      : 'Fast countermov. · 2–3s reset',
                     spec: `${targetReps}×`,
                   },
                   {
@@ -1138,6 +1170,24 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '600',
     color: '#8E8E93',
+  },
+  heroReasonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  heroReasonDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  heroReasonText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#D4D4D8',
   },
   sectionGroup: {
     gap: 7,

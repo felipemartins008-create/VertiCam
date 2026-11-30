@@ -1338,25 +1338,27 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         }> = [];
 
         if (plan.blocks.oplMain) {
+          const oplGuide = plan.blocks.oplMain.guideSlug || plan.blocks.oplMain.exercise.slug;
+          const isPauseVariant = oplGuide !== plan.blocks.oplMain.exercise.slug;
+          const targetCm = plan.oplTargetHeightCm || 20;
+          const modeTag = plan.oplExecutionTag || (isPt ? 'PAUSA 2S · 90°' : '2S PAUSE · 90°');
           lineupItems.push({
             key: 'opl',
-            slug: plan.blocks.oplMain.exercise.slug,
-            demoVideoUrl: plan.blocks.oplMain.exercise.demoVideoUrl,
+            slug: oplGuide,
+            demoVideoUrl: isPauseVariant ? undefined : plan.blocks.oplMain.exercise.demoVideoUrl,
             roleLabel: plan.foundationMode
               ? isPt
                 ? 'NÚCLEO FUNDAÇÃO'
                 : 'FOUNDATION CORE'
-              : isPt
-              ? 'NÚCLEO OPL'
-              : 'OPL CORE',
+              : `${isPt ? 'NÚCLEO OPL' : 'OPL CORE'} · ${modeTag}`,
             roleColor: '#EF4444',
             name: plan.blocks.oplMain.name,
             subtitle: plan.foundationMode
               ? `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${
-                  isPt ? 'Alvo ~20 cm' : '~20 cm target'
+                  isPt ? `Alvo ~${targetCm} cm` : `~${targetCm} cm target`
                 }`
               : `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${currentLoadKg} kg · ${
-                  isPt ? 'Alvo ~20 cm' : '~20 cm'
+                  isPt ? `Alvo ~${targetCm} cm` : `~${targetCm} cm`
                 }`,
             rxLabel: `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} • ${
               currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
@@ -1570,21 +1572,33 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             key={`${currentSet}-${currentLoadKg}`}
             currentSet={currentSet}
             totalSets={plan.blocks.oplMain.sets}
-            exerciseSlug={plan.blocks.oplMain.exercise.slug}
+            exerciseSlug={plan.blocks.oplMain.guideSlug || plan.blocks.oplMain.exercise.slug}
             exerciseName={plan.blocks.oplMain.name}
-            demoVideoUrl={plan.blocks.oplMain.exercise.demoVideoUrl}
+            demoVideoUrl={
+              plan.blocks.oplMain.guideSlug &&
+              plan.blocks.oplMain.guideSlug !== plan.blocks.oplMain.exercise.slug
+                ? undefined
+                : plan.blocks.oplMain.exercise.demoVideoUrl
+            }
             targetReps={plan.blocks.oplMain.reps}
             prescribedLoadKg={currentLoadKg}
+            targetHeightCm={plan.oplTargetHeightCm || 20}
+            executionMode={plan.oplExecutionMode || 'sj_pause'}
+            executionReason={plan.oplExecutionReason}
             foundationMode={plan.foundationMode}
             velocityLossCutoffPct={plan.velocityLossCutoffPct}
             onInspectExercise={() =>
               setInspectedExercise({
-                slug: plan.blocks.oplMain!.exercise.slug,
+                slug: plan.blocks.oplMain!.guideSlug || plan.blocks.oplMain!.exercise.slug,
                 name: plan.blocks.oplMain!.name,
                 rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${
                   currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
                 } • ${formatClock(plan.blocks.oplMain!.restSec)}`,
-                demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
+                demoVideoUrl:
+                  plan.blocks.oplMain!.guideSlug &&
+                  plan.blocks.oplMain!.guideSlug !== plan.blocks.oplMain!.exercise.slug
+                    ? undefined
+                    : plan.blocks.oplMain!.exercise.demoVideoUrl,
               })
             }
             onSetCompleted={handleOplSetCompleted}
@@ -1628,10 +1642,14 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 style={styles.techniqueLinkBtn}
                 onPress={() =>
                   setInspectedExercise({
-                    slug: plan.blocks.oplMain!.exercise.slug,
+                    slug: plan.blocks.oplMain!.guideSlug || plan.blocks.oplMain!.exercise.slug,
                     name: plan.blocks.oplMain!.name,
                     rxLabel: `${plan.blocks.oplMain!.sets}×${plan.blocks.oplMain!.reps} • ${currentLoadKg} kg`,
-                    demoVideoUrl: plan.blocks.oplMain!.exercise.demoVideoUrl,
+                    demoVideoUrl:
+                      plan.blocks.oplMain!.guideSlug &&
+                      plan.blocks.oplMain!.guideSlug !== plan.blocks.oplMain!.exercise.slug
+                        ? undefined
+                        : plan.blocks.oplMain!.exercise.demoVideoUrl,
                   })
                 }
                 activeOpacity={0.78}

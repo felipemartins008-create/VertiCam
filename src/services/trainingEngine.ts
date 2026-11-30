@@ -10,6 +10,24 @@ export type ExperienceStage = 'beginner' | 'intermediate' | 'advanced';
 export type KneeImpact = 'zero' | 'low' | 'medium' | 'high';
 export type ReadinessZone = 'GREEN' | 'YELLOW' | 'RED';
 export type BlockType = 'activation' | 'opl_main' | 'eur_complement' | 'knee_isometric';
+export type OplExecutionMode = 'sj_pause' | 'cmj_dynamic';
+
+export interface OplExecutionDecision {
+  mode: OplExecutionMode;
+  reasonKey:
+    | 'knee_protection'
+    | 'heavy_strength_strategy'
+    | 'contrast_pape_strategy'
+    | 'velocity_strategy'
+    | 'deload_strategy'
+    | 'beginner_calibration'
+    | 'eur_strength_deficit'
+    | 'eur_elastic_deficit'
+    | 'eur_balanced_session_a'
+    | 'eur_balanced_session_b';
+  shortTag: string;
+  reason: string;
+}
 
 export interface CatalogExercise {
   id?: string;
@@ -30,6 +48,7 @@ export interface CatalogExercise {
 
 export interface PrescribedBlockExercise {
   exercise: CatalogExercise;
+  guideSlug?: string;
   name: string;
   cue: string;
   sets: number;
@@ -55,6 +74,10 @@ export interface GeneratedWorkoutPlan {
   eurProfile: EurProfile;
   stage: ExperienceStage;
   activeStrategy: AdaptiveStrategyCode;
+  oplExecutionMode: OplExecutionMode;
+  oplExecutionTag: string;
+  oplExecutionReason: string;
+  oplTargetHeightCm: number;
   velocityLossCutoffPct: number;
   contrastPairActive: boolean;
   prescribedOplKg: number;
@@ -111,8 +134,20 @@ const EXERCISE_LABELS: Record<string, { pt: [string, string]; en: [string, strin
     en: ['Dumbbell Jump Squat', 'Arms locked at sides. Explosive jump targeting ~20 cm.'],
   },
   homemade_jump_squat: {
-    pt: ['Jump Squat Caseiro', 'Mochila justa nas costas ou garrafas firmes. Salto mirando ~20 cm.'],
-    en: ['Home Loaded Jump Squat', 'Snug backpack or bottles held tight. Explosive jump targeting ~20 cm.'],
+    pt: ['Jump Squat Caseiro', 'Mochila justa nas costas. Contramovimento rápido mirando ~20 cm.'],
+    en: ['Home Loaded Jump Squat', 'Snug backpack. Fast countermovement targeting ~20 cm.'],
+  },
+  barbell_squat_jump_pause: {
+    pt: ['Squat Jump com Barra', 'Segure 2s estático a 90° e exploda para cima sem fazer embalo.'],
+    en: ['Barbell Squat Jump (2s Pause)', 'Hold static 2s at 90° and explode upward with zero countermovement.'],
+  },
+  dumbbell_squat_jump_pause: {
+    pt: ['Squat Jump com Halteres', 'Segure 2s estático a 90° e exploda para cima sem fazer embalo.'],
+    en: ['Dumbbell Squat Jump (2s Pause)', 'Hold static 2s at 90° and explode upward with zero countermovement.'],
+  },
+  homemade_squat_jump_pause: {
+    pt: ['Squat Jump Caseiro', 'Mochila justa nas costas. Segure 2s a 90° e exploda sem embalo.'],
+    en: ['Home Squat Jump (2s Pause)', 'Snug backpack. Hold static 2s at 90° and explode with zero countermovement.'],
   },
   foundation_cmj_free: {
     pt: ['CMJ Livre Máximo', 'Seu peso corporal já está na zona ideal de potência. Salte no máximo!'],
@@ -175,6 +210,153 @@ export function classifyExperienceStage(completedSessionsCount: number): Experie
   if (completedSessionsCount < 6) return 'beginner';
   if (completedSessionsCount < 20) return 'intermediate';
   return 'advanced';
+}
+
+/**
+ * Matriz fisiológica específica (sem prescrição genérica) para definir quando o Bloco Principal OPL
+ * é executado SEM contramovimento (Squat Jump · Pausa 2s a 90°) ou COM contramovimento (Jump Squat dinâmico):
+ *
+ * 1. Proteção do tendão patelar (dor 4–6/10 ou estratégia tendon_rebuild) → SJ Pausa 2s (elimina frenagem excêntrica brusca com carga)
+ * 2. Estratégia adaptativa ativa:
+ *    - opl_heavy_strength → SJ Pausa 2s (força concêntrica pura / RFD saindo do zero)
+ *    - contrast_pape      → SJ Pausa 2s (máximo recrutamento concêntrico antes dos 2 CMJ livres no descanso)
+ *    - opl_light_velocity → CMJ Dinâmico (alta velocidade e aproveitamento do CAE)
+ *    - deload_supercomp   → CMJ Dinâmico (polimento elástico e supercompensação)
+ * 3. Fase de calibração técnica (iniciante, sessões 1–5) → SJ Pausa 2s (padroniza profundidade a 90° e carga ótima)
+ * 4. Perfil biomecânico EUR (opl_standard, sessões ≥ 6):
+ *    - EUR > 1.20 (strength) → SJ Pausa 2s (corrige déficit de força concêntrica pura)
+ *    - EUR < 1.10 (elastic)  → CMJ Dinâmico (ativa ciclo alongamento-encurtamento / retorno elástico)
+ *    - EUR 1.10–1.20 (balanced) → Alternância ondulatória A/B (Par: SJ Pausa 2s · Ímpar: CMJ Dinâmico)
+ */
+export function resolveOplExecutionMode(params: {
+  kneeStatus: 'normal' | 'caution' | 'blocked';
+  activeStrategy: AdaptiveStrategyCode;
+  stage: ExperienceStage;
+  eurProfile: EurProfile;
+  eurRatio: number;
+  completedSessionsCount: number;
+  language: SupportedLanguage;
+}): OplExecutionDecision {
+  const {
+    kneeStatus,
+    activeStrategy,
+    stage,
+    eurProfile,
+    eurRatio,
+    completedSessionsCount,
+    language,
+  } = params;
+  const isPt = language === 'pt';
+  const sjTag = isPt ? 'PAUSA 2S · 90°' : '2S PAUSE · 90°';
+  const cmjTag = isPt ? 'CONTRAMOV.' : 'COUNTERMOV.';
+
+  if (kneeStatus === 'caution' || activeStrategy === 'tendon_rebuild') {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'knee_protection',
+      shortTag: sjTag,
+      reason: isPt
+        ? 'Sem embalo · Reduz tensão no tendão patelar'
+        : 'No countermov. · Lower patellar tendon stress',
+    };
+  }
+
+  if (activeStrategy === 'opl_heavy_strength') {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'heavy_strength_strategy',
+      shortTag: sjTag,
+      reason: isPt
+        ? 'Bloco Força · Potência concêntrica pura'
+        : 'Heavy Strength · Pure concentric force (RFD)',
+    };
+  }
+
+  if (activeStrategy === 'contrast_pape') {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'contrast_pape_strategy',
+      shortTag: sjTag,
+      reason: isPt
+        ? 'Contraste PAPE · Potenciação para CMJ livre'
+        : 'PAPE Contrast · Peak priming before free CMJ',
+    };
+  }
+
+  if (activeStrategy === 'opl_light_velocity') {
+    return {
+      mode: 'cmj_dynamic',
+      reasonKey: 'velocity_strategy',
+      shortTag: cmjTag,
+      reason: isPt
+        ? 'Bloco Velocidade · Foco em CAE e rapidez'
+        : 'Velocity Block · Speed & elastic SSC focus',
+    };
+  }
+
+  if (activeStrategy === 'deload_supercomp') {
+    return {
+      mode: 'cmj_dynamic',
+      reasonKey: 'deload_strategy',
+      shortTag: cmjTag,
+      reason: isPt
+        ? 'Polimento · Foco elástico e supercompensação'
+        : 'Peaking · Elastic speed & supercompensation',
+    };
+  }
+
+  if (stage === 'beginner') {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'beginner_calibration',
+      shortTag: sjTag,
+      reason: isPt
+        ? 'Calibração OPL · Padroniza técnica a 90°'
+        : 'OPL Calibration · Standardizes 90° depth',
+    };
+  }
+
+  if (eurProfile === 'strength') {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'eur_strength_deficit',
+      shortTag: sjTag,
+      reason: isPt
+        ? `EUR ${eurRatio.toFixed(2)} · Corrige déficit concêntrico`
+        : `EUR ${eurRatio.toFixed(2)} · Builds concentric force`,
+    };
+  }
+
+  if (eurProfile === 'elastic') {
+    return {
+      mode: 'cmj_dynamic',
+      reasonKey: 'eur_elastic_deficit',
+      shortTag: cmjTag,
+      reason: isPt
+        ? `EUR ${eurRatio.toFixed(2)} · Ativa retorno elástico (CAE)`
+        : `EUR ${eurRatio.toFixed(2)} · Trains elastic recoil (SSC)`,
+    };
+  }
+
+  if (completedSessionsCount % 2 === 0) {
+    return {
+      mode: 'sj_pause',
+      reasonKey: 'eur_balanced_session_a',
+      shortTag: sjTag,
+      reason: isPt
+        ? 'Sessão A · Foco em força concêntrica pura'
+        : 'Session A · Pure concentric power focus',
+    };
+  }
+
+  return {
+    mode: 'cmj_dynamic',
+    reasonKey: 'eur_balanced_session_b',
+    shortTag: cmjTag,
+    reason: isPt
+      ? 'Sessão B · Transferência elástica (CAE)'
+      : 'Session B · Elastic transfer focus (SSC)',
+  };
 }
 
 export function estimateInitialOplKg(weightKg: number, equipment: EquipmentChoice): number {
@@ -367,6 +549,18 @@ export function generateIntelligentWorkoutPlan(input: {
   const foundationMode = effectiveCmjForCalc < 24 || safeRef < 24;
   const eurProfile = classifyEurProfile(eurRatio || 1.12);
   const stage = classifyExperienceStage(completedSessionsCount);
+  const oplTargetHeightCm = Math.round(
+    (strategyOverrides.targetOplHeightMinCm + strategyOverrides.targetOplHeightMaxCm) / 2
+  );
+  const oplDecision = resolveOplExecutionMode({
+    kneeStatus,
+    activeStrategy,
+    stage,
+    eurProfile,
+    eurRatio: eurRatio || 1.12,
+    completedSessionsCount,
+    language,
+  });
 
   // OPL separado por equipamento (ex: 30 kg de barra nunca vai para a mochila caseira!)
   const equipKey =
@@ -459,6 +653,10 @@ export function generateIntelligentWorkoutPlan(input: {
       eurProfile,
       stage,
       activeStrategy,
+      oplExecutionMode: oplDecision.mode,
+      oplExecutionTag: oplDecision.shortTag,
+      oplExecutionReason: oplDecision.reason,
+      oplTargetHeightCm,
       velocityLossCutoffPct: strategyOverrides.velocityLossCutoffPct,
       contrastPairActive: false,
       prescribedOplKg: 0,
@@ -482,6 +680,15 @@ export function generateIntelligentWorkoutPlan(input: {
       ? 'homemade_jump_squat'
       : 'dumbbell_jump_squat';
 
+  const isSjPauseOpl = !foundationMode && equipmentUsed !== 'none' && oplDecision.mode === 'sj_pause';
+  const oplGuideSlug = isSjPauseOpl
+    ? equipmentUsed === 'barbell'
+      ? 'barbell_squat_jump_pause'
+      : equipmentUsed === 'homemade'
+      ? 'homemade_squat_jump_pause'
+      : 'dumbbell_squat_jump_pause'
+    : oplSlug;
+
   const oplEx = pickBySlug(oplSlug) || safeCatalog.find((e) => e.blockType === 'opl_main')!;
   let oplSets = stage === 'beginner' ? 3 : stage === 'intermediate' ? 4 : 5;
   oplSets = Math.max(2, Math.round(oplSets * strategyOverrides.volumeMultiplier));
@@ -489,9 +696,10 @@ export function generateIntelligentWorkoutPlan(input: {
   if (readinessZone === 'YELLOW') oplSets = Math.max(2, oplSets - 1);
   if (kneeStatus === 'caution') oplSets = Math.max(2, oplSets - 1);
 
-  const oplTxt = getExerciseText(oplEx.slug, language);
+  const oplTxt = getExerciseText(oplGuideSlug, language);
   const oplMain: PrescribedBlockExercise = {
     exercise: oplEx,
+    guideSlug: oplGuideSlug,
     ...oplTxt,
     sets: oplSets,
     reps: oplReps,
@@ -569,6 +777,10 @@ export function generateIntelligentWorkoutPlan(input: {
     eurProfile,
     stage,
     activeStrategy,
+    oplExecutionMode: oplDecision.mode,
+    oplExecutionTag: oplDecision.shortTag,
+    oplExecutionReason: oplDecision.reason,
+    oplTargetHeightCm,
     velocityLossCutoffPct: strategyOverrides.velocityLossCutoffPct,
     contrastPairActive: Boolean(strategyOverrides.contrastPairActive && !foundationMode),
     prescribedOplKg: baseOplKg,
