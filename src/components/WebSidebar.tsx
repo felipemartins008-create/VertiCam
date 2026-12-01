@@ -8,7 +8,7 @@ import {
 import { useApp, ScreenName } from '../context/AppContext';
 import { Colors } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
-import { getLanguageOption, t } from '../services/i18n';
+import { getAppCopy, getAuthPaywallCopy, getLanguageOption } from '../services/i18n';
 
 const SIDEBAR_W = 220;
 const SIDEBAR_COLLAPSED = 64;
@@ -23,7 +23,9 @@ type NavItem = {
 };
 
 export const WebSidebar: React.FC = () => {
-  const { currentScreen, dashboardTab, navigate, setDashboardTab, userProfile, language, setLanguage } = useApp();
+  const { currentScreen, dashboardTab, navigate, setDashboardTab, userProfile, language } = useApp();
+  const appCopy = getAppCopy(language);
+  const positionsCopy = getAuthPaywallCopy(language).activate.positions;
   const [collapsed, setCollapsed] = useState(false);
   const W = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_W;
 
@@ -38,35 +40,35 @@ export const WebSidebar: React.FC = () => {
   const navItems: NavItem[] = [
     {
       id: 'home',
-      label: t('sidebar.home'),
+      label: appCopy.sidebar.home,
       Icon: Home,
       onPress: () => goTab('workouts'),
       isActive: isDash('workouts') && !inJumpFlow && currentScreen !== 'DailyCheckin',
     },
     {
       id: 'checkin',
-      label: t('sidebar.checkin'),
+      label: appCopy.sidebar.checkin,
       Icon: Activity,
       onPress: () => navigate('DailyCheckin'),
       isActive: currentScreen === 'DailyCheckin',
     },
     {
       id: 'treningi',
-      label: t('sidebar.workouts'),
+      label: appCopy.sidebar.workouts,
       Icon: Dumbbell,
       onPress: () => goTab('workouts'),
       isActive: currentScreen === 'WorkoutPlayer',
     },
     {
       id: 'pomiary',
-      label: t('sidebar.evaluations'),
+      label: appCopy.sidebar.evaluations,
       Icon: BarChart2,
       onPress: () => goTab('evaluations'),
       isActive: isDash('evaluations'),
     },
     {
       id: 'wyskok',
-      label: t('sidebar.jumpCamera'),
+      label: appCopy.sidebar.jumpCamera,
       Icon: Camera,
       onPress: () => navigate('CameraIntro'),
       isActive: inJumpFlow,
@@ -76,21 +78,21 @@ export const WebSidebar: React.FC = () => {
   const accountItems: NavItem[] = [
     {
       id: 'profil',
-      label: t('sidebar.profile'),
+      label: appCopy.sidebar.profile,
       Icon: User,
       onPress: () => goTab('profile'),
       isActive: isDash('profile'),
     },
     {
       id: 'lang',
-      label: `${t('profile.languageLabel')}: ${getLanguageOption(language).badge}`,
+      label: `${appCopy.profile.languageLabel}: ${getLanguageOption(language).badge}`,
       Icon: Globe,
       onPress: () => goTab('profile'),
       isActive: false,
     },
     {
       id: 'logout',
-      label: t('sidebar.logout'),
+      label: appCopy.sidebar.logout,
       Icon: LogOut,
       onPress: () => navigate('Welcome'),
       isActive: false,
@@ -136,12 +138,12 @@ export const WebSidebar: React.FC = () => {
   };
 
   const positionLabel: Record<string, string> = {
-    outside: 'Schiacciatore',
-    opposite: 'Opposto',
-    middle: 'Centrale',
-    setter: 'Palleggiatore',
-    libero: 'Libero',
-    beach: 'Beach Volley',
+    outside: positionsCopy.outside,
+    opposite: positionsCopy.opposite,
+    middle: positionsCopy.middle,
+    setter: positionsCopy.setter,
+    libero: positionsCopy.libero,
+    beach: positionsCopy.beach,
   };
 
   return (
@@ -173,7 +175,7 @@ export const WebSidebar: React.FC = () => {
 
       {/* Nav section */}
       <View style={styles.section}>
-        {!collapsed && <Text style={styles.sectionLabel}>{t('sidebar.navigation')}</Text>}
+        {!collapsed && <Text style={styles.sectionLabel}>{appCopy.sidebar.navigation}</Text>}
         {navItems.map(renderItem)}
       </View>
 
@@ -181,7 +183,7 @@ export const WebSidebar: React.FC = () => {
 
       {/* Account section */}
       <View style={styles.section}>
-        {!collapsed && <Text style={styles.sectionLabel}>{t('sidebar.account')}</Text>}
+        {!collapsed && <Text style={styles.sectionLabel}>{appCopy.sidebar.account}</Text>}
         {accountItems.map(renderItem)}
       </View>
 
@@ -197,12 +199,12 @@ export const WebSidebar: React.FC = () => {
         {!collapsed && (
           <View style={{ flex: 1, overflow: 'hidden' }}>
             <Text style={styles.userName} numberOfLines={1}>
-              {userProfile?.fullName || 'Atleta'}
+              {userProfile?.fullName || appCopy.home.athleteFallback}
             </Text>
             <Text style={styles.userSub} numberOfLines={1}>
               {userProfile?.isSubscribed
                 ? '⭐ Premium'
-                : positionLabel[userProfile?.position] || 'Atleta'}
+                : positionLabel[userProfile?.position] || appCopy.home.athleteFallback}
             </Text>
           </View>
         )}

@@ -3,10 +3,11 @@ import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Platform
 import { Dumbbell, TrendingUp, User } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { getAppCopy } from '../services/i18n';
 
 export const BottomNavBar: React.FC = () => {
-  const { dashboardTab, setDashboardTab, navigate, userProfile, jumpHistory, officialEvaluations } = useApp();
+  const { dashboardTab, setDashboardTab, navigate, userProfile, jumpHistory, officialEvaluations, language } = useApp();
+  const tabsCopy = getAppCopy(language).dashboard.tabs;
 
   const isCalibrated = Boolean(
     userProfile.hasCompletedInitialEvaluation ||
@@ -22,17 +23,17 @@ export const BottomNavBar: React.FC = () => {
   const tabs = [
     {
       id: 'workouts' as const,
-      label: t('dashboard.tabs.workouts'),
+      label: tabsCopy.workouts,
       Icon: Dumbbell,
     },
     {
       id: 'evaluations' as const,
-      label: t('dashboard.tabs.evaluations'),
+      label: tabsCopy.evaluations,
       Icon: TrendingUp,
     },
     {
       id: 'profile' as const,
-      label: t('dashboard.tabs.profile'),
+      label: tabsCopy.profile,
       Icon: User,
     },
   ];

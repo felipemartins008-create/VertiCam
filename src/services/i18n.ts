@@ -15,6 +15,10 @@ import {
   AUTH_PAYWALL_TRANSLATIONS,
   AuthPaywallDictionary,
 } from '../locales/authPaywallTranslations';
+import {
+  EVALUATION_EXTRAS_TRANSLATIONS,
+  EvaluationExtrasDictionary,
+} from '../locales/evaluationExtrasTranslations';
 
 export { SUPPORTED_LANGUAGES };
 export type {
@@ -25,6 +29,7 @@ export type {
   CameraDictionary,
   QuizDictionary,
   AuthPaywallDictionary,
+  EvaluationExtrasDictionary,
 };
 
 const VALID_LANG_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
@@ -125,6 +130,12 @@ export function getAuthPaywallCopy(
   lang: SupportedLanguage = activeLanguage
 ): AuthPaywallDictionary {
   return AUTH_PAYWALL_TRANSLATIONS[lang] || AUTH_PAYWALL_TRANSLATIONS.en;
+}
+
+export function getEvaluationExtrasCopy(
+  lang: SupportedLanguage = activeLanguage
+): EvaluationExtrasDictionary {
+  return EVALUATION_EXTRAS_TRANSLATIONS[lang] || EVALUATION_EXTRAS_TRANSLATIONS.en;
 }
 
 export function fmt(template: string, params: Record<string, string | number>): string {

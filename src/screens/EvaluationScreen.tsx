@@ -22,7 +22,7 @@ import {
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
-import { getAppCopy, t } from '../services/i18n';
+import { fmt, getAppCopy, getEvaluationExtrasCopy } from '../services/i18n';
 import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
 import { clearEvalDraft } from '../utils/sessionDraftStorage';
 
@@ -52,6 +52,7 @@ export const EvaluationScreen: React.FC = () => {
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [recalModalOpen, setRecalModalOpen] = useState(false);
   const copy = getAppCopy(language).evaluations;
+  const extras = getEvaluationExtrasCopy(language);
 
   const handleRequestRecalibration = () => {
     setRecalModalOpen(true);
@@ -340,9 +341,7 @@ export const EvaluationScreen: React.FC = () => {
         {isCalibrated && (
           <View style={styles.strategyCard}>
             <View style={styles.strategyHeaderRow}>
-              <Text style={styles.strategyEyebrow}>
-                {language === 'pt' ? 'ESTRATÉGIA ADAPTATIVA ATIVA' : 'ACTIVE ADAPTIVE STRATEGY'}
-              </Text>
+              <Text style={styles.strategyEyebrow}>{extras.strategyEyebrow}</Text>
               <View style={styles.strategyBadge}>
                 <Text style={styles.strategyBadgeText}>
                   {getStrategyDisplayName(activeStrategy, language)}
@@ -350,18 +349,10 @@ export const EvaluationScreen: React.FC = () => {
               </View>
             </View>
             <Text style={styles.strategyHeadline}>
-              {latestAudit
-                ? latestAudit.headline
-                : language === 'pt'
-                ? 'Ciclo calibrado pela sua avaliação oficial'
-                : 'Cycle calibrated from your official evaluation'}
+              {latestAudit ? latestAudit.headline : extras.strategyDefaultHeadline}
             </Text>
             <Text style={styles.strategyBody}>
-              {latestAudit
-                ? latestAudit.explanation
-                : language === 'pt'
-                ? 'O algoritmo monitora cada sessão, perda de velocidade, dor patelar e evolução CMJ/SJ para ajustar a estratégia automaticamente se detectar platô ou fadiga.'
-                : 'The engine monitors every session, velocity loss, patellar pain, and CMJ/SJ trend to automatically adapt strategy if plateau or fatigue occurs.'}
+              {latestAudit ? latestAudit.explanation : extras.strategyDefaultBody}
             </Text>
           </View>
         )}
@@ -379,7 +370,7 @@ export const EvaluationScreen: React.FC = () => {
             <Text style={styles.evalCycleTag}>
               {canEvaluateNow
                 ? copy.unlockedTag
-                : t('evaluations.inDaysTag', { days: daysRemaining })}
+                : fmt(copy.inDaysTag, { days: daysRemaining })}
             </Text>
           </View>
 
@@ -413,7 +404,7 @@ export const EvaluationScreen: React.FC = () => {
                 ? copy.startInitialBtn
                 : canEvaluateNow
                 ? copy.newCameraEvalBtn
-                : t('evaluations.unlockedOnBtn', { date: nextDateLabel })}
+                : fmt(copy.unlockedOnBtn, { date: nextDateLabel })}
             </Text>
           </TouchableOpacity>
 
@@ -425,9 +416,7 @@ export const EvaluationScreen: React.FC = () => {
             >
               <RotateCcw size={12} color="#71717A" />
               <Text style={styles.recalibrateLinkText}>
-                {language === 'pt'
-                  ? 'Algo deu errado? Refazer calibração'
-                  : 'Something went wrong? Redo calibration'}
+                {extras.redoCalibrationLink}
               </Text>
             </TouchableOpacity>
           )}
@@ -446,11 +435,9 @@ export const EvaluationScreen: React.FC = () => {
               </Text>
               <Text style={styles.historyAccordionSub}>
                 {reversedHistory.length > 0
-                  ? reversedHistory.length === 1 && language === 'pt'
-                    ? '1 registro salvo'
-                    : reversedHistory.length === 1 && language === 'en'
-                    ? '1 saved record'
-                    : t('evaluations.savedRecords', { count: reversedHistory.length })
+                  ? reversedHistory.length === 1
+                    ? extras.savedRecordSingular
+                    : fmt(copy.savedRecords, { count: reversedHistory.length })
                   : copy.noRecordsYet}
               </Text>
             </View>
@@ -469,7 +456,7 @@ export const EvaluationScreen: React.FC = () => {
               {reversedHistory.length === 0 ? (
                 <View style={styles.emptyHistoryInline}>
                   <Text style={styles.emptyHistoryDesc}>
-                    {t('evaluations.noHistoryDesc')}
+                    {copy.noHistoryDesc}
                   </Text>
                 </View>
               ) : (
@@ -540,32 +527,22 @@ export const EvaluationScreen: React.FC = () => {
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setRecalModalOpen(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>
-              {language === 'pt' ? 'Refazer Calibração' : 'Redo Calibration'}
-            </Text>
-            <Text style={styles.modalDesc}>
-              {language === 'pt'
-                ? 'Se algo deu errado no vídeo ou na marcação, você pode refazer agora. Isso substitui sua avaliação atual sem contar como uma nova avaliação mensal.'
-                : 'If something went wrong with your video or framing, you can redo it now. This replaces your current evaluation without counting as a new monthly cycle.'}
-            </Text>
+            <Text style={styles.modalTitle}>{extras.redoModalTitle}</Text>
+            <Text style={styles.modalDesc}>{extras.redoModalDesc}</Text>
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setRecalModalOpen(false)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.modalCancelText}>
-                  {language === 'pt' ? 'Cancelar' : 'Cancel'}
-                </Text>
+                <Text style={styles.modalCancelText}>{extras.redoModalCancel}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
                 onPress={handleConfirmRecalibration}
                 activeOpacity={0.85}
               >
-                <Text style={styles.modalConfirmText}>
-                  {language === 'pt' ? 'Refazer Agora' : 'Redo Now'}
-                </Text>
+                <Text style={styles.modalConfirmText}>{extras.redoModalConfirm}</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
