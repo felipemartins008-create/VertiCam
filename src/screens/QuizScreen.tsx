@@ -887,25 +887,36 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         <View
           style={[
             styles.headerBar,
+            !isDesktop && styles.headerBarMobile,
             currentStep === 12 && { justifyContent: 'center' },
             currentStep === 13 && styles.headerBarOffer,
             currentStep === 13 && !isDesktop && styles.headerBarOfferMobile,
           ]}
         >
-          <View style={[styles.headerLeft, currentStep === 12 && { justifyContent: 'center', gap: 0 }]}>
+          <View
+            style={[
+              styles.headerLeft,
+              !isDesktop && styles.headerLeftMobile,
+              currentStep === 12 && { justifyContent: 'center', gap: 0 },
+            ]}
+          >
             {currentStep > 0 && currentStep !== 12 && currentStep !== 13 && (
-              <TouchableOpacity onPress={handleBack} style={styles.headerBackBtn} activeOpacity={0.7}>
-                <ArrowLeft size={18} color="#FFFFFF" />
+              <TouchableOpacity
+                onPress={handleBack}
+                style={[styles.headerBackBtn, !isDesktop && styles.headerBackBtnMobile]}
+                activeOpacity={0.7}
+              >
+                <ArrowLeft size={isDesktop ? 18 : 16} color="#FFFFFF" />
               </TouchableOpacity>
             )}
             <VertiCamLogo
               variant="wordmark"
-              size={currentStep > 0 ? 'xs' : 'small'}
+              size={currentStep === 0 || currentStep === 12 ? 'small' : 'xs'}
             />
           </View>
 
-          {/* Nome da categoria no centro (Estilo BetterMe Steps 1 a 11) */}
-          {currentStep > 0 && currentStep < 12 && (
+          {/* Nome da categoria no centro apenas no Desktop (no Mobile fica abaixo da barra de progresso para evitar sobreposição) */}
+          {isDesktop && currentStep > 0 && currentStep < 12 && (
             <Text style={styles.headerCategoryText} numberOfLines={1}>
               {currentStep <= 3
                 ? 'Profilo & Ruolo'
@@ -949,118 +960,144 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </View>
           )}
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 12 : 8 }}>
-            {currentStep === 13 && (
-              <TouchableOpacity
-                style={[styles.headerOfferCtaBtn, !isDesktop && styles.headerOfferCtaBtnMobile]}
-                activeOpacity={0.85}
-                onPress={handleCheckout}
-              >
-                <Text style={[styles.headerOfferCtaText, !isDesktop && styles.headerOfferCtaTextMobile]}>
-                  {isDesktop ? 'OTTIENI IL MIO PIANO' : 'OTTIENI'}
-                </Text>
-              </TouchableOpacity>
-            )}
+          {currentStep !== 12 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 12 : 6 }}>
+              {currentStep === 13 && (
+                <TouchableOpacity
+                  style={[styles.headerOfferCtaBtn, !isDesktop && styles.headerOfferCtaBtnMobile]}
+                  activeOpacity={0.85}
+                  onPress={handleCheckout}
+                >
+                  <Text style={[styles.headerOfferCtaText, !isDesktop && styles.headerOfferCtaTextMobile]}>
+                    {isDesktop ? 'OTTIENI IL MIO PIANO' : 'OTTIENI'}
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-            {currentStep !== 12 && (
-              <TouchableOpacity
-                style={styles.headerLoginBtn}
-                activeOpacity={0.75}
-                onPress={() => setIsLoginModalVisible(true)}
-              >
-                <Text style={styles.headerLoginText}>Accedi</Text>
-              </TouchableOpacity>
-            )}
+              {(isDesktop || currentStep !== 13) && (
+                <TouchableOpacity
+                  style={[styles.headerLoginBtn, !isDesktop && styles.headerLoginBtnMobile]}
+                  activeOpacity={0.75}
+                  onPress={() => setIsLoginModalVisible(true)}
+                >
+                  <Text style={[styles.headerLoginText, !isDesktop && styles.headerLoginTextMobile]}>
+                    Accedi
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-            {currentStep !== 12 && (
               <TouchableOpacity
-                style={styles.headerMenuBtn}
+                style={[styles.headerMenuBtn, !isDesktop && styles.headerMenuBtnMobile]}
                 activeOpacity={0.7}
                 onPress={() => setIsLoginModalVisible(true)}
               >
-                <Menu size={16} color="#FFFFFF" />
+                <Menu size={isDesktop ? 16 : 15} color="#FFFFFF" />
               </TouchableOpacity>
-            )}
-          </View>
+            </View>
+          )}
         </View>
 
         {/* ── BARRA DE PROGRESSO SEGMENTADA EM 4 ETAPAS (ESTILO BETTERME) ── */}
         {currentStep > 0 && currentStep < 12 && (
-          <View style={styles.segmentedProgressBarContainer}>
-            {/* Segmento 1: Profilo & Ruolo (Steps 1-3) */}
-            <View style={styles.segmentTrack}>
-              <View
-                style={[
-                  styles.segmentFill,
-                  {
-                    width:
-                      currentStep >= 3
-                        ? '100%'
-                        : currentStep === 2
-                        ? '66%'
-                        : currentStep === 1
-                        ? '33%'
-                        : '0%',
-                  },
-                ]}
-              />
+          <>
+            <View
+              style={[
+                styles.segmentedProgressBarContainer,
+                !isDesktop && styles.segmentedProgressBarContainerMobile,
+              ]}
+            >
+              {/* Segmento 1: Profilo & Ruolo (Steps 1-3) */}
+              <View style={styles.segmentTrack}>
+                <View
+                  style={[
+                    styles.segmentFill,
+                    {
+                      width:
+                        currentStep >= 3
+                          ? '100%'
+                          : currentStep === 2
+                          ? '66%'
+                          : currentStep === 1
+                          ? '33%'
+                          : '0%',
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Segmento 2: Obiettivo di Salto (Steps 4-6) */}
+              <View style={styles.segmentTrack}>
+                <View
+                  style={[
+                    styles.segmentFill,
+                    {
+                      width:
+                        currentStep >= 6
+                          ? '100%'
+                          : currentStep === 5
+                          ? '66%'
+                          : currentStep === 4
+                          ? '33%'
+                          : '0%',
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Segmento 3: Metodo & IA (Steps 7-8) */}
+              <View style={styles.segmentTrack}>
+                <View
+                  style={[
+                    styles.segmentFill,
+                    {
+                      width:
+                        currentStep >= 8
+                          ? '100%'
+                          : currentStep === 7
+                          ? '50%'
+                          : '0%',
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Segmento 4: Parametri Biometrici (Steps 9-11) */}
+              <View style={styles.segmentTrack}>
+                <View
+                  style={[
+                    styles.segmentFill,
+                    {
+                      width:
+                        currentStep >= 11
+                          ? '100%'
+                          : currentStep === 10
+                          ? '66%'
+                          : currentStep === 9
+                          ? '33%'
+                          : '0%',
+                    },
+                  ]}
+                />
+              </View>
             </View>
 
-            {/* Segmento 2: Obiettivo di Salto (Steps 4-6) */}
-            <View style={styles.segmentTrack}>
-              <View
-                style={[
-                  styles.segmentFill,
-                  {
-                    width:
-                      currentStep >= 6
-                        ? '100%'
-                        : currentStep === 5
-                        ? '66%'
-                        : currentStep === 4
-                        ? '33%'
-                        : '0%',
-                  },
-                ]}
-              />
-            </View>
-
-            {/* Segmento 3: Metodo & IA (Steps 7-8) */}
-            <View style={styles.segmentTrack}>
-              <View
-                style={[
-                  styles.segmentFill,
-                  {
-                    width:
-                      currentStep >= 8
-                        ? '100%'
-                        : currentStep === 7
-                        ? '50%'
-                        : '0%',
-                  },
-                ]}
-              />
-            </View>
-
-            {/* Segmento 4: Parametri Biometrici (Steps 9-11) */}
-            <View style={styles.segmentTrack}>
-              <View
-                style={[
-                  styles.segmentFill,
-                  {
-                    width:
-                      currentStep >= 11
-                        ? '100%'
-                        : currentStep === 10
-                        ? '66%'
-                        : currentStep === 9
-                        ? '33%'
-                        : '0%',
-                  },
-                ]}
-              />
-            </View>
-          </View>
+            {!isDesktop && (
+              <View style={styles.mobileCategoryBar}>
+                <Text style={styles.mobileCategoryText} numberOfLines={1}>
+                  {currentStep <= 3
+                    ? 'Profilo & Ruolo'
+                    : currentStep <= 6
+                    ? 'Obiettivo di Salto'
+                    : currentStep <= 8
+                    ? 'Metodo & Analisi IA'
+                    : 'Parametri Biometrici'}
+                </Text>
+                <Text style={styles.mobileStepCounterText}>
+                  {currentStep} / 11
+                </Text>
+              </View>
+            )}
+          </>
         )}
       </View>
 
@@ -2813,18 +2850,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 24,
   },
+  headerBarMobile: {
+    height: 52,
+    paddingHorizontal: 14,
+  },
   headerBarOffer: {
     height: 70,
     paddingHorizontal: 20,
   },
   headerBarOfferMobile: {
-    height: 58,
+    height: 56,
     paddingHorizontal: 12,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  headerLeftMobile: {
+    gap: 8,
+    flexShrink: 1,
   },
   headerCategoryText: {
     fontFamily: Fonts.mono,
@@ -2840,6 +2885,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  headerBackBtnMobile: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   betterMeLogoText: {
     fontSize: 24,
@@ -2858,11 +2908,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
   },
+  headerLoginBtnMobile: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
   headerLoginText: {
     color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  headerLoginTextMobile: {
+    fontSize: 12,
   },
   headerMenuBtn: {
     width: 38,
@@ -2873,6 +2931,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
+  },
+  headerMenuBtnMobile: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
 
   // ── MODAL DI ACCESSO RAPIDO ──
@@ -3018,6 +3081,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 6,
     gap: 6,
+  },
+  segmentedProgressBarContainerMobile: {
+    paddingHorizontal: 14,
+    paddingBottom: 6,
+    gap: 5,
+  },
+  mobileCategoryBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 8,
+  },
+  mobileCategoryText: {
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  mobileStepCounterText: {
+    fontFamily: Fonts.mono,
+    color: '#71717A',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   segmentTrack: {
     flex: 1,
