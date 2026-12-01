@@ -34,8 +34,8 @@ if (!proofAssetPath) {
 
 let html = fs.readFileSync(indexPath, 'utf8');
 
-// Set lang to it
-html = html.replace(/<html lang="[^"]*">/, '<html lang="it">');
+// Default lang (synced dynamically on client by i18n.ts to user's detected language)
+html = html.replace(/<html lang="[^"]*">/, '<html lang="en">');
 
 // Lock mobile viewport so iOS Safari never auto-zooms on input focus or rapid taps
 const mobileViewport = '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />';
@@ -45,10 +45,18 @@ if (/<meta name="viewport"[^>]*>/i.test(html)) {
   html = html.replace('</head>', `    ${mobileViewport}\n  </head>`);
 }
 
-// Add VertiCam Design Tokens: Google Fonts (Space Grotesk, Inter, JetBrains Mono), Carbon Black #0A0A0B, anti-zoom mobile rules, LCP preload
+// Add PWA / Apple & Android Home Screen icons + VertiCam Design Tokens
 const preloadTags = [
   '    <meta name="theme-color" content="#0A0A0B" />',
   '    <meta name="color-scheme" content="dark" />',
+  '    <meta name="apple-mobile-web-app-capable" content="yes" />',
+  '    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+  '    <meta name="apple-mobile-web-app-title" content="VertiCam" />',
+  '    <meta name="mobile-web-app-capable" content="yes" />',
+  '    <link rel="manifest" href="/manifest.json" />',
+  '    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
+  '    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />',
+  '    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />',
   '    <link rel="preconnect" href="https://fonts.googleapis.com" />',
   '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
   '    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" />',
