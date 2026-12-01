@@ -10,9 +10,17 @@ import {
 } from '../locales/appTranslations';
 import { FLOWS_TRANSLATIONS, FlowsDictionary } from '../locales/flowsTranslations';
 import { CAMERA_TRANSLATIONS, CameraDictionary } from '../locales/cameraTranslations';
+import { QUIZ_TRANSLATIONS, QuizDictionary } from '../locales/quizTranslations';
 
 export { SUPPORTED_LANGUAGES };
-export type { SupportedLanguage, LanguageOption, AppDictionary, FlowsDictionary, CameraDictionary };
+export type {
+  SupportedLanguage,
+  LanguageOption,
+  AppDictionary,
+  FlowsDictionary,
+  CameraDictionary,
+  QuizDictionary,
+};
 
 const VALID_LANG_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
 
@@ -23,26 +31,66 @@ function isSupportedLanguage(val: string | null | undefined): val is SupportedLa
 type Listener = (lang: SupportedLanguage) => void;
 const listeners: Set<Listener> = new Set();
 
-// 1. Detecção automática de idioma do navegador/dispositivo entre os 11 idiomas suportados
+function syncDocumentLang(lang: SupportedLanguage) {
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.lang = lang;
+  }
+}
+
+// 1. Detecção automática de idioma:
+//    1º ?lang=xx na URL (links de campanha/tráfego)
+//    2º Preferência salva manualmente pelo usuário (localStorage)
+//    3º Lista de idiomas do navegador/dispositivo (navigator.languages -> navigator.language -> Intl locale)
+//    4º Fallback universal em inglês ('en')
 function detectInitialLanguage(): SupportedLanguage {
-  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-    const saved = localStorage.getItem('verticam_lang');
-    if (isSupportedLanguage(saved)) {
-      return saved;
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlLang = params.get('lang')?.toLowerCase().split('-')[0];
+      if (isSupportedLanguage(urlLang)) {
+        return urlLang;
+      }
+    } catch {}
+
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('verticam_lang');
+        if (isSupportedLanguage(saved)) {
+          return saved;
+        }
+      } catch {}
     }
   }
 
-  if (typeof navigator !== 'undefined' && navigator.language) {
-    const base = navigator.language.toLowerCase().split('-')[0];
+  if (typeof navigator !== 'undefined') {
+    const candidates: string[] = [];
+    if (Array.isArray(navigator.languages)) {
+      candidates.push(...navigator.languages);
+    }
+    if (navigator.language) {
+      candidates.push(navigator.language);
+    }
+    for (const raw of candidates) {
+      const base = raw?.toLowerCase().split('-')[0];
+      if (isSupportedLanguage(base)) {
+        return base;
+      }
+    }
+  }
+
+  try {
+    const intlLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+    const base = intlLocale?.toLowerCase().split('-')[0];
     if (isSupportedLanguage(base)) {
       return base;
     }
-  }
+  } catch {}
 
-  return 'pt';
+  return 'en';
 }
 
 let activeLanguage: SupportedLanguage = detectInitialLanguage();
+syncDocumentLang(activeLanguage);
 
 export function getLanguage(): SupportedLanguage {
   return activeLanguage;
@@ -53,15 +101,19 @@ export function getLanguageOption(lang: SupportedLanguage = activeLanguage): Lan
 }
 
 export function getAppCopy(lang: SupportedLanguage = activeLanguage): AppDictionary {
-  return APP_TRANSLATIONS[lang] || APP_TRANSLATIONS.pt;
+  return APP_TRANSLATIONS[lang] || APP_TRANSLATIONS.en;
 }
 
 export function getFlowsCopy(lang: SupportedLanguage = activeLanguage): FlowsDictionary {
-  return FLOWS_TRANSLATIONS[lang] || FLOWS_TRANSLATIONS.pt;
+  return FLOWS_TRANSLATIONS[lang] || FLOWS_TRANSLATIONS.en;
 }
 
 export function getCameraCopy(lang: SupportedLanguage = activeLanguage): CameraDictionary {
-  return CAMERA_TRANSLATIONS[lang] || CAMERA_TRANSLATIONS.pt;
+  return CAMERA_TRANSLATIONS[lang] || CAMERA_TRANSLATIONS.en;
+}
+
+export function getQuizCopy(lang: SupportedLanguage = activeLanguage): QuizDictionary {
+  return QUIZ_TRANSLATIONS[lang] || QUIZ_TRANSLATIONS.en;
 }
 
 export function fmt(template: string, params: Record<string, string | number>): string {
@@ -75,6 +127,7 @@ export function fmt(template: string, params: Record<string, string | number>): 
 export function setLanguage(lang: SupportedLanguage) {
   if (!isSupportedLanguage(lang) || activeLanguage === lang) return;
   activeLanguage = lang;
+  syncDocumentLang(lang);
   if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem('verticam_lang', lang);

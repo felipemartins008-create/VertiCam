@@ -26,6 +26,8 @@ import {
 import { Colors, Fonts, TypeScale, Radii, Buttons } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
 import { createEmbeddedCheckoutSession, getStripeCheckoutUrl, STRIPE_PUBLISHABLE_KEY } from '../config/stripe';
+import { useApp } from '../context/AppContext';
+import { fmt, getQuizCopy } from '../services/i18n';
 
 interface StripeEmbeddedCheckoutModalProps {
   visible: boolean;
@@ -44,6 +46,8 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
   planPrice,
   userEmail,
 }) => {
+  const { language } = useApp();
+  const c = getQuizCopy(language).checkout;
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'paypal'>('card');
@@ -203,34 +207,34 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
   const planInfo = {
     '1_month': {
-      title: 'Piano Mensile',
-      duration: '1 Mese',
+      title: c.plan1Title,
+      duration: c.plan1Duration,
       priceTotal: '€ 19,99',
-      cadence: 'Fatturato mensilmente • Disdici quando vuoi',
+      cadence: c.plan1Cadence,
       savings: null,
       highlight: false,
     },
     '3_months': {
-      title: 'Piano Trimestrale',
-      duration: '3 Mesi',
+      title: c.plan3Title,
+      duration: c.plan3Duration,
       priceTotal: '€ 37,99',
-      cadence: 'Fatturato ogni 3 mesi (€ 12,66/mese)',
-      savings: 'Risparmia il 37%',
+      cadence: c.plan3Cadence,
+      savings: c.plan3Savings,
       highlight: true,
     },
     '6_months': {
-      title: 'Piano Semestrale',
-      duration: '6 Mesi',
+      title: c.plan6Title,
+      duration: c.plan6Duration,
       priceTotal: '€ 59,99',
-      cadence: 'Fatturato ogni 6 mesi (€ 9,99/mese)',
-      savings: '50% di sconto',
+      cadence: c.plan6Cadence,
+      savings: c.plan6Savings,
       highlight: false,
     },
   }[planId] || {
     title: planName,
-    duration: '3 Mesi',
+    duration: c.plan3Duration,
     priceTotal: planPrice,
-    cadence: 'Fatturato periodicamente',
+    cadence: c.plan3Cadence,
     savings: null,
     highlight: false,
   };
@@ -256,7 +260,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       <View style={styles.planOverviewCard}>
         <View style={styles.planHeaderRow}>
           <View>
-            <Text style={styles.planCategoryLabel}>PROGRAMMA SELEZIONATO</Text>
+            <Text style={styles.planCategoryLabel}>{c.selectedProgram}</Text>
             <Text style={styles.planMainTitle}>{planInfo.title}</Text>
           </View>
           {planInfo.savings && (
@@ -277,14 +281,14 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
       {/* Cosa include il programma */}
       <View style={styles.featuresSection}>
-        <Text style={styles.featuresSectionTitle}>COSA INCLUDE IL TUO ACCESSO:</Text>
+        <Text style={styles.featuresSectionTitle}>{c.whatIncludes}</Text>
 
         <View style={styles.featureItemRow}>
           <View style={styles.featureCheckCircle}>
             <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
-            <Text style={styles.featureItemBold}>Misurazione IA del salto:</Text> precisione millimetrica via fotocamera
+            <Text style={styles.featureItemBold}>{c.feat1Bold}</Text> {c.feat1Text}
           </Text>
         </View>
 
@@ -293,7 +297,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
-            <Text style={styles.featureItemBold}>Algoritmo neurale SNC:</Text> autoregolazione del carico su affaticamento
+            <Text style={styles.featureItemBold}>{c.feat2Bold}</Text> {c.feat2Text}
           </Text>
         </View>
 
@@ -302,7 +306,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
-            <Text style={styles.featureItemBold}>Protocollo tendineo:</Text> prevenzione infortuni e tendinopatia rotulea
+            <Text style={styles.featureItemBold}>{c.feat3Bold}</Text> {c.feat3Text}
           </Text>
         </View>
 
@@ -311,7 +315,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
-            <Text style={styles.featureItemBold}>Attivazione istantanea:</Text> accesso immediato all'app post-checkout
+            <Text style={styles.featureItemBold}>{c.feat4Bold}</Text> {c.feat4Text}
           </Text>
         </View>
       </View>
@@ -320,10 +324,10 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       <View style={styles.guaranteeBox}>
         <View style={styles.guaranteeHeader}>
           <RotateCcw size={15} color="#FBBF24" strokeWidth={2.5} />
-          <Text style={styles.guaranteeTitle}>Garanzia 100% Soddisfatti o Rimborsati</Text>
+          <Text style={styles.guaranteeTitle}>{c.guaranteeTitle}</Text>
         </View>
         <Text style={styles.guaranteeText}>
-          Testa VertiCam Pro per 7 giorni. Se non registri un aumento concreto della tua elevazione, ti rimborsiamo l'intero importo senza domande.
+          {c.guaranteeText}
         </Text>
       </View>
 
@@ -331,7 +335,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       <View style={styles.stripeAuditRow}>
         <ShieldCheck size={14} color="#94A3B8" strokeWidth={2} />
         <Text style={styles.stripeAuditText}>
-          Elaborazione certificata PCI-DSS Livello 1 via <Text style={styles.stripeAuditBrand}>stripe</Text>
+          {c.stripeAuditPrefix} <Text style={styles.stripeAuditBrand}>stripe</Text>
         </Text>
       </View>
     </>
@@ -388,12 +392,12 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
           <RotateCcw size={10} color="#E61E2A" strokeWidth={2.5} />
-          <Text style={styles.mobileTrustText}>7gg Garanzia</Text>
+          <Text style={styles.mobileTrustText}>{c.mobileTrustGuarantee}</Text>
         </View>
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
           <ShieldCheck size={10} color="#E61E2A" strokeWidth={2.5} />
-          <Text style={styles.mobileTrustText}>Stripe Sicuro</Text>
+          <Text style={styles.mobileTrustText}>{c.mobileTrustStripe}</Text>
         </View>
       </View>
     </View>
@@ -407,12 +411,10 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         </View>
         <View>
           <Text style={[styles.paymentHeaderTitle, !isDesktop && styles.paymentHeaderTitleMobile]}>
-            {isDesktop ? 'Pagamento Protetto' : 'Metodo di Pagamento'}
+            {isDesktop ? c.paymentTitleDesktop : c.paymentTitleMobile}
           </Text>
           <Text style={styles.paymentHeaderSubtitle}>
-            {isDesktop
-              ? 'Transazione crittografata con standard bancario'
-              : 'Transazione protetta con crittografia bancaria'}
+            {isDesktop ? c.paymentSubDesktop : c.paymentSubMobile}
           </Text>
         </View>
       </View>
@@ -438,7 +440,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             paymentMethod === 'card' && styles.paymentMethodTabTextActive,
           ]}
         >
-          {isDesktop ? 'Carta / Apple & Google Pay' : 'Carta / Apple Pay'}
+          {isDesktop ? c.tabCardDesktop : c.tabCardMobile}
         </Text>
       </TouchableOpacity>
 
@@ -505,14 +507,14 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
               <Text style={styles.paypalBrandTitle}>PayPal Checkout</Text>
             </View>
             <Text style={styles.paypalExplainerText}>
-              Paga in modo rapido e sicuro tramite il tuo conto PayPal, oppure dividi l'importo in 3 rate a tasso zero.
+              {c.paypalExplainer}
             </Text>
           </View>
 
           {/* Prezzo e Riepilogo per PayPal */}
           <View style={styles.paypalOrderSummaryRow}>
             <View>
-              <Text style={styles.paypalOrderLabel}>TOTALE DA CORRISPONDERE</Text>
+              <Text style={styles.paypalOrderLabel}>{c.paypalTotalLabel}</Text>
               <Text style={styles.paypalOrderPlanName}>{planInfo.title}</Text>
             </View>
             <Text style={styles.paypalOrderTotal}>{planInfo.priceTotal}</Text>
@@ -534,7 +536,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
                   <Text style={styles.paypalBtnP2}>P</Text>
                 </View>
                 <Text style={styles.paypalBtnLabel}>
-                  Paga con <Text style={styles.paypalBtnBrand}>PayPal</Text>
+                  {c.paypalPayWith} <Text style={styles.paypalBtnBrand}>PayPal</Text>
                 </Text>
               </View>
             )}
@@ -549,10 +551,10 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
           >
             <View style={styles.installmentBtnContent}>
               <Text style={styles.installmentBtnTitle}>
-                Paga in 3 rate da {installmentAmount}
+                {fmt(c.paypalInstallmentsTitle, { amount: installmentAmount })}
               </Text>
               <Text style={styles.installmentBtnSub}>
-                Senza interessi né costi aggiuntivi con PayPal
+                {c.paypalInstallmentsSub}
               </Text>
             </View>
             <ChevronRight size={18} color="#003087" strokeWidth={2.5} />
@@ -563,19 +565,19 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             <View style={styles.paypalSecurityItem}>
               <ShieldCheck size={16} color="#0079C1" strokeWidth={2.2} />
               <Text style={styles.paypalSecurityItemText}>
-                <Text style={styles.boldDark}>Protezione Acquisti PayPal:</Text> rimborso completo garantito su ordini idonei
+                <Text style={styles.boldDark}>{c.paypalSec1Bold}</Text> {c.paypalSec1Text}
               </Text>
             </View>
             <View style={styles.paypalSecurityItem}>
               <Lock size={16} color="#0079C1" strokeWidth={2.2} />
               <Text style={styles.paypalSecurityItemText}>
-                <Text style={styles.boldDark}>Zero condivisione dati:</Text> i dettagli della tua carta non vengono comunicati al venditore
+                <Text style={styles.boldDark}>{c.paypalSec2Bold}</Text> {c.paypalSec2Text}
               </Text>
             </View>
             <View style={styles.paypalSecurityItem}>
               <Sparkles size={16} color="#0079C1" strokeWidth={2.2} />
               <Text style={styles.paypalSecurityItemText}>
-                <Text style={styles.boldDark}>Sblocco Immediato:</Text> accesso immediato all'app e ai test del salto post-acquisto
+                <Text style={styles.boldDark}>{c.paypalSec3Bold}</Text> {c.paypalSec3Text}
               </Text>
             </View>
           </View>
@@ -585,24 +587,26 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
           {loading && (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#E61E2A" />
-              <Text style={styles.loadingMainText}>Connessione sicura a Stripe...</Text>
-              <Text style={styles.loadingSubText}>Inizializzazione del gateway bancario crittografato</Text>
+              <Text style={styles.loadingMainText}>{c.loadingMain}</Text>
+              <Text style={styles.loadingSubText}>{c.loadingSub}</Text>
             </View>
           )}
 
           {errorMessage && (
             <View style={styles.errorBox}>
               <AlertCircle size={28} color="#D97706" style={{ marginBottom: 10 }} />
-              <Text style={styles.errorBoxTitle}>Completa l'acquisto in sicurezza</Text>
+              <Text style={styles.errorBoxTitle}>{c.errorTitle}</Text>
               <Text style={styles.errorBoxText}>
-                Fai clic sul pulsante qui sotto per aprire il modulo di pagamento protetto ufficiale di Stripe:
+                {c.errorText}
               </Text>
               <TouchableOpacity
                 style={styles.errorFallbackBtn}
                 onPress={handleFallbackDirectCheckout}
                 activeOpacity={0.88}
               >
-                <Text style={styles.errorFallbackBtnText}>Vai al Pagamento Sicuro ({planInfo.priceTotal})</Text>
+                <Text style={styles.errorFallbackBtnText}>
+                  {fmt(c.errorBtn, { price: planInfo.priceTotal })}
+                </Text>
                 <ExternalLink size={15} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
@@ -625,7 +629,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       <View style={styles.paymentFooterNote}>
         <Lock size={12} color="#94A3B8" />
         <Text style={styles.paymentFooterText}>
-          I tuoi dati finanziari sono inviati direttamente a Stripe tramite crittografia TLS 1.3 e non vengono mai memorizzati sui nostri server.
+          {c.footerTls}
         </Text>
       </View>
     </>

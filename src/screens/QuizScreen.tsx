@@ -13,6 +13,7 @@ import {
   Platform,
   Linking,
   Modal,
+  Pressable,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
@@ -27,7 +28,7 @@ import {
   Star,
   Award,
   HelpCircle,
-  Menu,
+  Globe,
   CheckCircle2,
   Zap,
   TrendingUp,
@@ -52,6 +53,13 @@ import { Colors, Fonts, TypeScale, Radii, Buttons, Media } from '../theme/colors
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
 import { AuthService } from '../services/supabase';
+import {
+  fmt,
+  getLanguageOption,
+  getQuizCopy,
+  SUPPORTED_LANGUAGES,
+  SupportedLanguage,
+} from '../services/i18n';
 import { VolleyballPosition } from '../types';
 import { estimateStandingReach } from '../utils/jumpPhysics';
 
@@ -77,7 +85,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   previewNonce,
   forceMobile = false,
 }) => {
-  const { userProfile, updateProfile, navigate, setSubscribed, reloadUserData } = useApp();
+  const {
+    userProfile,
+    updateProfile,
+    navigate,
+    setSubscribed,
+    reloadUserData,
+    language,
+    setLanguage,
+  } = useApp();
+  const q = getQuizCopy(language);
+  const activeLangOption = getLanguageOption(language);
   const { width } = useWindowDimensions();
   const isDesktop = !forceMobile && width >= 768;
 
@@ -283,11 +301,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [selectedPlan, setSelectedPlan] = useState<'1_month' | '3_months' | '6_months'>('3_months');
   const [isCheckoutModalVisible, setIsCheckoutModalVisible] = useState<boolean>(false);
   const [isLoginModalVisible, setIsLoginModalVisible] = useState<boolean>(false);
+  const [isLangModalVisible, setIsLangModalVisible] = useState<boolean>(false);
   const [loginEmail, setLoginEmail] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [showLoginPassword, setShowLoginPassword] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
+
+  const handleSelectLanguage = (code: SupportedLanguage) => {
+    setLanguage(code);
+    setIsLangModalVisible(false);
+  };
 
   const handleDirectLogin = async () => {
     setLoginError(null);
@@ -295,12 +319,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const passTrimmed = loginPassword.trim();
 
     if (!emailTrimmed) {
-      setLoginError('Inserisci il tuo indirizzo email.');
+      setLoginError(q.login.errEmail);
       return;
     }
 
     if (!passTrimmed) {
-      setLoginError('Inserisci la tua password.');
+      setLoginError(q.login.errPassword);
       return;
     }
 
@@ -321,11 +345,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return;
       } else {
         setLoginLoading(false);
-        setLoginError(authResult.error || 'Email o password non corretti. Verifica le credenziali.');
+        setLoginError(authResult.error || q.login.errInvalid);
       }
     } catch (err: any) {
       setLoginLoading(false);
-      setLoginError(err?.message || 'Errore di connessione. Riprova.');
+      setLoginError(err?.message || q.login.errConnection);
     }
   };
 
@@ -350,13 +374,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   // Countdown timer per offerta (Step 13 - 09:41 stile BetterMe)
   const [secondsRemaining, setSecondsRemaining] = useState<number>(581);
 
-  const analysisSteps = [
-    'Creazione del tuo piano di salto personalizzato...',
-    'Analisi dei parametri biometrici e rapporto peso-potenza...',
-    'Calibrazione della curva di forza elastica e reattività...',
-    'Calcolo del volume balistico per la protezione tendinea...',
-    'Finalizzazione del programma e della stima di salto...',
-  ];
+  const analysisSteps = q.step12.analysisSteps;
 
   // Loader automatico per Step 12 (Progresso fluido stile BetterMe)
   useEffect(() => {
@@ -473,69 +491,53 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   // ── CALCOLO DINAMICO DEL TEMPO PER STEP 5 IN BASE AL TARGET GAIN (MAX 4 MESI A 60 CM) ──
   const getTimelineData = (gainCm: number) => {
     let weeksCount = 7;
-    let weeksRange = '6–8 settimane';
-    let monthsHighlight = '2 MESI';
+    let bucket = q.step5.timelines.w2;
     let daysToAdd = 49;
-    let phaseBadge = 'Trasformazione Balistica';
 
     if (gainCm <= 0) {
       weeksCount = 3;
-      weeksRange = '2–3 settimane';
-      monthsHighlight = '3 SETTIMANE';
+      bucket = q.step5.timelines.w0;
       daysToAdd = 20;
-      phaseBadge = 'Consolidamento Reattività';
     } else if (gainCm <= 9) {
       weeksCount = 4;
-      weeksRange = '3–4 settimane';
-      monthsHighlight = '1 MESE';
+      bucket = q.step5.timelines.w1;
       daysToAdd = 28;
-      phaseBadge = 'Adattamento Neurale Rapido';
     } else if (gainCm <= 19) {
       weeksCount = 7;
-      weeksRange = '6–8 settimane';
-      monthsHighlight = '2 MESI';
+      bucket = q.step5.timelines.w2;
       daysToAdd = 49;
-      phaseBadge = 'Trasformazione Balistica';
     } else if (gainCm <= 29) {
       weeksCount = 10;
-      weeksRange = '9–10 settimane';
-      monthsHighlight = '2,5 MESI';
+      bucket = q.step5.timelines.w3;
       daysToAdd = 68;
-      phaseBadge = 'Forza Reattiva & Riflessa';
     } else if (gainCm <= 39) {
       weeksCount = 12;
-      weeksRange = '11–12 settimane';
-      monthsHighlight = '3 MESI';
+      bucket = q.step5.timelines.w4;
       daysToAdd = 82;
-      phaseBadge = 'Forza Esplosiva & Stacco';
     } else if (gainCm <= 49) {
       weeksCount = 14;
-      weeksRange = '13–14 settimane';
-      monthsHighlight = '3,5 MESI';
+      bucket = q.step5.timelines.w5;
       daysToAdd = 96;
-      phaseBadge = 'Sviluppo Balistico Avanzato';
     } else {
-      // 50 a 60 cm: MASSIMO 4 MESI!
       weeksCount = 16;
-      weeksRange = '16 settimane';
-      monthsHighlight = '4 MESI';
+      bucket = q.step5.timelines.w6;
       daysToAdd = 118;
-      phaseBadge = 'Protocollo d\'Élite (4 Mesi)';
     }
 
     const targetDate = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000);
-    const monthsIt = [
-      'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
-      'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'
-    ];
-    const dateFormatted = `${targetDate.getDate()} ${monthsIt[targetDate.getMonth()]} ${targetDate.getFullYear()}`;
+    const monthName = q.step5.months[targetDate.getMonth()] || '';
+    const dateFormatted =
+      language === 'ja' || language === 'ko'
+        ? `${targetDate.getFullYear()} ${monthName} ${targetDate.getDate()}`
+        : language === 'en'
+        ? `${monthName} ${targetDate.getDate()}, ${targetDate.getFullYear()}`
+        : `${targetDate.getDate()} ${monthName} ${targetDate.getFullYear()}`;
 
     return {
       weeksCount,
-      weeksRange,
-      monthsHighlight,
+      weeksRange: bucket.weeksRange,
+      monthsHighlight: bucket.monthsHighlight,
       daysToAdd,
-      phaseBadge,
       dateFormatted,
     };
   };
@@ -545,64 +547,65 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const proofAthlete = gender === 'female'
     ? {
         name: 'Martina Riva',
-        role: 'Schiacciatrice • 24 anni',
+        role: q.step5.femaleAthleteRole,
         beforeJump: 32,
         gain: targetGainCm > 0 ? targetGainCm : 15,
         afterJump: 32 + (targetGainCm > 0 ? targetGainCm : 15),
         image: require('../../assets/proof-jump-female.png'),
-        quote: `Ho aggiunto esattamente +${targetGainCm > 0 ? targetGainCm : 15} cm al mio stacco in ${timelineData.weeksCount} settimane. Ora supero il muro avversario con totale sicurezza!`,
       }
     : {
         name: 'Marco Ferri',
-        role: 'Schiacciatore • 26 anni',
+        role: q.step5.maleAthleteRole,
         beforeJump: 31,
         gain: targetGainCm > 0 ? targetGainCm : 15,
         afterJump: 31 + (targetGainCm > 0 ? targetGainCm : 15),
         image: require('../../assets/proof-jump-male.png'),
-        quote: `Con VertiCam ho aggiunto esattamente +${targetGainCm > 0 ? targetGainCm : 15} cm al mio salto in ${timelineData.weeksCount} settimane. Lo stacco in rincorsa è decollato!`,
       };
 
   // Data obiettivo calcolata dinamicamente
   const projectedTargetDate = timelineData.dateFormatted;
 
   // 5 Telefoni Mockup Showcase (Cosa include il tuo piano - Stile VertiCam)
-  const showcaseFeatures = [
-    {
-      image: require('../../assets/feature-phone-1.png'),
-      title: 'Tracciamento Ottico IA & Impulso',
-      subtitle: 'Visione Artificiale',
-      isHighlight: false,
-    },
-    {
-      image: require('../../assets/feature-phone-2.png'),
-      title: 'Risposta Neurale in Tempo Reale',
-      subtitle: 'Tecnologia Neurale',
-      isHighlight: true,
-    },
-    {
-      image: require('../../assets/feature-phone-3.png'),
-      title: 'Ottimizzazione e Allenamento',
-      subtitle: 'Pliometria e Forza',
-      isHighlight: false,
-    },
-    {
-      image: require('../../assets/feature-phone-4.png'),
-      title: 'Video Guidati & Feedback Istantaneo',
-      subtitle: 'Interattivo',
-      isHighlight: false,
-    },
-    {
-      image: require('../../assets/feature-phone-5.png'),
-      title: 'Recupero & Salute Tendinea',
-      subtitle: 'Prevenzione Infortuni',
-      isHighlight: false,
-    },
-  ];
+  const showcaseFeatures = React.useMemo(
+    () => [
+      {
+        image: require('../../assets/feature-phone-1.png'),
+        title: q.step13.showcase[0].title,
+        subtitle: q.step13.showcase[0].subtitle,
+        isHighlight: false,
+      },
+      {
+        image: require('../../assets/feature-phone-2.png'),
+        title: q.step13.showcase[1].title,
+        subtitle: q.step13.showcase[1].subtitle,
+        isHighlight: true,
+      },
+      {
+        image: require('../../assets/feature-phone-3.png'),
+        title: q.step13.showcase[2].title,
+        subtitle: q.step13.showcase[2].subtitle,
+        isHighlight: false,
+      },
+      {
+        image: require('../../assets/feature-phone-4.png'),
+        title: q.step13.showcase[3].title,
+        subtitle: q.step13.showcase[3].subtitle,
+        isHighlight: false,
+      },
+      {
+        image: require('../../assets/feature-phone-5.png'),
+        title: q.step13.showcase[4].title,
+        subtitle: q.step13.showcase[4].subtitle,
+        isHighlight: false,
+      },
+    ],
+    [language]
+  );
 
   // Triplicar lista para efeito infinito contínuo e suave (looping) no mobile
   const loopedShowcaseFeatures = React.useMemo(() => {
     return [...showcaseFeatures, ...showcaseFeatures, ...showcaseFeatures];
-  }, []);
+  }, [showcaseFeatures]);
 
   const showcaseScrollRef = React.useRef<ScrollView>(null);
   const currentShowcaseIndexRef = React.useRef<number>(5);
@@ -740,22 +743,22 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const femaleAgeCards: BetterMeCardOption[] = [
     {
       id: 'under_25',
-      pillTitle: 'Età: <25',
+      pillTitle: `${q.step2.agePrefix} <25`,
       imageSource: require('../../assets/age-18-29.webp'),
     },
     {
       id: '25-35',
-      pillTitle: 'Età: 25–35',
+      pillTitle: `${q.step2.agePrefix} 25–35`,
       imageSource: require('../../assets/age-30-39.webp'),
     },
     {
       id: '35-45',
-      pillTitle: 'Età: 35–45',
+      pillTitle: `${q.step2.agePrefix} 35–45`,
       imageSource: require('../../assets/age-40-49.webp'),
     },
     {
       id: '45+',
-      pillTitle: 'Età: 45+',
+      pillTitle: `${q.step2.agePrefix} 45+`,
       imageSource: require('../../assets/age-50plus.webp'),
     },
   ];
@@ -763,22 +766,22 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const maleAgeCards: BetterMeCardOption[] = [
     {
       id: 'under_25',
-      pillTitle: 'Età: <25',
+      pillTitle: `${q.step2.agePrefix} <25`,
       imageSource: require('../../assets/male-18-29.webp'),
     },
     {
       id: '25-35',
-      pillTitle: 'Età: 25–35',
+      pillTitle: `${q.step2.agePrefix} 25–35`,
       imageSource: require('../../assets/male-30-39.webp'),
     },
     {
       id: '35-45',
-      pillTitle: 'Età: 35–45',
+      pillTitle: `${q.step2.agePrefix} 35–45`,
       imageSource: require('../../assets/male-40-49.webp'),
     },
     {
       id: '45+',
-      pillTitle: 'Età: 45+',
+      pillTitle: `${q.step2.agePrefix} 45+`,
       imageSource: require('../../assets/male-50plus.webp'),
     },
   ];
@@ -908,12 +911,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           {isDesktop && currentStep > 0 && currentStep < 12 && (
             <Text style={styles.headerCategoryText} numberOfLines={1}>
               {currentStep <= 3
-                ? 'Profilo & Ruolo'
+                ? q.header.categories.profile
                 : currentStep <= 6
-                ? 'Obiettivo di Salto'
+                ? q.header.categories.goal
                 : currentStep <= 8
-                ? 'Metodo & Analisi IA'
-                : 'Parametri Biometrici'}
+                ? q.header.categories.method
+                : q.header.categories.biometrics}
             </Text>
           )}
 
@@ -921,7 +924,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           {currentStep === 13 && (
             <View style={[styles.headerOfferTimerBox, !isDesktop && styles.headerOfferTimerBoxMobile]}>
               {isDesktop ? (
-                <Text style={styles.headerOfferTimerLabel}>Lo sconto è riservato per:</Text>
+                <Text style={styles.headerOfferTimerLabel}>{q.header.offerTimerLabel}</Text>
               ) : (
                 <Flame size={13} color="#FF9100" />
               )}
@@ -931,7 +934,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     {countdownMins}
                   </Text>
                   <Text style={[styles.betterMeTimerUnitText, !isDesktop && styles.betterMeTimerUnitTextMobile]}>
-                    minuti
+                    {q.header.minutes}
                   </Text>
                 </View>
 
@@ -942,7 +945,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     {countdownSecs}
                   </Text>
                   <Text style={[styles.betterMeTimerUnitText, !isDesktop && styles.betterMeTimerUnitTextMobile]}>
-                    secondi
+                    {q.header.seconds}
                   </Text>
                 </View>
               </View>
@@ -950,7 +953,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           )}
 
           {currentStep !== 12 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 12 : 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 10 : 6 }}>
               {currentStep === 13 && (
                 <TouchableOpacity
                   style={[styles.headerOfferCtaBtn, !isDesktop && styles.headerOfferCtaBtnMobile]}
@@ -958,7 +961,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   onPress={handleCheckout}
                 >
                   <Text style={[styles.headerOfferCtaText, !isDesktop && styles.headerOfferCtaTextMobile]}>
-                    {isDesktop ? 'OTTIENI IL MIO PIANO' : 'OTTIENI'}
+                    {isDesktop ? q.header.offerCtaDesktop : q.header.offerCtaMobile}
                   </Text>
                 </TouchableOpacity>
               )}
@@ -970,17 +973,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   onPress={() => setIsLoginModalVisible(true)}
                 >
                   <Text style={[styles.headerLoginText, !isDesktop && styles.headerLoginTextMobile]}>
-                    Accedi
+                    {q.header.login}
                   </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={[styles.headerMenuBtn, !isDesktop && styles.headerMenuBtnMobile]}
-                activeOpacity={0.7}
-                onPress={() => setIsLoginModalVisible(true)}
+                style={[styles.headerLangBtn, !isDesktop && styles.headerLangBtnMobile]}
+                activeOpacity={0.75}
+                onPress={() => setIsLangModalVisible(true)}
+                accessibilityLabel={q.header.selectLanguageTitle}
               >
-                <Menu size={isDesktop ? 16 : 15} color="#FFFFFF" />
+                <Globe size={isDesktop ? 14 : 13} color="#FFFFFF" />
+                <Text style={styles.headerLangBtnText}>{activeLangOption.badge}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -1074,12 +1079,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.mobileCategoryBar}>
                 <Text style={styles.mobileCategoryText} numberOfLines={1}>
                   {currentStep <= 3
-                    ? 'Profilo & Ruolo'
+                    ? q.header.categories.profile
                     : currentStep <= 6
-                    ? 'Obiettivo di Salto'
+                    ? q.header.categories.goal
                     : currentStep <= 8
-                    ? 'Metodo & Analisi IA'
-                    : 'Parametri Biometrici'}
+                    ? q.header.categories.method
+                    : q.header.categories.biometrics}
                 </Text>
                 <Text style={styles.mobileStepCounterText}>
                   {currentStep} / 11
@@ -1106,12 +1111,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           <View style={styles.stepContainer}>
             <View style={styles.aiBadge}>
               <Zap size={13} color={Colors.primary} fill={Colors.primary} />
-              <Text style={styles.aiBadgeText}>POTENZIATO DA TECNOLOGIA & IA</Text>
+              <Text style={styles.aiBadgeText}>{q.step0.aiBadge}</Text>
             </View>
 
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Piano di Allenamento Salto & Elevazione</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step0.title}</Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Rispondi al test per personalizzare il tuo programma di allenamento
+              {q.step0.subtitle}
             </Text>
 
             <View style={[styles.proofImageCard, !isDesktop && styles.proofImageCardMobile]}>
@@ -1132,14 +1137,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               activeOpacity={0.88}
               onPress={() => setCurrentStep(1)}
             >
-              <Text style={styles.startPillButtonText}>INIZIA</Text>
+              <Text style={styles.startPillButtonText}>{q.step0.cta}</Text>
               <View style={styles.startArrowCircle}>
                 <ChevronRight size={16} color="#FFFFFF" strokeWidth={3} />
               </View>
             </TouchableOpacity>
 
             <Text style={styles.startFootnote}>
-              ⏱ Richiede solo 2 minuti • Basato su biomeccanica applicata
+              {q.step0.footnote}
             </Text>
           </View>
         )}
@@ -1149,19 +1154,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 1 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo sesso biologico?</Text>
-            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>I tendini e la risposta neuromuscolare hanno adattamenti specifici</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step1.title}</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>{q.step1.subtitle}</Text>
 
             {renderBetterMeCards(
               [
                 {
                   id: 'female',
-                  pillTitle: 'Donna',
+                  pillTitle: q.step1.female,
                   imageSource: require('../../assets/age-18-29.webp'),
                 },
                 {
                   id: 'male',
-                  pillTitle: 'Uomo',
+                  pillTitle: q.step1.male,
                   imageSource: require('../../assets/male-18-29.webp'),
                 },
               ],
@@ -1179,8 +1184,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 2 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è la tua età?</Text>
-            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>L'elasticità tendinea e i tempi di recupero cambiano con l'età</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step2.title}</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>{q.step2.subtitle}</Text>
 
             {renderBetterMeCards(
               gender === 'male' ? maleAgeCards : femaleAgeCards,
@@ -1198,39 +1203,39 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 3 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo ruolo in campo?</Text>
-            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>Ogni ruolo richiede pattern balistici e altezze di stacco differenti</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step3.title}</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>{q.step3.subtitle}</Text>
 
             {renderBetterMeCards(
               [
                 {
                   id: 'middle',
-                  pillTitle: 'Centrale',
+                  pillTitle: q.step3.positions.middle,
                   imageSource: require('../../assets/pos-centrale.webp'),
                 },
                 {
                   id: 'opposite',
-                  pillTitle: 'Opposto',
+                  pillTitle: q.step3.positions.opposite,
                   imageSource: require('../../assets/pos-opposto.webp'),
                 },
                 {
                   id: 'outside',
-                  pillTitle: 'Schiacciatore',
+                  pillTitle: q.step3.positions.outside,
                   imageSource: require('../../assets/pos-schiacciatore.webp'),
                 },
                 {
                   id: 'setter',
-                  pillTitle: 'Palleggiatore',
+                  pillTitle: q.step3.positions.setter,
                   imageSource: require('../../assets/pos-palleggiatore.webp'),
                 },
                 {
                   id: 'libero',
-                  pillTitle: 'Libero',
+                  pillTitle: q.step3.positions.libero,
                   imageSource: require('../../assets/pos-libero.webp'),
                 },
                 {
                   id: 'beach',
-                  pillTitle: 'Beach Volley',
+                  pillTitle: q.step3.positions.beach,
                   imageSource: require('../../assets/pos-beach.webp'),
                 },
               ],
@@ -1249,16 +1254,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         {currentStep === 4 && (
           <View style={styles.stepContainer}>
             <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>
-              Quanto vuoi aumentare il tuo salto?
+              {q.step4.title}
             </Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Trascina il cursore per definire il tuo obiettivo in centimetri
+              {q.step4.subtitle}
             </Text>
 
             <View style={[styles.rulerScreenLayout, isDesktop && styles.rulerScreenLayoutDesktop]}>
               {/* ── PAINEL DA REGUA E CONTROLE (ESQUERDA NO DESKTOP) ── */}
               <View style={[styles.rulerControlsCard, isDesktop && styles.rulerControlsCardDesktop]}>
-                <Text style={styles.rulerCardSubtitle}>IL TUO OBIETTIVO DI AUMENTO</Text>
+                <Text style={styles.rulerCardSubtitle}>{q.step4.cardLabel}</Text>
 
                 {/* Hero Number com botões de ajuste fino (-) e (+) */}
                 <View style={styles.rulerHeroNumberRow}>
@@ -1300,14 +1305,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <Flame size={12} color={Colors.primary} />
                   <Text style={styles.rulerLevelText}>
                     {targetGainCm === 0
-                      ? 'Livello Attuale di Base'
+                      ? q.step4.levels.base
                       : targetGainCm <= 8
-                      ? 'Adattamento Base Rapido'
+                      ? q.step4.levels.fast
                       : targetGainCm <= 15
-                      ? 'Trasformazione Balistica (Consigliato)'
+                      ? q.step4.levels.ballistic
                       : targetGainCm <= 25
-                      ? 'Livello Competitivo / Serie A'
-                      : 'Record di Elevazione Mondiale'}
+                      ? q.step4.levels.competitive
+                      : q.step4.levels.world}
                   </Text>
                 </View>
 
@@ -1469,7 +1474,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <View style={styles.groundRedLine} />
                       <View style={[styles.groundFloorBar, !isDesktop && styles.groundFloorBarMobile]}>
                         <Text style={[styles.groundFloorText, !isDesktop && styles.groundFloorTextMobile]}>
-                          0 cm • LIVELLO DEL SUOLO
+                          {q.step4.groundLevel}
                         </Text>
                       </View>
                     </View>
@@ -1488,10 +1493,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <View style={[styles.projectionScreenLayout, isDesktop && styles.projectionScreenLayoutDesktop]}>
               {/* ── COLONNA SINISTRA: OBIETTIVO E TEMPO STIMATO IN PRIMO PIANO ── */}
               <View style={[styles.projectionTextCol, isDesktop && styles.projectionTextColDesktop]}>
-                <Text style={styles.cleanHeaderGoalLabel}>IL TUO OBIETTIVO</Text>
+                <Text style={styles.cleanHeaderGoalLabel}>{q.step5.goalLabel}</Text>
 
                 <Text style={[styles.cleanHeroTitle, isDesktop && styles.cleanHeroTitleDesktop]}>
-                  Raggiungi{' '}
+                  {q.step5.reachTitlePrefix}{' '}
                   <Text style={{ color: Colors.primary }}>
                     +{targetGainCm > 0 ? targetGainCm : 12} cm
                   </Text>
@@ -1499,7 +1504,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 {/* Bloco de Destaque Máximo: O TEMPO */}
                 <View style={styles.heroTimeCard}>
-                  <Text style={styles.heroTimeCardLabel}>TEMPO STIMATO PER RAGGIUNGERLO</Text>
+                  <Text style={styles.heroTimeCardLabel}>{q.step5.estimatedTimeLabel}</Text>
 
                   <View style={styles.heroTimeDigitsRow}>
                     <Clock size={20} color={Colors.primary} style={{ alignSelf: 'center' }} />
@@ -1512,7 +1517,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <View style={styles.heroTimeDateRow}>
                     <Calendar size={15} color="#FF9100" />
                     <Text style={styles.heroTimeDateText}>
-                      Data prevista:{' '}
+                      {q.step5.expectedDatePrefix}{' '}
                       <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
                         {timelineData.dateFormatted}
                       </Text>
@@ -1521,7 +1526,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </View>
 
                 <Text style={styles.cleanFooterInsight}>
-                  ⚡ Progressione biomeccanica calibrata per la tua frequenza di allenamento.
+                  {q.step5.footerInsight}
                 </Text>
               </View>
 
@@ -1543,7 +1548,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <Text style={styles.proofResultBadgeText}>
                       +{proofAthlete.gain} CM
                     </Text>
-                    <Text style={styles.proofResultBadgeSub}>in {timelineData.weeksCount} sett.</Text>
+                    <Text style={styles.proofResultBadgeSub}>
+                      {fmt(q.step5.inWeeks, { weeks: timelineData.weeksCount })}
+                    </Text>
                   </View>
                 </View>
 
@@ -1555,11 +1562,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     resizeMode="cover"
                   />
                   <View style={styles.proofOverlayBadgeLeft}>
-                    <Text style={styles.proofOverlayText}>PRIMA: {proofAthlete.beforeJump} cm</Text>
+                    <Text style={styles.proofOverlayText}>{q.step5.beforeBadge} {proofAthlete.beforeJump} cm</Text>
                   </View>
                   <View style={styles.proofOverlayBadgeRight}>
                     <Text style={styles.proofOverlayTextGreen}>
-                      DOPO: {proofAthlete.afterJump} cm (+{proofAthlete.gain}cm)
+                      {q.step5.afterBadge} {proofAthlete.afterJump} cm (+{proofAthlete.gain}cm)
                     </Text>
                   </View>
                 </View>
@@ -1573,31 +1580,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 6 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Cosa speri di ottenere di più con questo piano?</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step6.title}</Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Puoi selezionare più risposte
+              {q.step6.subtitle}
             </Text>
 
             <View style={styles.optionsListWrap}>
               {[
                 {
                   id: 'power_spike',
-                  title: 'Attaccare con molta più potenza a rete',
+                  title: q.step6.options.power_spike,
                   icon: (sel: boolean) => <Zap size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'dominant_block',
-                  title: 'Dominare a rete con un muro invalicabile',
+                  title: q.step6.options.dominant_block,
                   icon: (sel: boolean) => <Flame size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'competitive_team',
-                  title: 'Entrare in squadra e giocare i campionati',
+                  title: q.step6.options.competitive_team,
                   icon: (sel: boolean) => <Award size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'team_standout',
-                  title: 'Essere il giocatore decisivo della squadra',
+                  title: q.step6.options.team_standout,
                   icon: (sel: boolean) => <TrendingUp size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
               ].map((opt) => {
@@ -1655,13 +1662,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.solutionPhoneHeader}>
                 <View style={styles.solutionAiBadge}>
                   <Sparkles size={13} color={Colors.primary} />
-                  <Text style={styles.solutionAiBadgeText}>TECNOLOGIA DI LIVELLO OLIMPICO</Text>
+                  <Text style={styles.solutionAiBadgeText}>{q.step7.aiBadge}</Text>
                 </View>
                 <Text style={[styles.solutionPhoneTitle, !isDesktop && styles.mainTitleMobile]}>
-                  La stessa tecnologia delle squadre di Serie A, guidata da oltre 300 studi scientifici.
+                  {q.step7.title}
                 </Text>
                 <Text style={[styles.solutionPhoneSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-                  La fotocamera del tuo smartphone diventa un laboratorio biomeccanico: rileva in tempo reale altezza, tempo di volo ed esplosività a 240 FPS.
+                  {q.step7.subtitle}
                 </Text>
               </View>
 
@@ -1673,8 +1680,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeLeft, !isDesktop && styles.floatingBadgeLeftMobile]}>
                   <View style={styles.telemetryDotGreen} />
                   <View>
-                    <Text style={styles.telemetryBadgeLabel}>DECOLLO RILEVATO</Text>
-                    <Text style={styles.telemetryBadgeVal}>Precisione al ms</Text>
+                    <Text style={styles.telemetryBadgeLabel}>{q.step7.takeoffLabel}</Text>
+                    <Text style={styles.telemetryBadgeVal}>{q.step7.takeoffVal}</Text>
                   </View>
                 </View>
 
@@ -1682,7 +1689,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeRight, !isDesktop && styles.floatingBadgeRightMobile]}>
                   <Sparkles size={13} color={Colors.primary} />
                   <View>
-                    <Text style={styles.telemetryBadgeLabel}>TEMPO DI VOLO</Text>
+                    <Text style={styles.telemetryBadgeLabel}>{q.step7.flightTimeLabel}</Text>
                     <Text style={styles.telemetryBadgeValCyan}>62 cm • 710 ms</Text>
                   </View>
                 </View>
@@ -1701,10 +1708,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {/* ── COLONNA SINISTRA: COPY & 3 PUNTI ── */}
               <View style={[styles.solutionLeftCol, isDesktop && styles.solutionLeftColDesktop]}>
                 <View style={styles.solutionSubHeaderPill}>
-                  <Text style={styles.solutionSubHeaderPillText}>PRECISIONE E AUTOREGOLAZIONE</Text>
+                  <Text style={styles.solutionSubHeaderPillText}>{q.step7.subPill}</Text>
                 </View>
                 <Text style={styles.solutionSubHeadline}>
-                  Perché VertiCam supera qualsiasi metodo tradizionale
+                  {q.step7.subHeadline}
                 </Text>
 
                 <View style={styles.solutionPointsList}>
@@ -1715,10 +1722,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </View>
                     <View style={styles.solutionPointContent}>
                       <Text style={styles.solutionPointTitle}>
-                        Tecnologia da oltre €10.000 nel tuo smartphone
+                        {q.step7.points[0].title}
                       </Text>
                       <Text style={styles.solutionPointDesc}>
-                        I club professionistici investono cifre enormi in pedane di forza e fotocellule per monitorare l'esplosività. <Text style={styles.boldWhite}>VertiCam replica questa precisione millimetrica</Text> tramite la visione artificiale della fotocamera.
+                        {q.step7.points[0].before}<Text style={styles.boldWhite}>{q.step7.points[0].bold1}</Text>{q.step7.points[0].after}
                       </Text>
                     </View>
                   </View>
@@ -1730,10 +1737,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </View>
                     <View style={styles.solutionPointContent}>
                       <Text style={styles.solutionPointTitle}>
-                        Controllo scientifico di carico & volume
+                        {q.step7.points[1].title}
                       </Text>
                       <Text style={styles.solutionPointDesc}>
-                        Addestrata su <Text style={styles.boldWhite}>oltre 300 studi clinici di biomeccanica</Text>, l'IA calcola la dose minima efficace per ogni allenamento: massimo stimolo per saltare più in alto, <Text style={styles.boldWhite}>con zero rischio di tendinite rotulea</Text>.
+                        {q.step7.points[1].before}<Text style={styles.boldWhite}>{q.step7.points[1].bold1}</Text>{q.step7.points[1].mid}<Text style={styles.boldWhite}>{q.step7.points[1].bold2}</Text>{q.step7.points[1].after}
                       </Text>
                     </View>
                   </View>
@@ -1745,10 +1752,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </View>
                     <View style={styles.solutionPointContent}>
                       <Text style={styles.solutionPointTitle}>
-                        Molto più preciso di un allenatore convenzionale
+                        {q.step7.points[2].title}
                       </Text>
                       <Text style={styles.solutionPointDesc}>
-                        Un personal trainer va 'a occhio' e applica schede generiche fisse. <Text style={styles.boldWhite}>VertiCam misura la reattività reale del tuo sistema nervoso ogni giorno</Text>, ricalibrando volume e carichi in tempo reale per garantirti progressi continui.
+                        {q.step7.points[2].before}<Text style={styles.boldWhite}>{q.step7.points[2].bold1}</Text>{q.step7.points[2].after}
                       </Text>
                     </View>
                   </View>
@@ -1762,10 +1769,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <View style={styles.techCardHeader}>
                     <View style={styles.techStatusIndicator}>
                       <View style={styles.greenPulseDot} />
-                      <Text style={styles.techStatusText}>SISTEMA BIOMECCANICO ATTIVO</Text>
+                      <Text style={styles.techStatusText}>{q.step7.techStatus}</Text>
                     </View>
                     <View style={styles.techAccuracyBadge}>
-                      <Text style={styles.techAccuracyText}>98.4% PRECISIONE LAB</Text>
+                      <Text style={styles.techAccuracyText}>{q.step7.techAccuracy}</Text>
                     </View>
                   </View>
 
@@ -1773,84 +1780,46 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <View style={styles.techMetricsRow}>
                     <View style={styles.techMetricBox}>
                       <Text style={styles.techMetricVal}>300+</Text>
-                      <Text style={styles.techMetricLbl}>Studi Clinici</Text>
+                      <Text style={styles.techMetricLbl}>{q.step7.metric1Lbl}</Text>
                     </View>
                     <View style={styles.techMetricDivider} />
                     <View style={styles.techMetricBox}>
                       <Text style={[styles.techMetricVal, { color: Colors.primary }]}>0.01 mm</Text>
-                      <Text style={styles.techMetricLbl}>Tracciamento IA</Text>
+                      <Text style={styles.techMetricLbl}>{q.step7.metric2Lbl}</Text>
                     </View>
                     <View style={styles.techMetricDivider} />
                     <View style={styles.techMetricBox}>
                       <Text style={[styles.techMetricVal, { color: Colors.accentGreen }]}>100%</Text>
-                      <Text style={styles.techMetricLbl}>Protezione Tendine</Text>
+                      <Text style={styles.techMetricLbl}>{q.step7.metric3Lbl}</Text>
                     </View>
                   </View>
 
-                  {/* Comparativo Visual: Coach Tradizionale vs VertiCam IA */}
+                  {/* Comparativo Visual */}
                   <View style={styles.compareSection}>
-                    <Text style={styles.compareSectionTitle}>CONFRONTO SCIENTIFICO DIRETTO</Text>
+                    <Text style={styles.compareSectionTitle}>{q.step7.compareTitle}</Text>
 
                     <View style={styles.compareTable}>
-                      {/* Linha 1: Metodo di Misura */}
-                      <View style={styles.compareTableRow}>
-                        <Text style={styles.compareFeatureName}>Misurazione Stacco</Text>
-                        <View style={styles.compareColsWrap}>
-                          <View style={styles.compareColOld}>
-                            <X size={12} color="#FF5252" />
-                            <Text style={styles.compareColOldText}>A occhio / stima</Text>
-                          </View>
-                          <View style={styles.compareColNew}>
-                            <Check size={12} color={Colors.accentGreen} strokeWidth={3} />
-                            <Text style={styles.compareColNewText}>Fotocamera IA al mm</Text>
-                          </View>
-                        </View>
-                      </View>
-
-                      {/* Linha 2: Controllo del Carico */}
-                      <View style={styles.compareTableRow}>
-                        <Text style={styles.compareFeatureName}>Controllo del Carico</Text>
-                        <View style={styles.compareColsWrap}>
-                          <View style={styles.compareColOld}>
-                            <X size={12} color="#FF5252" />
-                            <Text style={styles.compareColOldText}>Schede fisse preimpostate</Text>
-                          </View>
-                          <View style={styles.compareColNew}>
-                            <Check size={12} color={Colors.accentGreen} strokeWidth={3} />
-                            <Text style={styles.compareColNewText}>Ricalcolo sul SNC continuo</Text>
+                      {q.step7.compareRows.map((row, idx) => (
+                        <View
+                          key={idx}
+                          style={[
+                            styles.compareTableRow,
+                            idx === q.step7.compareRows.length - 1 && { borderBottomWidth: 0 },
+                          ]}
+                        >
+                          <Text style={styles.compareFeatureName}>{row.feature}</Text>
+                          <View style={styles.compareColsWrap}>
+                            <View style={styles.compareColOld}>
+                              <X size={12} color="#FF5252" />
+                              <Text style={styles.compareColOldText}>{row.old}</Text>
+                            </View>
+                            <View style={styles.compareColNew}>
+                              <Check size={12} color={Colors.accentGreen} strokeWidth={3} />
+                              <Text style={styles.compareColNewText}>{row.modern}</Text>
+                            </View>
                           </View>
                         </View>
-                      </View>
-
-                      {/* Linha 3: Rischio Tendinite */}
-                      <View style={styles.compareTableRow}>
-                        <Text style={styles.compareFeatureName}>Rischio Tendinite</Text>
-                        <View style={styles.compareColsWrap}>
-                          <View style={styles.compareColOld}>
-                            <X size={12} color="#FF5252" />
-                            <Text style={styles.compareColOldText}>Elevato per sovraccarico</Text>
-                          </View>
-                          <View style={styles.compareColNew}>
-                            <Check size={12} color={Colors.accentGreen} strokeWidth={3} />
-                            <Text style={styles.compareColNewText}>Volume scientifico protettivo</Text>
-                          </View>
-                        </View>
-                      </View>
-
-                      {/* Linha 4: Costo & Disponibilità */}
-                      <View style={[styles.compareTableRow, { borderBottomWidth: 0 }]}>
-                        <Text style={styles.compareFeatureName}>Disponibilità & Costo</Text>
-                        <View style={styles.compareColsWrap}>
-                          <View style={styles.compareColOld}>
-                            <X size={12} color="#FF5252" />
-                            <Text style={styles.compareColOldText}>€50–80/ora, orari rigidi</Text>
-                          </View>
-                          <View style={styles.compareColNew}>
-                            <Check size={12} color={Colors.accentGreen} strokeWidth={3} />
-                            <Text style={styles.compareColNewText}>24/7 sempre in tasca</Text>
-                          </View>
-                        </View>
-                      </View>
+                      ))}
                     </View>
                   </View>
 
@@ -1858,7 +1827,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <View style={styles.techCardFooter}>
                     <ShieldCheck size={14} color={Colors.primary} />
                     <Text style={styles.techCardFooterText}>
-                      Standard di preparazione atletica d'élite per pallavolo & basket
+                      {q.step7.techFooter}
                     </Text>
                   </View>
                 </View>
@@ -1877,28 +1846,22 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <Activity size={36} color={Colors.primary} />
               </View>
 
-              <Text style={[styles.transitionTitle, !isDesktop && styles.mainTitleMobile]}>ANALISI BIOMETRICA DEL TUO PROFILO</Text>
+              <Text style={[styles.transitionTitle, !isDesktop && styles.mainTitleMobile]}>{q.step8.title}</Text>
               <Text style={styles.transitionSubtitle}>
-                ULTIMI PASSI PER CALIBRARE I CARICHI DEL TUO PROGRAMMA
+                {q.step8.subtitle}
               </Text>
 
               <Text style={styles.transitionBody}>
-                Abbiamo registrato il tuo ruolo, i tuoi obiettivi e le tue priorità. Adesso abbiamo bisogno di due soli parametri fisici fondamentali (peso e altezza) per consentire all'IA di calcolare l'indice potenza-peso e la spanna d'attacco a rete.
+                {q.step8.body}
               </Text>
 
               <View style={styles.transitionCheckList}>
-                <View style={styles.checkListItem}>
-                  <Check size={16} color={Colors.accentGreen} strokeWidth={3} />
-                  <Text style={styles.checkListText}>Calibrazione carichi personalizzata al grammo</Text>
-                </View>
-                <View style={styles.checkListItem}>
-                  <Check size={16} color={Colors.accentGreen} strokeWidth={3} />
-                  <Text style={styles.checkListText}>Zero rischio di tendinite rotulea o infortuni</Text>
-                </View>
-                <View style={styles.checkListItem}>
-                  <Check size={16} color={Colors.accentGreen} strokeWidth={3} />
-                  <Text style={styles.checkListText}>Calcolo esatto del punto d'impatto sopra la rete</Text>
-                </View>
+                {q.step8.checks.map((item, idx) => (
+                  <View key={idx} style={styles.checkListItem}>
+                    <Check size={16} color={Colors.accentGreen} strokeWidth={3} />
+                    <Text style={styles.checkListText}>{item}</Text>
+                  </View>
+                ))}
               </View>
             </View>
           </View>
@@ -1909,40 +1872,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 9 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Quanti giorni alla settimana vuoi allenarti?</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step9.title}</Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Il recupero neurale è fondamentale per l'esplosività del salto
+              {q.step9.subtitle}
             </Text>
 
             <View style={styles.optionsListWrap}>
-              {[
-                {
-                  id: '2-3',
-                  title: '2–3 Giorni a Settimana',
-                  desc: 'Ideale durante la stagione di campionato per mantenere freschezza in partita.',
-                  badge: 'STAGIONE AGONISTICA',
-                },
-                {
-                  id: '3-4',
-                  title: '3–4 Giorni a Settimana',
-                  desc: 'Il perfetto equilibrio tra stimolo pliometrico e recupero del tendine.',
-                  badge: 'RACCOMANDATO DAL PROTOCOLLO',
-                  highlight: true,
-                },
-                {
-                  id: '4-5',
-                  title: '4–5 Giorni a Settimana',
-                  desc: 'Programma intensivo di trasformazione rapida per periodi fuori stagione.',
-                  badge: 'ALTA INTENSITÀ',
-                },
-              ].map((opt) => {
+              {q.step9.options.map((opt) => {
                 const isSelected = trainingDays === opt.id;
+                const isHighlight = 'highlight' in opt && Boolean(opt.highlight);
                 return (
                   <TouchableOpacity
                     key={opt.id}
                     style={[
                       styles.choiceRowCard,
-                      opt.highlight && styles.choiceRowCardHighlight,
+                      isHighlight && styles.choiceRowCardHighlight,
                       isSelected && styles.choiceRowCardSelected,
                     ]}
                     activeOpacity={0.85}
@@ -1952,12 +1896,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     }}
                   >
                     <View style={styles.choiceRowTop}>
-                      <View style={[styles.choiceBadge, opt.highlight && styles.choiceBadgeHighlight]}>
-                        <Text style={[styles.choiceBadgeText, opt.highlight && styles.choiceBadgeTextHighlight]}>
+                      <View style={[styles.choiceBadge, isHighlight && styles.choiceBadgeHighlight]}>
+                        <Text style={[styles.choiceBadgeText, isHighlight && styles.choiceBadgeTextHighlight]}>
                           {opt.badge}
                         </Text>
                       </View>
-                      <Clock size={20} color={opt.highlight || isSelected ? Colors.primary : '#888888'} />
+                      <Clock size={20} color={isHighlight || isSelected ? Colors.primary : '#888888'} />
                     </View>
                     <Text style={styles.choiceRowTitle}>{opt.title}</Text>
                     <Text style={styles.choiceRowDesc}>{opt.desc}</Text>
@@ -1973,13 +1917,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 10 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo peso attuale?</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step10.title}</Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Serve per calcolare il rapporto potenza-peso del salto
+              {q.step10.subtitle}
             </Text>
 
             <View style={styles.biometricInputCard}>
-              <Text style={styles.biometricCardLabel}>REGOLA IL TUO PESO</Text>
+              <Text style={styles.biometricCardLabel}>{q.step10.cardLabel}</Text>
 
               <View style={styles.biometricStepperRow}>
                 <TouchableOpacity
@@ -2015,7 +1959,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.biometricInsightBox}>
                 <Zap size={18} color={Colors.primary} />
                 <Text style={styles.biometricInsightText}>
-                  La forza verticale necessaria allo stacco cresce in modo direttamente proporzionale alla massa corporea. L'algoritmo calcolerà l'impulso newtoniano esatto per te.
+                  {q.step10.insight}
                 </Text>
               </View>
             </View>
@@ -2027,13 +1971,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 11 && (
           <View style={styles.stepContainer}>
-            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è la tua altezza?</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>{q.step11.title}</Text>
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
-              Serve per calcolare il reach e il punto di impatto sopra la rete
+              {q.step11.subtitle}
             </Text>
 
             <View style={styles.biometricInputCard}>
-              <Text style={styles.biometricCardLabel}>REGOLA LA TUA ALTEZZA</Text>
+              <Text style={styles.biometricCardLabel}>{q.step11.cardLabel}</Text>
 
               <View style={styles.biometricStepperRow}>
                 <TouchableOpacity
@@ -2069,7 +2013,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.reachEstimateBox}>
                 <Activity size={18} color={Colors.primary} />
                 <Text style={styles.reachEstimateText}>
-                  Altezza a braccio teso stimata: <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>{standingReach} cm</Text> • Potenziale in attacco a rete con VertiCam: <Text style={{ color: Colors.primary, fontWeight: '900' }}>{totalAttackReach} cm</Text> ({clearanceOverNet > 0 ? `+${clearanceOverNet} cm sopra la rete!` : 'piena altezza a rete'})
+                  {q.step11.reachPrefix} <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>{standingReach} cm</Text> {q.step11.reachMid} <Text style={{ color: Colors.primary, fontWeight: '900' }}>{totalAttackReach} cm</Text> ({clearanceOverNet > 0 ? fmt(q.step11.aboveNet, { cm: clearanceOverNet }) : q.step11.fullNetHeight})
                 </Text>
               </View>
             </View>
@@ -2094,7 +2038,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     strokeWidth="7"
                     fill="none"
                   />
-                  {/* Arco de Progresso Marfim/Creme */}
+                  {/* Arco de Progresso */}
                   <Circle
                     cx="70"
                     cy="70"
@@ -2129,10 +2073,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {/* ── 3. PROVA SOCIAL EM GRANDE ESCALA ── */}
             <View style={styles.loaderSocialProofSection}>
               <Text style={styles.loaderSocialCount}>
-                {gender === 'female' ? '68.000 atlete.' : '85.000 atleti.'}
+                {gender === 'female' ? q.step12.femaleCount : q.step12.maleCount}
               </Text>
               <Text style={styles.loaderSocialSub}>
-                hanno scelto VertiCam per aumentare l'elevazione
+                {q.step12.socialSub}
               </Text>
 
               {/* ── 4. CARD DE DEPOIMENTO ESTILO TRUSTPILOT ── */}
@@ -2151,12 +2095,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </View>
 
                 <Text style={styles.loaderReviewHeadline}>
-                  Sento la differenza
+                  {q.step12.reviewHeadline}
                 </Text>
                 <Text style={styles.loaderReviewBody}>
                   {gender === 'female'
-                    ? 'Fantastico, dopo 20 giorni di allenamento noto già una reattività incredibile nello stacco a muro e non ho più fastidi al ginocchio. Consiglio a tutte le pallavoliste!'
-                    : 'Geniale, dopo 20 giorni di allenamento sento già la differenza: salto molto più in alto sopra il nastro ed è sparito ogni dolore al tendine rotuleo. Top!'}
+                    ? q.step12.reviewBodyFemale
+                    : q.step12.reviewBodyMale}
                 </Text>
               </View>
             </View>
@@ -2170,19 +2114,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           <View style={styles.offerPageWrapper}>
             {/* ── 1. TITOLO PRINCIPALE ── */}
             <Text style={[styles.offerHeadline, isDesktop && styles.offerHeadlineDesktop]}>
-              Il tuo piano di salto personalizzato è pronto!
+              {q.step13.readyHeadline}
             </Text>
 
-            {/* ── 2. CARD COMPARATIVA PRIMA / DOPO (STILE BETTERME) ── */}
+            {/* ── 2. CARD COMPARATIVA PRIMA / DOPO ── */}
             <View style={[styles.offerComparisonCard, !isDesktop && styles.offerComparisonCardMobile]}>
               {/* Header Tab: Ora vs Il tuo obiettivo */}
               <View style={styles.offerComparisonTabsHeader}>
                 <View style={styles.offerTabHalf}>
-                  <Text style={styles.offerTabLabel}>Ora</Text>
+                  <Text style={styles.offerTabLabel}>{q.step13.nowTab}</Text>
                 </View>
                 <View style={styles.offerTabDividerVertical} />
                 <View style={styles.offerTabHalf}>
-                  <Text style={[styles.offerTabLabel, { color: '#E61E2A' }]}>Il tuo obiettivo</Text>
+                  <Text style={[styles.offerTabLabel, { color: '#E61E2A' }]}>{q.step13.goalTab}</Text>
                 </View>
               </View>
 
@@ -2203,11 +2147,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={[styles.offerMetricsComparisonRow, !isDesktop && styles.offerMetricsComparisonRowMobile]}>
                 {/* Colonna Sinistra (Ora) */}
                 <View style={styles.offerMetricCol}>
-                  <Text style={styles.offerMetricCategory}>Elevazione attuale</Text>
+                  <Text style={styles.offerMetricCategory}>{q.step13.currentJumpLbl}</Text>
                   <Text style={styles.offerMetricValue}>{currentJumpEstimated} cm</Text>
 
-                  <Text style={[styles.offerMetricCategory, { marginTop: 14 }]}>Reattività neuromuscolare</Text>
-                  <Text style={styles.offerMetricValue}>Base</Text>
+                  <Text style={[styles.offerMetricCategory, { marginTop: 14 }]}>{q.step13.reactivityLbl}</Text>
+                  <Text style={styles.offerMetricValue}>{q.step13.reactivityBase}</Text>
                   <View style={styles.offerLevelBarRow}>
                     <View style={[styles.offerLevelSegment, styles.offerLevelSegmentActive]} />
                     <View style={styles.offerLevelSegment} />
@@ -2219,13 +2163,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 {/* Colonna Destra (Il tuo obiettivo) */}
                 <View style={styles.offerMetricCol}>
-                  <Text style={styles.offerMetricCategory}>Elevazione obiettivo</Text>
+                  <Text style={styles.offerMetricCategory}>{q.step13.goalJumpLbl}</Text>
                   <Text style={[styles.offerMetricValue, { color: '#E61E2A' }]}>
                     {potentialJumpProjected.toFixed(0)} cm (+{potentialGain.toFixed(0)} cm)
                   </Text>
 
-                  <Text style={[styles.offerMetricCategory, { marginTop: 14 }]}>Reattività neuromuscolare</Text>
-                  <Text style={[styles.offerMetricValue, { color: '#E61E2A' }]}>Avanzato (Serie A)</Text>
+                  <Text style={[styles.offerMetricCategory, { marginTop: 14 }]}>{q.step13.reactivityLbl}</Text>
+                  <Text style={[styles.offerMetricValue, { color: '#E61E2A' }]}>{q.step13.reactivityPro}</Text>
                   <View style={styles.offerLevelBarRow}>
                     <View style={[styles.offerLevelSegment, styles.offerLevelSegmentActiveCream]} />
                     <View style={[styles.offerLevelSegment, styles.offerLevelSegmentActiveCream]} />
@@ -2235,13 +2179,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </View>
             </View>
 
-            {/* ── 3. SEZIONE: SCEGLI IL TUO PIANO (MODELLATO SU BETTERME) ── */}
+            {/* ── 3. SEZIONE: SCEGLI IL TUO PIANO ── */}
             <View style={styles.offerPricingSection}>
               <Text style={[styles.offerHeadline, isDesktop && styles.offerHeadlineDesktop]}>
-                Ottieni risultati visibili in 4 settimane!
+                {q.step13.results4WeeksHeadline}
               </Text>
 
-              {/* Grid de 3 Planos Estilo BetterMe */}
+              {/* Grid de 3 Planos */}
               <View style={[styles.pricingCardsGrid, isDesktop && styles.pricingCardsGridDesktop]}>
                 {/* Piano 1: Mensile (1 Mese) */}
                 <TouchableOpacity
@@ -2255,24 +2199,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 1 Mese</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan1Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '1_month' && styles.planRadioCircleActive]}>
                         {selectedPlan === '1_month' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={styles.planDurationBadge}>
-                      <Text style={styles.planDurationBadgeText}>PIANO 1 MESE</Text>
+                      <Text style={styles.planDurationBadgeText}>{q.step13.plan1Badge}</Text>
                     </View>
                     <Text style={styles.planTotalPriceText}>€19.99</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.66</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -2289,33 +2233,33 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   onPress={() => handleSelectPlanAndCheckout('3_months')}
                 >
                   <View style={styles.popularTopBadge}>
-                    <Text style={styles.popularTopBadgeText}>PIÙ POPOLARE</Text>
+                    <Text style={styles.popularTopBadgeText}>{q.step13.popularBadge}</Text>
                   </View>
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 3 Mesi</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan3Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '3_months' && styles.planRadioCircleActive]}>
                         {selectedPlan === '3_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>RISPARMIA 37%</Text>
+                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>{q.step13.plan3Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€37.99 (€12.66/mese)</Text>
+                    <Text style={styles.planTotalPriceText}>{q.step13.plan3Total}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.42</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
 
-                {/* Piano 3: Semestrale (6 Mesi - MIGLIOR VALORE) */}
+                {/* Piano 3: Semestrale (6 Mesi) */}
                 <TouchableOpacity
                   style={[
                     styles.pricingCardItem,
@@ -2327,24 +2271,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 6 Mesi</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan6Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '6_months' && styles.planRadioCircleActive]}>
                         {selectedPlan === '6_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>50% DI SCONTO</Text>
+                      <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>{q.step13.plan6Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€59.99 (€9.99/mese)</Text>
+                    <Text style={styles.planTotalPriceText}>{q.step13.plan6Total}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.33</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -2356,13 +2300,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 activeOpacity={0.88}
                 onPress={handleCheckout}
               >
-                <Text style={styles.offerPrimaryCtaText}>OTTIENI IL MIO PIANO</Text>
+                <Text style={styles.offerPrimaryCtaText}>{q.step13.primaryCta}</Text>
               </TouchableOpacity>
 
               {/* Box de Termos e Cancelamento */}
               <View style={styles.subscriptionTermsBox}>
                 <Text style={styles.subscriptionTermsText}>
-                  Salvo disdetta prima della scadenza del periodo selezionato, l'abbonamento si rinnoverà automaticamente. Puoi disdire in qualsiasi momento con un semplice clic direttamente dal tuo account.
+                  {q.step13.terms}
                 </Text>
               </View>
 
@@ -2370,7 +2314,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.securityBadgesRow}>
                 <View style={styles.securityBadgeItem}>
                   <Lock size={12} color="#E61E2A" />
-                  <Text style={styles.securityBadgeText}>SECURED SSL ENCRYPTION</Text>
+                  <Text style={styles.securityBadgeText}>{q.step13.sslLabel}</Text>
                 </View>
                 <Text style={styles.securityBrandBadge}>VISA</Text>
                 <Text style={styles.securityBrandBadge}>Mastercard ID Check</Text>
@@ -2379,10 +2323,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </View>
             </View>
 
-            {/* ── 4. SEZIONE: COSA INCLUDE IL TUO PIANO (MODELLATO SU VERTICAM) ── */}
+            {/* ── 4. SEZIONE: COSA INCLUDE IL TUO PIANO ── */}
             <View style={styles.offerWhatIncludesSection}>
               <Text style={[styles.offerHeadline, isDesktop && styles.offerHeadlineDesktop]}>
-                Cosa include il tuo piano
+                {q.step13.whatIncludesHeadline}
               </Text>
 
               {/* Showcase dei 5 Telefoni VertiCam */}
@@ -2481,13 +2425,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </View>
               )}
 
-              {/* Banner Inferior: Piano di recupero e nutrizione personalizzato */}
+              {/* Banner Inferior */}
               <View style={styles.showcaseBottomBanner}>
                 <Text style={styles.showcaseBottomTitle}>
-                  🔥 Piano di recupero e nutrizione personalizzato
+                  {q.step13.bannerTitle}
                 </Text>
                 <Text style={styles.showcaseBottomDesc}>
-                  Con oltre 100 protocolli facili da seguire per raggiungere il tuo obiettivo più velocemente e proteggere i tendini.
+                  {q.step13.bannerDesc}
                 </Text>
               </View>
             </View>
@@ -2495,7 +2439,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {/* ── 5. SEZIONE: RE-PITCH RISULTATI IN 4 SETTIMANE ── */}
             <View style={styles.rePitchSection}>
               <Text style={[styles.offerHeadline, isDesktop && styles.offerHeadlineDesktop]}>
-                Ottieni risultati visibili in 4 settimane!
+                {q.step13.results4WeeksHeadline}
               </Text>
 
               {/* Grid Repetido de Planos */}
@@ -2512,24 +2456,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 1 Mese</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan1Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '1_month' && styles.planRadioCircleActive]}>
                         {selectedPlan === '1_month' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={styles.planDurationBadge}>
-                      <Text style={styles.planDurationBadgeText}>PIANO 1 MESE</Text>
+                      <Text style={styles.planDurationBadgeText}>{q.step13.plan1Badge}</Text>
                     </View>
                     <Text style={styles.planTotalPriceText}>€19.99</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.66</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -2546,28 +2490,28 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   onPress={() => handleSelectPlanAndCheckout('3_months')}
                 >
                   <View style={styles.popularTopBadge}>
-                    <Text style={styles.popularTopBadgeText}>PIÙ POPOLARE</Text>
+                    <Text style={styles.popularTopBadgeText}>{q.step13.popularBadge}</Text>
                   </View>
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 3 Mesi</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan3Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '3_months' && styles.planRadioCircleActive]}>
                         {selectedPlan === '3_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>RISPARMIA 37%</Text>
+                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>{q.step13.plan3Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€37.99 (€12.66/mese)</Text>
+                    <Text style={styles.planTotalPriceText}>{q.step13.plan3Total}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.42</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -2584,24 +2528,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   <View style={styles.cardTopContent}>
                     <View style={styles.pricingCardHeader}>
-                      <Text style={styles.pricingPlanName}>Piano 6 Mesi</Text>
+                      <Text style={styles.pricingPlanName}>{q.step13.plan6Name}</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '6_months' && styles.planRadioCircleActive]}>
                         {selectedPlan === '6_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>50% DI SCONTO</Text>
+                      <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>{q.step13.plan6Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€59.99 (€9.99/mese)</Text>
+                    <Text style={styles.planTotalPriceText}>{q.step13.plan6Total}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
                       <Text style={styles.planDailyPriceDigits}>€0.33</Text>
-                      <Text style={styles.planDailySubText}>al giorno</Text>
+                      <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
                       <Check size={13} color="#E61E2A" strokeWidth={3} />
-                      <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
+                      <Text style={styles.planGiftText}>{q.step13.fullAccess}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -2613,13 +2557,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 activeOpacity={0.88}
                 onPress={handleCheckout}
               >
-                <Text style={styles.offerPrimaryCtaText}>OTTIENI IL MIO PIANO</Text>
+                <Text style={styles.offerPrimaryCtaText}>{q.step13.primaryCta}</Text>
               </TouchableOpacity>
 
               {/* Box de Termos e Cancelamento */}
               <View style={styles.subscriptionTermsBox}>
                 <Text style={styles.subscriptionTermsText}>
-                  Salvo disdetta prima della scadenza del periodo selezionato, l'abbonamento si rinnoverà automaticamente. Puoi disdire in qualsiasi momento con un semplice clic direttamente dal tuo account.
+                  {q.step13.terms}
                 </Text>
               </View>
 
@@ -2627,9 +2571,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <View style={styles.guaranteeFinalBox}>
                 <ShieldCheck size={22} color={Colors.accentGreen} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.guaranteeFinalTitle}>GARANZIA 100% SODDISFATTI O RIMBORSATI</Text>
+                  <Text style={styles.guaranteeFinalTitle}>{q.step13.guaranteeTitle}</Text>
                   <Text style={styles.guaranteeFinalText}>
-                    Prova VertiCam per 7 giorni. Se non vedi un incremento concreto del tuo salto verticale o non sei pienamente soddisfatto, ti rimborsiamo ogni singolo centesimo.
+                    {q.step13.guaranteeText}
                   </Text>
                 </View>
               </View>
@@ -2637,32 +2581,32 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </View>
         )}
 
-        {/* ── FOOTER BETTERME COM DISCLAIMER & SUPPORTO (oculto no loader Step 12 e na oferta 13) ── */}
+        {/* ── FOOTER COM DISCLAIMER & SUPPORTO ── */}
         {currentStep !== 12 && currentStep !== 13 && (
           <View style={styles.betterMeFooter}>
             <Text style={styles.legalDisclaimer}>
-              Selezionando la tua opzione e continuando, accetti i nostri{' '}
-              <Text style={styles.legalLink}>Termini di Servizio</Text> |{' '}
-              <Text style={styles.legalLink}>Informativa sulla Privacy</Text>
+              {q.footer.legalPrefix}{' '}
+              <Text style={styles.legalLink}>{q.footer.termsLink}</Text> |{' '}
+              <Text style={styles.legalLink}>{q.footer.privacyLink}</Text>
             </Text>
-            <Text style={styles.readBeforeNotice}>Leggi prima di continuare</Text>
+            <Text style={styles.readBeforeNotice}>{q.footer.readBefore}</Text>
           </View>
         )}
       </ScrollView>
 
-      {/* ── BARRA FLUTTUANTE INFERIORE (STEPS COM BOTÃO DE PROSSEGUIR ESTILO BETTERME) ── */}
+      {/* ── BARRA FLUTUANTE INFERIOR ── */}
       {[4, 5, 6, 7, 8, 10, 11].includes(currentStep) && (() => {
-        let label = 'PROSSIMO PASSO';
+        let label = q.cta.nextStep;
         let action = handleNextStep;
 
         if (currentStep === 4) {
           action = handleProceedFromGain;
         } else if (currentStep === 7 || currentStep === 8) {
-          label = 'CONTINUA';
+          label = q.cta.continue;
         } else if (currentStep === 10) {
-          label = 'CONFERMA IL PESO';
+          label = q.cta.confirmWeight;
         } else if (currentStep === 11) {
-          label = 'CREA IL MIO PIANO';
+          label = q.cta.createPlan;
           action = handleFinishBiometrics;
         }
 
@@ -2682,11 +2626,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         );
       })()}
 
-      {/* Floating Help Button (oculto nos steps com barra flutuante, no loader 12 e na oferta 13) */}
+      {/* Floating Help Button */}
       {![4, 5, 6, 7, 8, 10, 11, 12, 13].includes(currentStep) && (
         <TouchableOpacity style={styles.floatingHelpBtn} activeOpacity={0.8}>
           <HelpCircle size={15} color="#FFFFFF" />
-          <Text style={styles.floatingHelpText}>Aiuto</Text>
+          <Text style={styles.floatingHelpText}>{q.footer.helpBtn}</Text>
         </TouchableOpacity>
       )}
 
@@ -2697,19 +2641,103 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         planId={selectedPlan}
         planName={
           selectedPlan === '1_month'
-            ? 'Piano 1 Mese'
+            ? q.step13.plan1Name
             : selectedPlan === '3_months'
-            ? 'Piano 3 Mesi (Più Popolare)'
-            : 'Piano 6 Mesi'
+            ? `${q.step13.plan3Name} (${q.step13.popularBadge})`
+            : q.step13.plan6Name
         }
         planPrice={
           selectedPlan === '1_month'
-            ? '€ 19,99/mese'
+            ? '€ 19,99'
             : selectedPlan === '3_months'
             ? '€ 37,99'
             : '€ 59,99'
         }
       />
+
+      {/* Modal de Seleção de Idioma (11 Idiomas - sincronizado com todo o app) */}
+      <Modal
+        visible={isLangModalVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setIsLangModalVisible(false)}
+      >
+        <Pressable
+          style={styles.loginModalOverlay}
+          onPress={() => setIsLangModalVisible(false)}
+        >
+          <Pressable
+            style={styles.langModalSheet}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.langModalHeader}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.langModalTitle}>{q.header.selectLanguageTitle}</Text>
+                <Text style={styles.langModalSub}>{q.header.selectLanguageSub}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.langModalCloseBtn}
+                onPress={() => setIsLangModalVisible(false)}
+                activeOpacity={0.75}
+              >
+                <X size={16} color="#A1A1AA" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.langModalList} showsVerticalScrollIndicator={false}>
+              {SUPPORTED_LANGUAGES.map((item, idx) => {
+                const isSelected = item.code === language;
+                return (
+                  <TouchableOpacity
+                    key={item.code}
+                    style={[
+                      styles.langModalRow,
+                      idx > 0 && styles.langModalRowBorder,
+                      isSelected && styles.langModalRowActive,
+                    ]}
+                    onPress={() => handleSelectLanguage(item.code)}
+                    activeOpacity={0.75}
+                  >
+                    <View
+                      style={[
+                        styles.langCodePill,
+                        isSelected && styles.langCodePillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.langCodeText,
+                          isSelected && styles.langCodeTextActive,
+                        ]}
+                      >
+                        {item.badge}
+                      </Text>
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.langNativeName,
+                          isSelected && styles.langNativeNameActive,
+                        ]}
+                      >
+                        {item.nativeName}
+                      </Text>
+                      <Text style={styles.langEnglishName}>{item.englishName}</Text>
+                    </View>
+
+                    {isSelected && (
+                      <View style={styles.langCheckCircle}>
+                        <Check size={12} color="#FFFFFF" strokeWidth={3} />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Modal di Accesso / Login Rapido con Email e Password */}
       <Modal
@@ -2731,11 +2759,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <View style={styles.loginHeaderBox}>
               <View style={styles.loginBadgePill}>
                 <Lock size={12} color={Colors.primary} strokeWidth={2.5} />
-                <Text style={styles.loginBadgeText}>ACCESSO ATLETA VERTICAM</Text>
+                <Text style={styles.loginBadgeText}>{q.login.badge}</Text>
               </View>
-              <Text style={styles.loginTitle}>Accedi al tuo Account</Text>
+              <Text style={styles.loginTitle}>{q.login.title}</Text>
               <Text style={styles.loginSubtitle}>
-                Inserisci la tua email e la password per accedere al tuo profilo PRO e iniziare subito ad allenarti.
+                {q.login.subtitle}
               </Text>
             </View>
 
@@ -2752,7 +2780,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 style={styles.loginInput}
                 value={loginEmail}
                 onChangeText={setLoginEmail}
-                placeholder="atleta@email.com"
+                placeholder={q.login.emailPlaceholder}
                 placeholderTextColor="#475569"
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -2767,7 +2795,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 style={[styles.loginInput, { paddingRight: 40 }]}
                 value={loginPassword}
                 onChangeText={setLoginPassword}
-                placeholder="Inserisci la tua password"
+                placeholder={q.login.passwordPlaceholder}
                 placeholderTextColor="#475569"
                 secureTextEntry={!showLoginPassword}
                 autoCapitalize="none"
@@ -2796,7 +2824,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Text style={styles.loginPrimaryBtnText}>ACCEDI ORA</Text>
+                  <Text style={styles.loginPrimaryBtnText}>{q.login.submitBtn}</Text>
                   <ArrowRight size={18} color="#FFFFFF" strokeWidth={3} />
                 </>
               )}
@@ -2807,7 +2835,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               onPress={handleStartActivation}
               activeOpacity={0.8}
             >
-              <Text style={styles.loginSecondaryBtnText}>Criar nova conta</Text>
+              <Text style={styles.loginSecondaryBtnText}>{q.login.createAccountBtn}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2913,20 +2941,138 @@ const styles = StyleSheet.create({
   headerLoginTextMobile: {
     fontSize: TypeScale.caption.fontSize,
   },
-  headerMenuBtn: {
-    width: Buttons.iconSize,
+  headerLangBtn: {
     height: Buttons.iconSize,
+    paddingHorizontal: 10,
     borderRadius: Radii.sm,
     borderWidth: 1,
-    borderColor: '#333333',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    gap: 5,
   },
-  headerMenuBtnMobile: {
+  headerLangBtnMobile: {
+    height: Buttons.iconSizeMobile,
+    paddingHorizontal: 8,
+    borderRadius: Radii.sm,
+    gap: 4,
+  },
+  headerLangBtnText: {
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+
+  // ── MODAL DE SELEÇÃO DE IDIOMA (11 IDIOMAS) ──
+  langModalSheet: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '80%',
+    backgroundColor: '#18181B',
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.5,
+    shadowRadius: 28,
+    elevation: 20,
+  },
+  langModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  langModalTitle: {
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
+    fontSize: TypeScale.h2.fontSize,
+    lineHeight: TypeScale.h2.lineHeight,
+    fontWeight: '800',
+  },
+  langModalSub: {
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
+    marginTop: 2,
+  },
+  langModalCloseBtn: {
     width: Buttons.iconSizeMobile,
     height: Buttons.iconSizeMobile,
     borderRadius: Radii.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langModalList: {
+    width: '100%',
+  },
+  langModalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    gap: 12,
+  },
+  langModalRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  langModalRowActive: {
+    backgroundColor: 'rgba(230, 30, 42, 0.09)',
+  },
+  langCodePill: {
+    width: 34,
+    height: 26,
+    borderRadius: Radii.xs,
+    backgroundColor: '#111114',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langCodePillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  langCodeText: {
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
+  },
+  langCodeTextActive: {
+    color: '#FFFFFF',
+  },
+  langNativeName: {
+    color: '#FFFFFF',
+    fontSize: TypeScale.body.fontSize,
+    fontWeight: '700',
+  },
+  langNativeNameActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  langEnglishName: {
+    color: '#71717A',
+    fontSize: TypeScale.caption.fontSize,
+  },
+  langCheckCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: Radii.full,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // ── MODAL DI ACCESSO RAPIDO ──
