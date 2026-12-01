@@ -31,6 +31,14 @@ import {
   WORKOUT_SESSION_TRANSLATIONS,
   WorkoutSessionDictionary,
 } from '../locales/workoutSessionTranslations';
+import {
+  CAMERA_FLOW_TRANSLATIONS,
+  CameraFlowDictionary,
+} from '../locales/cameraFlowTranslations';
+import {
+  CAMERA_ANALYZER_TRANSLATIONS,
+  CameraAnalyzerDictionary,
+} from '../locales/cameraAnalyzerTranslations';
 
 export { SUPPORTED_LANGUAGES };
 export type {
@@ -45,6 +53,8 @@ export type {
   WorkoutCoreDictionary,
   EngineMessagesDictionary,
   WorkoutSessionDictionary,
+  CameraFlowDictionary,
+  CameraAnalyzerDictionary,
 };
 
 const VALID_LANG_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
@@ -169,6 +179,18 @@ export function getWorkoutSessionCopy(
   lang: SupportedLanguage = activeLanguage
 ): WorkoutSessionDictionary {
   return WORKOUT_SESSION_TRANSLATIONS[lang] || WORKOUT_SESSION_TRANSLATIONS.en;
+}
+
+export function getCameraFlowCopy(
+  lang: SupportedLanguage = activeLanguage
+): CameraFlowDictionary {
+  return CAMERA_FLOW_TRANSLATIONS[lang] || CAMERA_FLOW_TRANSLATIONS.en;
+}
+
+export function getCameraAnalyzerCopy(
+  lang: SupportedLanguage = activeLanguage
+): CameraAnalyzerDictionary {
+  return CAMERA_ANALYZER_TRANSLATIONS[lang] || CAMERA_ANALYZER_TRANSLATIONS.en;
 }
 
 export function fmt(template: string, params: Record<string, string | number>): string {

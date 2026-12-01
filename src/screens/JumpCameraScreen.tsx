@@ -23,7 +23,7 @@ import { Colors } from '../theme/colors';
 import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { getCameraFlowCopy } from '../services/i18n';
 import { calculateJumpHeight } from '../utils/jumpPhysics';
 
 const { width, height } = Dimensions.get('window');
@@ -31,7 +31,8 @@ const { width, height } = Dimensions.get('window');
 type CameraState = 'idle' | 'countdown' | 'recording' | 'analyzing' | 'scrubbing';
 
 export const JumpCameraScreen: React.FC = () => {
-  const { navigate, saveNewJump } = useApp();
+  const { navigate, saveNewJump, language } = useApp();
+  const copy = getCameraFlowCopy(language).jumpCamera;
 
   const [state, setState] = useState<CameraState>('idle');
   const [countdown, setCountdown] = useState<number>(3);
@@ -131,7 +132,7 @@ export const JumpCameraScreen: React.FC = () => {
       <Header
         showBack
         onBack={() => navigate('JumpInstruction')}
-        title="Test Elevazione (AI Camera)"
+        title={copy.headerTitle}
         rightAction={
           state === 'idle' ? (
             <TouchableOpacity
@@ -145,31 +146,25 @@ export const JumpCameraScreen: React.FC = () => {
       />
 
       <View style={styles.cameraViewport}>
-        {/* Symulacja tła kadru kamery (parkiet siatkarski z siatką) */}
         <View style={styles.courtBackground}>
           <View style={styles.volleyballNetLine} />
           <View style={styles.floorLine} />
 
-          {/* Nakładka Sylwetki Zawodnika (Body Frame Guide) */}
           <View style={styles.silhouetteOverlay}>
             <View style={styles.silhouetteHead} />
             <View style={styles.silhouetteTorso} />
             <View style={styles.silhouetteLegs} />
             
-            {/* Linie kalibracji odrywu od podłogi */}
             <View style={styles.floorSensorLine}>
-              <Text style={styles.floorSensorText}>LIVELLO DEL SUOLO [STACCO / ATTERRAGGIO]</Text>
+              <Text style={styles.floorSensorText}>{copy.floorSensorLabel}</Text>
             </View>
           </View>
         </View>
 
-        {/* 1. Stan: IDLE */}
         {state === 'idle' && (
           <View style={styles.overlayIdle}>
             <View style={styles.instructionPill}>
-              <Text style={styles.instructionPillText}>
-                Posizionati a 2m e rimani all'interno della sagoma
-              </Text>
+              <Text style={styles.instructionPillText}>{copy.idleInstruction}</Text>
             </View>
 
             <View style={styles.idleBottomActions}>
@@ -179,7 +174,7 @@ export const JumpCameraScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Video size={18} color={Colors.textPrimary} />
-                <Text style={styles.galleryButtonText}>{t('camera.galleryOption')}</Text>
+                <Text style={styles.galleryButtonText}>{copy.galleryOption}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -192,83 +187,73 @@ export const JumpCameraScreen: React.FC = () => {
                 </View>
               </TouchableOpacity>
 
-              <Text style={styles.shutterLabel}>Tocca per avviare il conto alla rovescia</Text>
+              <Text style={styles.shutterLabel}>{copy.shutterLabel}</Text>
             </View>
           </View>
         )}
 
-        {/* 2. Stan: COUNTDOWN */}
         {state === 'countdown' && (
           <View style={styles.overlayCountdown}>
             <Text style={styles.countdownNumber}>{countdown}</Text>
-            <Text style={styles.countdownSubText}>PREPARATI AL SALTO!</Text>
+            <Text style={styles.countdownSubText}>{copy.countdownSub}</Text>
           </View>
         )}
 
-        {/* 3. Stan: RECORDING */}
         {state === 'recording' && (
           <View style={styles.overlayRecording}>
             <View style={styles.recordingBadge}>
               <Animated.View style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]} />
               <Text style={styles.recordingText}>
-                {t('camera.recording')} ({(5.0 - recordProgress).toFixed(1)}s)
+                {copy.recordingLabel} ({(5.0 - recordProgress).toFixed(1)}s)
               </Text>
             </View>
 
             <View style={styles.jumpNowBadge}>
               <Flame size={24} color="#0A0A0B" />
-              <Text style={styles.jumpNowText}>SALTA AL MASSIMO VERSO L'ALTO!</Text>
+              <Text style={styles.jumpNowText}>{copy.jumpNowText}</Text>
             </View>
           </View>
         )}
 
-        {/* 4. Stan: ANALYZING */}
         {state === 'analyzing' && (
           <View style={styles.overlayAnalyzing}>
             <View style={styles.analyzingCard}>
               <RefreshCw size={36} color={Colors.primary} style={{ alignSelf: 'center', marginBottom: 12 }} />
-              <Text style={styles.analyzingTitle}>{t('camera.processing')}</Text>
-              <Text style={styles.analyzingSub}>
-                Rilevamento punto di stacco (Takeoff) e primo contatto (Landing)...
-              </Text>
+              <Text style={styles.analyzingTitle}>{copy.processingTitle}</Text>
+              <Text style={styles.analyzingSub}>{copy.processingSub}</Text>
             </View>
           </View>
         )}
 
-        {/* 5. Stan: SCRUBBING / KOREKTOR KLATKOWY (PRECYZJA 0.01s) */}
         {state === 'scrubbing' && (
           <View style={styles.overlayScrubbing}>
             <View style={styles.scrubberCard}>
               <View style={styles.scrubberHeader}>
                 <Sliders size={20} color={Colors.primary} />
-                <Text style={styles.scrubberTitle}>Regolazione Fotogramma per Fotogramma</Text>
+                <Text style={styles.scrubberTitle}>{copy.scrubberTitle}</Text>
               </View>
 
-              <Text style={styles.scrubberDesc}>
-                L'algoritmo ha calcolato il tempo di volo. Puoi regolare il momento esatto di stacco e atterraggio:
-              </Text>
+              <Text style={styles.scrubberDesc}>{copy.scrubberDesc}</Text>
 
-              {/* Wynik w czasie rzeczywistym */}
               <View style={styles.liveResultRow}>
                 <View style={styles.metricBlock}>
-                  <Text style={styles.metricLabel}>{t('results.flightTime')}</Text>
+                  <Text style={styles.metricLabel}>{copy.flightTimeLabel}</Text>
                   <Text style={styles.metricValue}>{calculatedFlightTime.toFixed(2)} s</Text>
                 </View>
 
                 <View style={styles.metricDivider} />
 
                 <View style={styles.metricBlock}>
-                  <Text style={styles.metricLabel}>{t('results.jumpHeight')}</Text>
+                  <Text style={styles.metricLabel}>{copy.jumpHeightLabel}</Text>
                   <Text style={[styles.metricValue, { color: Colors.primary }]}>
                     {calculatedHeight.toFixed(1)} cm
                   </Text>
                 </View>
               </View>
 
-              {/* Kontrolki Takeoff & Landing */}
               <View style={styles.adjustSection}>
                 <View style={styles.adjustRow}>
-                  <Text style={styles.adjustLabel}>Stacco (Takeoff):</Text>
+                  <Text style={styles.adjustLabel}>{copy.takeoffLabel}</Text>
                   <View style={styles.adjustButtons}>
                     <TouchableOpacity
                       onPress={() => setTakeoffSec(prev => Math.max(0.5, prev - 0.02))}
@@ -287,7 +272,7 @@ export const JumpCameraScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.adjustRow}>
-                  <Text style={styles.adjustLabel}>Atterraggio (Landing):</Text>
+                  <Text style={styles.adjustLabel}>{copy.landingLabel}</Text>
                   <View style={styles.adjustButtons}>
                     <TouchableOpacity
                       onPress={() => setLandingSec(prev => Math.max(takeoffSec + 0.2, prev - 0.02))}
@@ -306,15 +291,14 @@ export const JumpCameraScreen: React.FC = () => {
                 </View>
               </View>
 
-              {/* Akcje podsumowujące */}
               <View style={styles.scrubberActions}>
                 <TouchableOpacity onPress={resetCapture} style={styles.retryBtn}>
                   <RotateCcw size={16} color={Colors.textSecondary} />
-                  <Text style={styles.retryText}>Ripeti</Text>
+                  <Text style={styles.retryText}>{copy.retryBtn}</Text>
                 </TouchableOpacity>
 
                 <Button
-                  title="Conferma e Calcola"
+                  title={copy.confirmBtn}
                   variant="primary"
                   size="medium"
                   onPress={handleConfirmResult}

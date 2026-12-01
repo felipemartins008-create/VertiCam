@@ -6,70 +6,62 @@ import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { getCameraFlowCopy } from '../services/i18n';
 
 export const CameraIntroScreen: React.FC = () => {
-  const { navigate } = useApp();
+  const { navigate, language } = useApp();
+  const copy = getCameraFlowCopy(language).intro;
 
   return (
     <SafeAreaView style={styles.container}>
       <Header showBack onBack={() => navigate('Quiz')} title="VertiCam Vision" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Odznaka innowacji */}
         <View style={styles.badgeWrapper}>
           <View style={styles.badge}>
             <Sparkles size={14} color={Colors.primary} />
-            <Text style={styles.badgeText}>{t('cameraIntro.badge')}</Text>
+            <Text style={styles.badgeText}>{copy.badge}</Text>
           </View>
         </View>
 
-        {/* Tytuł */}
-        <Text style={styles.title}>{t('cameraIntro.title')}</Text>
-        <Text style={styles.description}>{t('cameraIntro.description')}</Text>
+        <Text style={styles.title}>{copy.title}</Text>
+        <Text style={styles.description}>{copy.description}</Text>
 
-        {/* Karta z Formułą Fizyczną */}
         <Card style={styles.formulaCard} highlighted>
           <View style={styles.formulaHeader}>
             <Zap size={20} color={Colors.primary} />
-            <Text style={styles.formulaTitle}>Algoritmo del Tempo di Volo (Flight Time Physics)</Text>
+            <Text style={styles.formulaTitle}>{copy.formulaTitle}</Text>
           </View>
 
           <View style={styles.mathBox}>
-            <Text style={styles.mathFormula}>{t('cameraIntro.formula')}</Text>
+            <Text style={styles.mathFormula}>{copy.formula}</Text>
           </View>
 
-          <Text style={styles.mathExplanation}>{t('cameraIntro.formulaDesc')}</Text>
-          <Text style={styles.mathSub}>
-            Precisione di misurazione: fino a 0.01 secondi grazie all'analisi dello stacco e del contatto con il suolo.
-          </Text>
+          <Text style={styles.mathExplanation}>{copy.formulaDesc}</Text>
+          <Text style={styles.mathSub}>{copy.formulaPrecision}</Text>
         </Card>
 
-        {/* Korzyści technologii */}
         <View style={styles.benefitsList}>
           <View style={styles.benefitItem}>
             <CheckCircle size={20} color={Colors.accentGreen} />
-            <Text style={styles.benefitText}>{t('cameraIntro.benefit1')}</Text>
+            <Text style={styles.benefitText}>{copy.benefit1}</Text>
           </View>
 
           <View style={styles.benefitItem}>
             <CheckCircle size={20} color={Colors.accentGreen} />
-            <Text style={styles.benefitText}>{t('cameraIntro.benefit2')}</Text>
+            <Text style={styles.benefitText}>{copy.benefit2}</Text>
           </View>
 
           <View style={styles.benefitItem}>
             <Video size={20} color={Colors.accentBlue} />
-            <Text style={styles.benefitText}>
-              Possibilità di analisi in tempo reale o caricamento video in slow motion (Slo-Mo 60/120 FPS).
-            </Text>
+            <Text style={styles.benefitText}>{copy.benefit3}</Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* Dolne CTA */}
       <View style={styles.footer}>
         <Button
-          title={t('cameraIntro.cta')}
+          title={copy.cta}
           variant="primary"
           size="large"
           onPress={() => navigate('JumpInstruction')}

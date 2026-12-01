@@ -15,7 +15,7 @@ import {
   RotateCcw,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { fmt, getCameraCopy } from '../services/i18n';
+import { fmt, getCameraAnalyzerCopy, getCameraCopy } from '../services/i18n';
 import {
   calculateJumpHeightCm,
   createLivePoseLandmarker,
@@ -681,7 +681,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
   };
 
   const latestRep = reps.length > 0 ? reps[reps.length - 1] : null;
-  const isPt = language === 'pt';
+  const liveCopy = getCameraAnalyzerCopy(language).liveCamera;
 
   return (
     <View style={styles.container}>
@@ -776,43 +776,29 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             {!isMonitoring
               ? copy.paused
               : trackingState === 'loading'
-              ? isPt
-                ? 'CARREGANDO IA...'
-                : 'LOADING AI...'
+              ? liveCopy.loadingAi
               : trackingState === 'no_body'
-              ? isPt
-                ? 'ENQUADRE CORPO INTEIRO'
-                : 'FRAME FULL BODY'
+              ? liveCopy.frameFullBody
               : trackingState === 'calibrating'
-              ? isPt
-                ? 'CALIBRANDO SOLO...'
-                : 'LOCKING FLOOR...'
+              ? liveCopy.lockingFloor
               : trackingState === 'air'
               ? copy.inAir
-              : isPt
-              ? 'PRONTO · SALTE'
-              : 'READY · JUMP'}
+              : liveCopy.readyJump}
           </Text>
         </View>
 
-        {/* Carga OPL + FPS real da câmera no canto do vídeo */}
         <View style={styles.weightCornerBadge}>
           <Text style={styles.weightCornerText}>
             {`${prescribedLoadKg} kg · ${measuredFps} fps`}
           </Text>
         </View>
 
-        {/* Orientação discreta no rodapé da câmera quando falta enquadrar pés + quadril */}
         {isMonitoring && (trackingState === 'no_body' || trackingState === 'calibrating') && (
           <View style={styles.cameraGuideOverlay} pointerEvents="none">
             <Text style={styles.cameraGuideText}>
               {trackingState === 'no_body'
-                ? isPt
-                  ? 'Afaste ~2 m até enquadrar pés e quadril inteiros'
-                  : 'Step back ~2 m so feet & hips are fully visible'
-                : isPt
-                ? 'Fique parado 1 segundo para travar o solo'
-                : 'Stand still 1 second to lock floor level'}
+                ? liveCopy.guideStepBack
+                : liveCopy.guideStandStill}
             </Text>
           </View>
         )}
@@ -822,18 +808,15 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
         <View style={styles.fatigueBanner}>
           <AlertTriangle size={15} color="#FBBF24" style={{ marginTop: 1 }} />
           <Text style={[styles.fatigueBannerBody, { flex: 1 }]}>
-            {isPt
-              ? 'Não foi possível carregar a IA da câmera ao vivo. Verifique sua internet e recarregue.'
-              : 'Could not load live camera AI. Check your connection and reload.'}
+            {liveCopy.errorLoadLiveAi}
           </Text>
         </View>
       )}
 
-      {/* ── TELEMETRIA DA REPETIÇÃO AO VIVO (ALINHAMENTO PERFEITO EM 3 COLUNAS) ── */}
       <View style={styles.telemetryCard}>
         <View style={styles.telemetryCol}>
           <Text style={styles.telemetryLabel} numberOfLines={1}>
-            {isPt ? 'SALTO' : 'JUMP'}
+            {liveCopy.jumpLabel}
           </Text>
           <View style={styles.telemetryValueRow}>
             <Text style={styles.telemetryValue}>
@@ -842,7 +825,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             <Text style={styles.telemetryUnit}>cm</Text>
           </View>
           <Text style={styles.telemetrySub} numberOfLines={1}>
-            {latestRep ? `${latestRep.flightTimeMs} ms` : isPt ? 'Aguardando' : 'Waiting'}
+            {latestRep ? `${latestRep.flightTimeMs} ms` : liveCopy.waitingLabel}
           </Text>
         </View>
 
@@ -850,7 +833,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
 
         <View style={styles.telemetryCol}>
           <Text style={styles.telemetryLabel} numberOfLines={1}>
-            {isPt ? 'QUEDA' : 'LOSS'}
+            {liveCopy.lossLabel}
           </Text>
           <View style={styles.telemetryValueRow}>
             <Text
@@ -879,7 +862,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
           >
             {isFatigueExceeded
               ? `≥ ${velocityLossCutoffPct}%`
-              : `Meta < ${velocityLossCutoffPct}%`}
+              : `< ${velocityLossCutoffPct}%`}
           </Text>
         </View>
 
@@ -887,7 +870,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
 
         <View style={styles.telemetryCol}>
           <Text style={styles.telemetryLabel} numberOfLines={1}>
-            {isPt ? 'REPS' : 'REPS'}
+            REPS
           </Text>
           <View style={styles.telemetryValueRow}>
             <Text
@@ -900,12 +883,11 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             </Text>
           </View>
           <Text style={styles.telemetrySub} numberOfLines={1}>
-            {benchmarkHeight ? `${isPt ? 'Pico' : 'Peak'} ${benchmarkHeight}` : '--'}
+            {benchmarkHeight ? `${liveCopy.peakLabel} ${benchmarkHeight}` : '--'}
           </Text>
         </View>
       </View>
 
-      {/* Mini chips das repetições já executadas na série + limpar */}
       {reps.length > 0 && (
         <View style={styles.repChipsHeaderWrap}>
           <View style={styles.repChipsRow}>
@@ -930,7 +912,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             activeOpacity={0.75}
           >
             <RotateCcw size={11} color="#8E8E93" />
-            <Text style={styles.resetRepsText}>{isPt ? 'Zerar' : 'Reset'}</Text>
+            <Text style={styles.resetRepsText}>{liveCopy.resetBtn}</Text>
           </TouchableOpacity>
         </View>
       )}

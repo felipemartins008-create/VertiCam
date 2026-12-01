@@ -39,7 +39,7 @@ import {
 } from '../utils/jumpVideoAnalyzer';
 import { JumpTutorialPlayer } from './JumpTutorialPlayer';
 import { collectConfirmedJumpSamples } from '../services/jumpTrainingCollector';
-import { fmt, getCameraCopy } from '../services/i18n';
+import { fmt, getCameraAnalyzerCopy, getCameraCopy } from '../services/i18n';
 
 interface JumpSlot {
   takeoffTime: number | null;
@@ -69,7 +69,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
 }) => {
   const { language } = useApp();
   const copy = getCameraCopy(language).real;
-  const isPt = language === 'pt';
+  const rCopy = getCameraAnalyzerCopy(language).realCamera;
+  const vCopy = getCameraAnalyzerCopy(language).videoSet;
   const isCheckin = variant === 'checkin';
   const isSingleJump = totalAttempts === 1;
   const expectedSlots = isSingleJump ? 1 : 3;
@@ -192,11 +193,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     if (error === 'model_load_failed') {
       setAutoDetectMsg({
         type: 'error',
-        text: isSingleJump
-          ? isPt
-            ? 'Não foi possível carregar o modelo de IA (verifique a internet). Marque o salto manualmente.'
-            : 'Could not load AI model (check internet). Mark the jump manually below.'
-          : copy.errorAiModel,
+        text: isSingleJump ? rCopy.singleErrorAiModel : copy.errorAiModel,
       });
       setCameraMode('review');
       return;
@@ -228,15 +225,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       type: relevantJumps.length < expectedSlots || lowConf ? 'warn' : 'ok',
       text:
         (isSingleJump
-          ? isPt
-            ? `Salto calibrado (${fps || 30} fps • ${modeLabel}).`
-            : `Jump calibrated (${fps || 30} fps • ${modeLabel}).`
+          ? fmt(rCopy.singleCalibratedOk, { fps: fps || 30, mode: modeLabel })
           : fmt(copy.calibratedOk, { count: relevantJumps.length, fps: fps || 30, mode: modeLabel })) +
         (lowConf
           ? isSingleJump
-            ? isPt
-              ? ' Pés pouco visíveis no salto — confira os frames.'
-              : ' Feet had low visibility — double-check frames.'
+            ? rCopy.singleLowConfSuffix
             : copy.lowConfSuffix
           : copy.checkAdjustSuffix),
     });
@@ -607,9 +600,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             <View style={{ flex: 1 }}>
               <Text style={styles.title} numberOfLines={1}>
                 {isCheckin
-                  ? isPt
-                    ? 'Salto CMJ'
-                    : 'CMJ Jump'
+                  ? rCopy.cmjShortTitle
                   : jumpType === 'CMJ'
                   ? copy.cmjTitle
                   : copy.sjTitle}
@@ -654,7 +645,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               <View style={styles.checkinAppleWrapper}>
                 <View style={styles.checkinSectionGroup}>
                   <Text style={styles.checkinSectionLabel}>
-                    {isPt ? 'GRAVAÇÃO DO SALTO' : 'JUMP RECORDING'}
+                    {rCopy.sectionRecording}
                   </Text>
                   <View style={styles.checkinStepsCard}>
                     {(
@@ -663,40 +654,32 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                           key: 'fps',
                           icon: 'video',
                           highlight: false,
-                          title: isPt ? 'Câmera lenta' : 'Slow-motion',
-                          desc: isPt
-                            ? 'Maior taxa de FPS do celular'
-                            : 'Highest frame rate available',
+                          title: rCopy.stepSlowTitle,
+                          desc: rCopy.stepSlowDesc,
                           spec: '240 fps',
                         },
                         {
                           key: 'distance',
                           icon: 'phone',
                           highlight: false,
-                          title: isPt ? 'Celular fixo' : 'Steady phone',
-                          desc: isPt
-                            ? 'Corpo inteiro dos pés à cabeça'
-                            : 'Full body framed head to feet',
+                          title: rCopy.stepPhoneTitle,
+                          desc: rCopy.stepPhoneDesc,
                           spec: '~2 m',
                         },
                         {
                           key: 'cmj',
                           icon: 'zap',
                           highlight: true,
-                          title: isPt ? 'Salto CMJ máximo' : 'Max CMJ jump',
-                          desc: isPt
-                            ? 'Mãos na cintura, sem pausar embaixo'
-                            : 'Hands on hips, no pause at bottom',
+                          title: rCopy.stepCmjTitle,
+                          desc: rCopy.stepCmjDesc,
                           spec: '1×',
                         },
                         {
                           key: 'import',
                           icon: 'upload',
                           highlight: false,
-                          title: isPt ? 'Importar vídeo' : 'Import video',
-                          desc: isPt
-                            ? 'Treino salvo enquanto grava'
-                            : 'Session stays saved on return',
+                          title: rCopy.stepImportTitle,
+                          desc: rCopy.stepImportDesc,
                           spec: 'MP4',
                         },
                       ] as const
@@ -770,12 +753,10 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
 
                   <View style={styles.uploadCopyCenter}>
                     <Text style={styles.uploadDropTitle}>
-                      {isPt ? 'Enviar vídeo do salto' : 'Upload jump video'}
+                      {rCopy.uploadDropTitle}
                     </Text>
                     <Text style={styles.uploadDropSub}>
-                      {isPt
-                        ? 'Câmera lenta (120/240 fps) ou vídeo normal • MP4 / MOV'
-                        : 'Slow-motion (120/240 fps) or standard • MP4 / MOV'}
+                      {rCopy.uploadDropSub}
                     </Text>
                   </View>
 
@@ -946,9 +927,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       activeOpacity={0.8}
                     >
                       <Text style={styles.skipAiManualText}>
-                        {isPt
-                          ? 'Pular IA e calibrar manualmente →'
-                          : 'Skip AI & calibrate manually →'}
+                        {vCopy.skipAiManualArrow}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -973,9 +952,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       activeOpacity={0.8}
                     >
                       <Text style={styles.skipAiManualText}>
-                        {isPt
-                          ? 'Calibrar manualmente (sem IA)'
-                          : 'Calibrate manually (skip AI)'}
+                        {vCopy.calibrateManualSkip}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1091,11 +1068,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
             <View style={styles.adjustGuideCard}>
               <Text style={styles.adjustGuideStep}>
                 <Text style={styles.adjustGuideNum}>1. </Text>
-                {isSingleJump
-                  ? isPt
-                    ? 'Toque em "Zoom Pés" para ver os pés de perto e arraste o vídeo se precisar.'
-                    : 'Tap "Zoom Feet" to inspect the feet up close and drag the video if needed.'
-                  : copy.guideStep1}
+                {isSingleJump ? rCopy.guideSingleStep1 : copy.guideStep1}
               </Text>
               <Text style={styles.adjustGuideStep}>
                 <Text style={styles.adjustGuideNum}>2. </Text>
@@ -1103,23 +1076,18 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               </Text>
               <Text style={styles.adjustGuideStep}>
                 <Text style={styles.adjustGuideNum}>3. </Text>
-                {isSingleJump
-                  ? isPt
-                    ? 'Toque em POUSO, encontre o 1º instante em que a ponta do pé toca o chão e toque em "Salvar aqui".'
-                    : 'Tap LANDING, find the 1st frame where the toe touches the floor, and tap "Save here".'
-                  : copy.guideStep3}
+                {isSingleJump ? rCopy.guideSingleStep3 : copy.guideStep3}
               </Text>
             </View>
           )}
 
-          {/* 2. RESUMO DO SALTO (card de telemetria executivo no check-in OU 3 abas na avaliação oficial) */}
           {isSingleJump ? (
             <View style={styles.singleJumpBar}>
               <View style={styles.singleJumpAccent} />
 
               <View style={styles.singleJumpMetricCol}>
                 <Text style={styles.singleJumpLabel}>
-                  {isPt ? 'ALTURA DO SALTO' : 'JUMP HEIGHT'}
+                  {rCopy.jumpHeightUpper}
                 </Text>
                 <View style={styles.singleJumpValueRow}>
                   <Text style={styles.singleJumpHeight}>
@@ -1136,7 +1104,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               <View style={styles.singleJumpSecondaryCol}>
                 <View style={styles.singleJumpSecondaryHead}>
                   <Text style={styles.singleJumpLabel}>
-                    {isPt ? 'TEMPO DE VOO' : 'FLIGHT TIME'}
+                    {rCopy.flightTimeUpper}
                   </Text>
                   <View
                     style={[
@@ -1574,12 +1542,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               <Text style={styles.mainConfirmBtnText}>
                 {isSingleJump
                   ? completedCount >= 1
-                    ? isPt
-                      ? `CONFIRMAR SALTO (${maxHeight.toFixed(1)} CM)`
-                      : `CONFIRM JUMP (${maxHeight.toFixed(1)} CM)`
-                    : isPt
-                    ? 'MARQUE DECOLAGEM E POUSO'
-                    : 'MARK TAKEOFF & LANDING'
+                    ? fmt(rCopy.confirmSingleJump, { cm: maxHeight.toFixed(1) })
+                    : rCopy.markTakeoffLanding
                   : allThreeComplete
                   ? fmt(copy.confirmBestBtn, { best: maxHeight.toFixed(1) })
                   : fmt(copy.confirmPartialBtn, { count: completedCount })}

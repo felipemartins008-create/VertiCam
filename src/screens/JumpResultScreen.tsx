@@ -15,47 +15,49 @@ import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { fmt, getAuthPaywallCopy, getCameraFlowCopy } from '../services/i18n';
 import { getJumpBenchmark } from '../utils/jumpPhysics';
 
 export const JumpResultScreen: React.FC = () => {
-  const { latestJumpResult, userProfile, navigate } = useApp();
+  const { latestJumpResult, userProfile, navigate, language } = useApp();
+  const copy = getCameraFlowCopy(language).jumpResult;
+  const positions = getAuthPaywallCopy(language).activate.positions;
 
   const flightTime = latestJumpResult?.flightTimeSeconds || 0.71;
   const jumpHeight = latestJumpResult?.jumpHeightCm || 61.8;
   const attackReach = latestJumpResult?.attackReachCm || 315.8;
   const standingReach = latestJumpResult?.standingReachCm || (userProfile.standingReachCm || 254);
 
-  const benchmark = getJumpBenchmark(jumpHeight);
+  const benchmark = getJumpBenchmark(jumpHeight, language);
+  const localizedPos =
+    (positions as Record<string, string>)[userProfile.position] ||
+    userProfile.position.toUpperCase();
 
   return (
     <SafeAreaView style={styles.container}>
       <Header
-        title={t('results.title')}
+        title={copy.headerTitle}
         showBack
         onBack={() => navigate('JumpCamera')}
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Odznaka sukcesu */}
         <View style={styles.successBadge}>
           <Sparkles size={16} color={Colors.primary} />
-          <Text style={styles.successBadgeText}>{t('results.subtitle')}</Text>
+          <Text style={styles.successBadgeText}>{copy.subtitle}</Text>
         </View>
 
-        {/* Główna karta wyniku z gigantyczną typografią */}
         <Card style={styles.mainScoreCard} highlighted>
           <View style={styles.scoreHeader}>
             <Flame size={24} color={Colors.primary} />
-            <Text style={styles.scoreCategory}>{t('results.jumpHeight')}</Text>
+            <Text style={styles.scoreCategory}>{copy.jumpHeight}</Text>
           </View>
 
           <View style={styles.heroNumberRow}>
             <Text style={styles.heroNumber}>{jumpHeight.toFixed(1)}</Text>
-            <Text style={styles.heroUnit}>{t('common.unitCm')}</Text>
+            <Text style={styles.heroUnit}>cm</Text>
           </View>
 
-          {/* Porównanie z poziomem ligowym */}
           <View style={[styles.benchmarkPill, { borderColor: benchmark.color }]}>
             <Text style={[styles.benchmarkLabel, { color: benchmark.color }]}>
               {benchmark.levelLabel}
@@ -64,49 +66,48 @@ export const JumpResultScreen: React.FC = () => {
           <Text style={styles.benchmarkDesc}>{benchmark.percentileText}</Text>
         </Card>
 
-        {/* Siatka parametrów biomechanicznych */}
         <View style={styles.metricsGrid}>
-          {/* Czas lotu */}
           <View style={styles.metricCard}>
             <Zap size={20} color={Colors.primary} />
-            <Text style={styles.gridLabel}>{t('results.flightTime')}</Text>
+            <Text style={styles.gridLabel}>{copy.flightTime}</Text>
             <Text style={styles.gridValue}>{flightTime.toFixed(2)} s</Text>
-            <Text style={styles.gridSub}>t w powietrzu</Text>
+            <Text style={styles.gridSub}>{copy.flightTimeSub}</Text>
           </View>
 
-          {/* Zasięg w ataku */}
           <View style={styles.metricCard}>
             <Target size={20} color={Colors.secondary} />
-            <Text style={styles.gridLabel}>{t('results.attackReach')}</Text>
+            <Text style={styles.gridLabel}>{copy.attackReach}</Text>
             <Text style={[styles.gridValue, { color: Colors.secondary }]}>
               {Math.round(attackReach)} cm
             </Text>
-            <Text style={styles.gridSub}>stojąc {standingReach} cm</Text>
+            <Text style={styles.gridSub}>
+              {fmt(copy.standingSub, { cm: standingReach })}
+            </Text>
           </View>
         </View>
 
-        {/* Baner potencjału adaptacyjnego */}
         <Card style={styles.potentialCard}>
           <View style={styles.potentialHeader}>
             <TrendingUp size={20} color={Colors.primary} />
-            <Text style={styles.potentialTitle}>Il Tuo Potenziale con VertiCam</Text>
+            <Text style={styles.potentialTitle}>{copy.potentialTitle}</Text>
           </View>
           <Text style={styles.potentialText}>
-            Con la tua altezza ({userProfile.heightCm} cm) e il tuo ruolo (
-            {userProfile.position.toUpperCase()}), l'applicazione della periodizzazione
-            pliometrica di 8 settimane ti consentirà di raggiungere:
+            {fmt(copy.potentialBody, {
+              height: userProfile.heightCm,
+              position: localizedPos,
+            })}
           </Text>
 
           <View style={styles.projectionRow}>
             <View style={styles.projectionCol}>
-              <Text style={styles.projSmallLabel}>Previsione salto:</Text>
+              <Text style={styles.projSmallLabel}>{copy.projectedJump}</Text>
               <Text style={styles.projHighNumber}>
                 {(jumpHeight + 8).toFixed(1)} cm
               </Text>
             </View>
             <View style={styles.projectionDivider} />
             <View style={styles.projectionCol}>
-              <Text style={styles.projSmallLabel}>Portata in attacco:</Text>
+              <Text style={styles.projSmallLabel}>{copy.projectedReach}</Text>
               <Text style={[styles.projHighNumber, { color: Colors.primary }]}>
                 {Math.round(attackReach + 8)} cm
               </Text>
@@ -115,10 +116,9 @@ export const JumpResultScreen: React.FC = () => {
         </Card>
       </ScrollView>
 
-      {/* Dolny przycisk przejścia do paywalla */}
       <View style={styles.footer}>
         <Button
-          title={t('results.ctaUnlock')}
+          title={copy.ctaUnlock}
           variant="primary"
           size="large"
           onPress={() => navigate('Paywall')}

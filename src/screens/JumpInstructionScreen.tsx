@@ -5,32 +5,33 @@ import { Colors } from '../theme/colors';
 import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { getCameraFlowCopy } from '../services/i18n';
 
 export const JumpInstructionScreen: React.FC = () => {
-  const { navigate } = useApp();
+  const { navigate, language } = useApp();
+  const copy = getCameraFlowCopy(language).instructions;
 
   const steps = [
     {
       number: '1',
-      title: t('instructions.step1Title'),
-      desc: t('instructions.step1Desc'),
+      title: copy.step1Title,
+      desc: copy.step1Desc,
       icon: <Smartphone size={28} color={Colors.primary} />,
-      tip: 'Consiglio: Appoggia il telefono contro una bottiglia o una parete a 90°',
+      tip: copy.step1Tip,
     },
     {
       number: '2',
-      title: t('instructions.step2Title'),
-      desc: t('instructions.step2Desc'),
+      title: copy.step2Title,
+      desc: copy.step2Desc,
       icon: <UserCheck size={28} color={Colors.accentBlue} />,
-      tip: 'Consiglio: La sagoma sullo schermo ti aiuterà nel posizionamento ideale',
+      tip: copy.step2Tip,
     },
     {
       number: '3',
-      title: t('instructions.step3Title'),
-      desc: t('instructions.step3Desc'),
+      title: copy.step3Title,
+      desc: copy.step3Desc,
       icon: <Flame size={28} color={Colors.secondary} />,
-      tip: 'Consiglio: Atterra nello stesso identico punto da cui hai staccato',
+      tip: copy.step3Tip,
     },
   ];
 
@@ -39,11 +40,11 @@ export const JumpInstructionScreen: React.FC = () => {
       <Header
         showBack
         onBack={() => navigate('CameraIntro')}
-        title={t('instructions.title')}
+        title={copy.title}
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.headerSubtitle}>{t('instructions.subtitle')}</Text>
+        <Text style={styles.headerSubtitle}>{copy.subtitle}</Text>
 
         <View style={styles.stepsContainer}>
           {steps.map((s, index) => (
@@ -66,10 +67,9 @@ export const JumpInstructionScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* Dolny przycisk otwarcia kamery */}
       <View style={styles.footer}>
         <Button
-          title={t('instructions.cta')}
+          title={copy.cta}
           variant="primary"
           size="large"
           onPress={() => navigate('JumpCamera')}

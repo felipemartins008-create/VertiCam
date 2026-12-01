@@ -39,6 +39,7 @@ import {
 import { LiveRep, LiveSetMeta } from './LiveWorkoutCamera';
 import { ExerciseMediaHero } from './ExerciseTutorialCard';
 import { OplExecutionMode } from '../services/trainingEngine';
+import { fmt, getCameraAnalyzerCopy } from '../services/i18n';
 
 interface RepSlot {
   takeoffTime: number | null;
@@ -99,7 +100,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
   onSetCompleted,
 }) => {
   const { language } = useApp();
-  const isPt = language === 'pt';
+  const vCopy = getCameraAnalyzerCopy(language).videoSet;
   const isSjPause = !foundationMode && executionMode === 'sj_pause';
 
   // Fases: 'ready' (passo a passo + importar) -> 'fps' (confirmar 240 fps + analisar) -> 'summary' (resumo 1-toque + ajuste opcional)
@@ -301,11 +302,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
       }
 
       if (result.error === 'model_load_failed') {
-        setErrorMsg(
-          isPt
-            ? 'Sem conexão para carregar a IA. Marque os saltos abaixo ou conclua sem vídeo.'
-            : 'Could not load AI model. Mark jumps below or finish without video.'
-        );
+        setErrorMsg(vCopy.errorModelLoad);
         setSlots([{ takeoffTime: null, landingTime: null }]);
         setShowEditor(true);
         setPhase('summary');
@@ -313,11 +310,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
       }
 
       if (result.error === 'no_person' || result.jumps.length === 0) {
-        setErrorMsg(
-          isPt
-            ? 'Nenhum salto detectado automaticamente. Ajuste manualmente abaixo ou troque o vídeo.'
-            : 'No jump detected automatically. Mark frames below or pick another video.'
-        );
+        setErrorMsg(vCopy.errorNoJump);
         setSlots([{ takeoffTime: null, landingTime: null }]);
         setShowEditor(true);
         setPhase('summary');
@@ -338,11 +331,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
       setPhase('summary');
     } catch {
       if (analysisCancelRef.current) return;
-      setErrorMsg(
-        isPt
-          ? 'Erro ao ler o vídeo. Tente importar novamente ou marque os saltos abaixo.'
-          : 'Error reading video. Try another clip or mark frames below.'
-      );
+      setErrorMsg(vCopy.errorReadVideo);
       setSlots([{ takeoffTime: null, landingTime: null }]);
       setShowEditor(true);
       setPhase('summary');
@@ -497,24 +486,18 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         </View>
         <View style={styles.setMetaRow}>
           <Text style={styles.setMetaLeft}>
-            {isPt
-              ? `SÉRIE ${currentSet} DE ${totalSets}`
-              : `SET ${currentSet} OF ${totalSets}`}
+            {fmt(vCopy.setOfTotal, { curr: currentSet, total: totalSets })}
           </Text>
           <Text style={styles.setMetaRight}>
             {foundationMode
-              ? `${targetReps} reps · ${isPt ? 'Alvo ~20 cm' : '~20 cm'}`
+              ? `${targetReps} reps · ${vCopy.target20Short}`
               : `${prescribedLoadKg} kg · ${targetReps} reps`}
           </Text>
         </View>
       </View>
 
-      {/* ══════════════════════════════════════════════════════════════
-          FASE 1: PALCO 3D APPLE FITNESS+ + PASSO A PASSO INSET GROUPED
-      ══════════════════════════════════════════════════════════════ */}
       {phase === 'ready' && (
         <View style={styles.phaseStack}>
-          {/* Card 1: Vídeo 3D Full-Bleed do exercício + barra de título clicável */}
           <View style={styles.heroCard}>
             <ExerciseMediaHero
               slug={exerciseSlug}
@@ -534,21 +517,15 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 </Text>
                 <Text style={styles.rowSub} numberOfLines={1}>
                   {foundationMode
-                    ? isPt
-                      ? `${targetReps} saltos livres · Máxima explosão`
-                      : `${targetReps} free jumps · Max explosiveness`
+                    ? fmt(vCopy.freeJumpsSub, { reps: targetReps })
                     : isSjPause
-                    ? isPt
-                      ? `${prescribedLoadKg} kg · Pausa 2s a 90° · Alvo ~${targetHeightCm} cm`
-                      : `${prescribedLoadKg} kg · 2s pause 90° · ~${targetHeightCm} cm`
-                    : isPt
-                    ? `${prescribedLoadKg} kg · Contramovimento · Alvo ~${targetHeightCm} cm`
-                    : `${prescribedLoadKg} kg · Countermov. · ~${targetHeightCm} cm`}
+                    ? fmt(vCopy.sjPauseSub, { kg: prescribedLoadKg, cm: targetHeightCm })
+                    : fmt(vCopy.cmjSub, { kg: prescribedLoadKg, cm: targetHeightCm })}
                 </Text>
               </View>
               {onInspectExercise && (
                 <View style={styles.heroTipsCue}>
-                  <Text style={styles.heroTipsText}>{isPt ? 'Dicas' : 'Tips'}</Text>
+                  <Text style={styles.heroTipsText}>{vCopy.tipsBtn}</Text>
                   <ChevronRight size={14} color="#71717A" />
                 </View>
               )}
@@ -571,11 +548,8 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             )}
           </View>
 
-          {/* Card 2: Passo a Passo Apple iOS Inset Grouped (compacto, 1 tela) */}
           <View style={styles.sectionGroup}>
-            <Text style={styles.sectionHeader}>
-              {isPt ? 'PASSO A PASSO DA SÉRIE' : 'SET WORKFLOW'}
-            </Text>
+            <Text style={styles.sectionHeader}>{vCopy.sectionWorkflow}</Text>
             <View style={styles.groupedCard}>
               {(
                 [
@@ -583,8 +557,8 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     key: 'camera',
                     icon: 'video',
                     highlight: false,
-                    title: isPt ? 'Grave em câmera lenta' : 'Record in slow-motion',
-                    desc: isPt ? 'Celular fixo · corpo inteiro' : 'Fixed phone · full body',
+                    title: vCopy.stepRecordTitle,
+                    desc: vCopy.stepRecordDesc,
                     spec: '240 fps',
                   },
                   {
@@ -592,29 +566,17 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     icon: 'zap',
                     highlight: true,
                     title: foundationMode
-                      ? isPt
-                        ? `Faça ${targetReps} saltos livres`
-                        : `Do ${targetReps} bodyweight jumps`
-                      : isPt
-                      ? `Faça ${targetReps} saltos com ${prescribedLoadKg} kg`
-                      : `Do ${targetReps} jumps at ${prescribedLoadKg} kg`,
-                    desc: isSjPause
-                      ? isPt
-                        ? 'Segure 2s a 90° · salte sem embalo'
-                        : 'Hold 2s at 90° · jump, no dip'
-                      : isPt
-                      ? 'Contramovimento rápido · pause 2–3s'
-                      : 'Fast countermov. · 2–3s reset',
+                      ? fmt(vCopy.stepFreeTitle, { reps: targetReps })
+                      : fmt(vCopy.stepLoadedTitle, { reps: targetReps, kg: prescribedLoadKg }),
+                    desc: isSjPause ? vCopy.stepSjDesc : vCopy.stepCmjDesc,
                     spec: `${targetReps}×`,
                   },
                   {
                     key: 'upload',
                     icon: 'upload',
                     highlight: false,
-                    title: isPt ? 'Envie o vídeo da série' : 'Import your set clip',
-                    desc: isPt
-                      ? 'Mede os saltos e ajusta o peso'
-                      : 'Measures reps & tunes load',
+                    title: vCopy.stepImportTitle,
+                    desc: vCopy.stepImportDesc,
                     spec: 'MP4',
                   },
                 ] as const
@@ -669,7 +631,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
           >
             <Upload size={17} color="#FFFFFF" strokeWidth={2.4} />
             <Text style={styles.primaryCtaText} numberOfLines={1}>
-              {isPt ? 'IMPORTAR VÍDEO DA SÉRIE' : 'IMPORT SET VIDEO'}
+              {vCopy.importSetVideoCta}
             </Text>
           </TouchableOpacity>
 
@@ -679,14 +641,11 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             disabled={isSubmitting}
             activeOpacity={0.75}
           >
-            <Text style={styles.ghostLinkText}>
-              {isPt ? 'Concluir série sem vídeo' : 'Complete set without video'}
-            </Text>
+            <Text style={styles.ghostLinkText}>{vCopy.completeWithoutVideo}</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* Faixa de Cronômetro de Descanso ao vivo durante calibragem & revisão (já correndo!) */}
       {phase !== 'ready' && !isLastSet && effectiveRestStart && (
         <View style={styles.liveRestBanner}>
           <View style={styles.liveRestLeft}>
@@ -697,12 +656,8 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             />
             <Text style={styles.liveRestLabel} numberOfLines={1}>
               {restRemainingLive === 0
-                ? isPt
-                  ? 'Descanso concluído · Pronto p/ próxima'
-                  : 'Rest complete · Ready for next set'
-                : isPt
-                ? 'Descanso já correndo'
-                : 'Rest already running'}
+                ? vCopy.restDoneBanner
+                : vCopy.restRunningBanner}
             </Text>
           </View>
           <Text
@@ -716,9 +671,6 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         </View>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════
-          FASE 2: CONFIRMAR FPS E ANALISAR A SÉRIE
-      ══════════════════════════════════════════════════════════════ */}
       {phase === 'fps' && (
         <View style={styles.phaseStack}>
           <View style={styles.fileCard}>
@@ -730,7 +682,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 {videoName}
               </Text>
               <Text style={styles.rowSub} numberOfLines={1}>
-                {isPt ? 'Vídeo pronto para análise' : 'Video ready for analysis'}
+                {vCopy.videoReadySub}
               </Text>
             </View>
             <TouchableOpacity
@@ -739,21 +691,19 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
               activeOpacity={0.78}
             >
               <RotateCcw size={12} color="#E4E4E7" />
-              <Text style={styles.changePillText}>{isPt ? 'Trocar' : 'Change'}</Text>
+              <Text style={styles.changePillText}>{vCopy.changeBtn}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.sectionGroup}>
-            <Text style={styles.sectionHeader}>
-              {isPt ? 'TAXA DE QUADROS (FPS)' : 'VIDEO FRAME RATE (FPS)'}
-            </Text>
+            <Text style={styles.sectionHeader}>{vCopy.sectionFps}</Text>
             <View style={styles.fpsCard}>
               <View style={styles.segmentedTrack}>
                 {(
                   [
-                    { id: 'slow240', label: '240 fps', sub: isPt ? 'Ideal' : 'Best' },
+                    { id: 'slow240', label: '240 fps', sub: vCopy.fpsBest },
                     { id: 'slow120', label: '120 fps', sub: 'Slow 4×' },
-                    { id: 'normal', label: '30/60 fps', sub: isPt ? 'Normal' : 'Std' },
+                    { id: 'normal', label: '30/60 fps', sub: vCopy.fpsStd },
                   ] as const
                 ).map((opt) => {
                   const active = speedMode === opt.id;
@@ -781,9 +731,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                   <View style={styles.progressHeaderRow}>
                     <ActivityIndicator size="small" color="#E61E2A" />
                     <Text style={styles.progressTitle}>
-                      {isPt
-                        ? `ANALISANDO A SÉRIE... ${progress}%`
-                        : `ANALYZING SET... ${progress}%`}
+                      {fmt(vCopy.analyzingPct, { pct: progress })}
                     </Text>
                   </View>
                   <View style={styles.progressTrack}>
@@ -794,20 +742,14 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                       ]}
                     />
                   </View>
-                  <Text style={styles.progressSub}>
-                    {isPt
-                      ? 'Detectando cada salto da série frame a frame...'
-                      : 'Detecting each jump in the set frame by frame...'}
-                  </Text>
+                  <Text style={styles.progressSub}>{vCopy.analyzingSub}</Text>
                   <TouchableOpacity
                     style={styles.skipAiManualBtn}
                     onPress={handleSkipAiToManual}
                     activeOpacity={0.8}
                   >
                     <Text style={styles.skipAiManualText}>
-                      {isPt
-                        ? 'Pular IA e calibrar manualmente →'
-                        : 'Skip AI & calibrate manually →'}
+                      {vCopy.skipAiManualArrow}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -820,21 +762,14 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                   >
                     <Check size={16} color="#FFFFFF" strokeWidth={2.8} />
                     <Text style={styles.primaryCtaText}>
-                      {isPt
-                        ? `ANALISAR COM IA (${
-                            speedMode === 'slow240'
-                              ? '240 FPS'
-                              : speedMode === 'slow120'
-                              ? '120 FPS'
-                              : '30/60 FPS'
-                          })`
-                        : `ANALYZE WITH AI (${
-                            speedMode === 'slow240'
-                              ? '240 FPS'
-                              : speedMode === 'slow120'
-                              ? '120 FPS'
-                              : '30/60 FPS'
-                          })`}
+                      {fmt(vCopy.analyzeWithAi, {
+                        fps:
+                          speedMode === 'slow240'
+                            ? '240 FPS'
+                            : speedMode === 'slow120'
+                            ? '120 FPS'
+                            : '30/60 FPS',
+                      })}
                     </Text>
                   </TouchableOpacity>
 
@@ -844,9 +779,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     activeOpacity={0.8}
                   >
                     <Text style={styles.skipAiManualText}>
-                      {isPt
-                        ? 'Calibrar manualmente (sem IA)'
-                        : 'Calibrate manually (skip AI)'}
+                      {vCopy.calibrateManualSkip}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -856,9 +789,6 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
         </View>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════
-          FASE 3: RESUMO 1-TOQUE DA SÉRIE + AJUSTE OPCIONAL DE FRAMES
-      ══════════════════════════════════════════════════════════════ */}
       {phase === 'summary' && (
         <View style={styles.phaseStack}>
           {errorMsg && (
@@ -868,15 +798,12 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             </View>
           )}
 
-          {/* Resumo Apple Health em 3 colunas + chips por repetição */}
           <View style={styles.sectionGroup}>
-            <Text style={styles.sectionHeader}>
-              {isPt ? 'RESULTADO DA SÉRIE' : 'SET SUMMARY'}
-            </Text>
+            <Text style={styles.sectionHeader}>{vCopy.sectionSummary}</Text>
             <View style={styles.groupedCard}>
               <View style={styles.telemetryRow}>
                 <View style={styles.telemetryCol}>
-                  <Text style={styles.telemetryLabel}>{isPt ? 'PICO' : 'PEAK'}</Text>
+                  <Text style={styles.telemetryLabel}>{vCopy.peakLabel}</Text>
                   <View style={styles.telemetryValRow}>
                     <Text style={styles.telemetryVal}>
                       {peakHeight > 0 ? peakHeight.toFixed(1) : '--'}
@@ -888,7 +815,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 <View style={styles.telemetrySep} />
 
                 <View style={styles.telemetryCol}>
-                  <Text style={styles.telemetryLabel}>{isPt ? 'QUEDA' : 'LOSS'}</Text>
+                  <Text style={styles.telemetryLabel}>{vCopy.lossLabel}</Text>
                   <View style={styles.telemetryValRow}>
                     <Text
                       style={[
@@ -983,20 +910,12 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     />
                     <Text style={styles.insightText} numberOfLines={1}>
                       {fatigueReached
-                        ? isPt
-                          ? `Queda ≥ ${velocityLossCutoffPct}% · Ponto ideal de encerramento`
-                          : `Drop ≥ ${velocityLossCutoffPct}% · Optimal cutoff reached`
+                        ? fmt(vCopy.insightCutoff, { pct: velocityLossCutoffPct })
                         : foundationMode
-                        ? isPt
-                          ? 'Série registrada · Descanse antes da próxima'
-                          : 'Set recorded · Rest before next set'
+                        ? vCopy.insightFoundation
                         : peakHeight >= 17 && peakHeight <= 23.5
-                        ? isPt
-                          ? 'Carga na zona ótima (~20 cm)'
-                          : 'Load in optimal zone (~20 cm)'
-                        : isPt
-                        ? 'Sugestão de ajuste de carga pronta no descanso'
-                        : 'Load adjustment ready in rest screen'}
+                        ? vCopy.insightOptimal
+                        : vCopy.insightAdjustReady}
                     </Text>
                   </View>
                 </>
@@ -1004,12 +923,11 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             </View>
           </View>
 
-          {/* Editor de frames opcional (só abre se o atleta quiser ajustar algum salto) */}
           {showEditor && videoUrl && (
             <View style={styles.editorCard}>
               <View style={styles.editorTopBar}>
                 <Text style={styles.editorTitle}>
-                  {isPt ? `Ajustar Salto R${activeIdx + 1}` : `Fine-tune Rep R${activeIdx + 1}`}
+                  {fmt(vCopy.fineTuneRep, { rep: activeIdx + 1 })}
                 </Text>
                 <View style={styles.editorTopActions}>
                   <TouchableOpacity
@@ -1018,7 +936,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                     activeOpacity={0.78}
                   >
                     <Plus size={12} color="#E4E4E7" />
-                    <Text style={styles.editorMiniBtnText}>{isPt ? 'Salto' : 'Rep'}</Text>
+                    <Text style={styles.editorMiniBtnText}>{vCopy.repBtn}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.editorMiniBtn}
@@ -1070,7 +988,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 >
                   <ZoomIn size={12} color={videoZoom > 1 ? '#000000' : '#FFFFFF'} />
                   <Text style={[styles.zoomBadgeText, videoZoom > 1 && { color: '#000000' }]}>
-                    {videoZoom === 1 ? (isPt ? 'Zoom Pés' : 'Zoom Feet') : `${videoZoom}×`}
+                    {videoZoom === 1 ? vCopy.zoomFeet : `${videoZoom}×`}
                   </Text>
                 </TouchableOpacity>
                 <View style={styles.timeBadge}>
@@ -1104,14 +1022,14 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                   activeOpacity={0.78}
                 >
                   <ChevronLeft size={14} color="#E4E4E7" />
-                  <Text style={styles.frameBtnText}>{isPt ? '-1 quadro' : '-1 frame'}</Text>
+                  <Text style={styles.frameBtnText}>{vCopy.prevFrame}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.frameBtn}
                   onPress={() => stepFrame(1)}
                   activeOpacity={0.78}
                 >
-                  <Text style={styles.frameBtnText}>{isPt ? '+1 quadro' : '+1 frame'}</Text>
+                  <Text style={styles.frameBtnText}>{vCopy.nextFrame}</Text>
                   <ChevronRight size={14} color="#E4E4E7" />
                 </TouchableOpacity>
               </View>
@@ -1127,7 +1045,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 >
                   <ArrowUpRight size={13} color="#F87171" />
                   <Text style={styles.markBtnLabel}>
-                    {isPt ? 'DECOLAGEM' : 'TAKEOFF'}{' '}
+                    {vCopy.takeoffUpper}{' '}
                     {activeSlot.takeoffTime !== null ? `${activeSlot.takeoffTime.toFixed(2)}s` : '--'}
                   </Text>
                 </TouchableOpacity>
@@ -1142,7 +1060,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                 >
                   <ArrowDownRight size={13} color="#38BDF8" />
                   <Text style={styles.markBtnLabel}>
-                    {isPt ? 'POUSO' : 'LANDING'}{' '}
+                    {vCopy.landingUpper}{' '}
                     {activeSlot.landingTime !== null ? `${activeSlot.landingTime.toFixed(2)}s` : '--'}
                   </Text>
                 </TouchableOpacity>
@@ -1150,7 +1068,6 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             </View>
           )}
 
-          {/* CTA Principal: 1 Toque para Confirmar e Descansar */}
           <TouchableOpacity
             style={[
               styles.primaryCta,
@@ -1163,20 +1080,12 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             <Check size={17} color="#FFFFFF" strokeWidth={2.8} />
             <Text style={styles.primaryCtaText} numberOfLines={1}>
               {isSubmitting
-                ? isPt
-                  ? 'SALVANDO SÉRIE...'
-                  : 'SAVING SET...'
+                ? vCopy.savingSet
                 : validEntries.length === 0
-                ? isPt
-                  ? 'MARQUE AO MENOS 1 SALTO'
-                  : 'MARK AT LEAST 1 JUMP'
+                ? vCopy.markAtLeastOne
                 : isLastSet
-                ? isPt
-                  ? 'CONCLUIR BLOCO OPL'
-                  : 'FINISH OPL BLOCK'
-                : isPt
-                ? 'CONFIRMAR SÉRIE E DESCANSAR'
-                : 'CONFIRM SET & REST'}
+                ? vCopy.finishOplBlock
+                : vCopy.confirmSetRest}
             </Text>
           </TouchableOpacity>
 
@@ -1188,13 +1097,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
             >
               <SlidersHorizontal size={12} color="#A1A1AA" />
               <Text style={styles.secondaryPillText}>
-                {showEditor
-                  ? isPt
-                    ? 'Fechar ajuste'
-                    : 'Hide editor'
-                  : isPt
-                  ? 'Ajustar frames'
-                  : 'Adjust frames'}
+                {showEditor ? vCopy.hideEditor : vCopy.adjustFrames}
               </Text>
             </TouchableOpacity>
 
@@ -1204,9 +1107,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
               activeOpacity={0.78}
             >
               <RotateCcw size={12} color="#A1A1AA" />
-              <Text style={styles.secondaryPillText}>
-                {isPt ? 'Trocar vídeo' : 'Switch video'}
-              </Text>
+              <Text style={styles.secondaryPillText}>{vCopy.switchVideo}</Text>
             </TouchableOpacity>
           </View>
 
@@ -1216,9 +1117,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
               onPress={handleSkipWithoutVideo}
               activeOpacity={0.75}
             >
-              <Text style={styles.ghostLinkText}>
-                {isPt ? 'Concluir série sem vídeo' : 'Complete set without video'}
-              </Text>
+              <Text style={styles.ghostLinkText}>{vCopy.completeWithoutVideo}</Text>
             </TouchableOpacity>
           )}
         </View>

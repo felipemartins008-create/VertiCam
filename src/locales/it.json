@@ -80,7 +80,7 @@
     "standingReachHelp": "Altezza raggiunta con la mano tesa in alto senza saltare (stimata a circa 1.33 × altezza)"
   },
   "cameraIntro": {
-    "badge": "Tecnologia VolleyJump AI",
+    "badge": "Tecnologia VertiCam AI",
     "title": "Misurazione scientifica del salto con la telecamera",
     "description": "Il nostro algoritmo misura con precisione il tempo di volo (tempo trascorso in aria dallo stacco all'atterraggio) e lo converte nell'altezza reale dell'elevazione:",
     "formula": "h = (g · t²) / 8",
