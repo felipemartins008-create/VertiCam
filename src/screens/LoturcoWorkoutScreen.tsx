@@ -335,13 +335,17 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     if (!previewStep || !previewNonce) return;
     setInspectedExercise(null);
     if (previewStep === 'pre_setup') {
+      setKneePain(0);
       setStep('pre_setup');
       return;
     }
     if (previewStep === 'neural_activation') {
+      setKneePain(0);
       setActivationMobilityDone(false);
       setActivationHipDone(false);
       setActivationSubmaxDone(false);
+      setActivationRestKey(null);
+      setActivationRestSec(0);
       setExpandedActivation('ankle');
       setStep('neural_activation');
       return;
