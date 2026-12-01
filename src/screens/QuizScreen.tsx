@@ -48,7 +48,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react-native';
-import { Colors, Fonts } from '../theme/colors';
+import { Colors, Fonts, TypeScale, Radii, Buttons, Media } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
 import { AuthService } from '../services/supabase';
@@ -783,7 +783,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
   ];
 
-  // ── RENDERER DE CARDS NO ESTILO BETTERME ──
+  // ── RENDERER DE CARDS PADRONIZADO VERTICAM (2 COLUNAS UNIFORMES NO MOBILE) ──
   const renderBetterMeCards = (
     options: BetterMeCardOption[],
     selectedId: string,
@@ -798,12 +798,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           styles.cardsGrid,
           isDesktop
             ? (isSix ? styles.cardsGrid6Desktop : isFive ? styles.cardsGrid5Desktop : styles.cardsGridDesktop)
-            : (isSix ? styles.cardsGrid6Mobile : styles.cardsGridMobile),
+            : styles.cardsGridMobile,
         ]}
       >
         {options.map((opt) => {
           const isSelected = selectedId === opt.id;
-          const isLongWord = opt.pillTitle.length >= 12;
+          const isLongMobileLabel = !isDesktop && opt.pillTitle.length >= 12;
 
           return (
             <TouchableOpacity
@@ -811,20 +811,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               activeOpacity={0.88}
               style={[
                 styles.betterMeCard,
-                isDesktop
-                  ? (isSix ? styles.betterMeCard6Desktop : isFive ? styles.betterMeCard5Desktop : styles.betterMeCardDesktop)
-                  : (isSix ? styles.betterMeCard6Mobile : styles.betterMeCardMobile),
+                isDesktop ? styles.betterMeCardDesktop : styles.betterMeCardMobile,
                 isSelected && styles.betterMeCardSelected,
               ]}
               onPress={() => onSelect(opt.id)}
             >
-              {/* Imagem do Atleta com corte suave */}
+              {/* Imagem 1:1 padronizada (600x600 sem corte) */}
               <View
                 style={[
                   styles.cardImageContainer,
-                  isDesktop
-                    ? (isSix ? styles.cardImageContainer6Desktop : isFive ? styles.cardImageContainer5 : undefined)
-                    : (isSix ? styles.cardImageContainer6Mobile : styles.cardImageContainerMobile),
+                  !isDesktop && styles.cardImageContainerMobile,
                 ]}
               >
                 <Image
@@ -835,23 +831,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 />
               </View>
 
-              {/* Botão em formato de Pílula Clara com seta preta */}
+              {/* Barra inferior técnica padronizada */}
               <View
                 style={[
                   styles.cardBottomPill,
-                  isDesktop
-                    ? (isSix ? styles.cardBottomPill6Desktop : isFive ? styles.cardBottomPill5 : undefined)
-                    : (isSix ? styles.cardBottomPill6Mobile : styles.cardBottomPillMobile),
+                  !isDesktop && styles.cardBottomPillMobile,
                   isSelected && styles.cardBottomPillSelected,
                 ]}
               >
                 <Text
                   style={[
                     styles.cardPillText,
-                    isDesktop && isFive && styles.cardPillText5,
-                    isDesktop && isSix && styles.cardPillText6Desktop,
-                    !isDesktop && !isSix && styles.cardPillTextMobile,
-                    !isDesktop && isSix && (isLongWord ? styles.cardPillText6MobileLong : styles.cardPillText6Mobile),
+                    !isDesktop && styles.cardPillTextMobile,
+                    isLongMobileLabel && styles.cardPillTextMobileCompact,
                   ]}
                   numberOfLines={1}
                 >
@@ -860,16 +852,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <View
                   style={[
                     styles.cardArrowCircle,
-                    isDesktop && isFive && styles.cardArrowCircle5,
-                    isDesktop && isSix && styles.cardArrowCircle6Desktop,
-                    !isDesktop && !isSix && styles.cardArrowCircleMobile,
-                    !isDesktop && isSix && styles.cardArrowCircle6Mobile,
+                    !isDesktop && styles.cardArrowCircleMobile,
                   ]}
                 >
                   <ChevronRight
-                    size={isDesktop ? (isSix ? 13 : isFive ? 12 : 14) : (isSix ? 9 : 12)}
+                    size={isDesktop ? 14 : 12}
                     color="#FFFFFF"
-                    strokeWidth={isDesktop ? 3 : (isSix ? 2.5 : 3)}
+                    strokeWidth={3}
                   />
                 </View>
               </View>
@@ -1120,12 +1109,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <Text style={styles.aiBadgeText}>POTENZIATO DA TECNOLOGIA & IA</Text>
             </View>
 
-            <Text style={styles.mainTitle}>Piano di Allenamento Salto & Elevazione</Text>
-            <Text style={styles.mainSubtitle}>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Piano di Allenamento Salto & Elevazione</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
               Rispondi al test per personalizzare il tuo programma di allenamento
             </Text>
 
-            <View style={styles.proofImageCard}>
+            <View style={[styles.proofImageCard, !isDesktop && styles.proofImageCardMobile]}>
               <Image
                 source={require('../../assets/proof-jump.webp')}
                 style={styles.proofImage}
@@ -1145,7 +1134,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             >
               <Text style={styles.startPillButtonText}>INIZIA</Text>
               <View style={styles.startArrowCircle}>
-                <ChevronRight size={18} color="#FFFFFF" strokeWidth={3} />
+                <ChevronRight size={16} color="#FFFFFF" strokeWidth={3} />
               </View>
             </TouchableOpacity>
 
@@ -1160,8 +1149,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 1 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Qual è il tuo sesso biologico?</Text>
-            <Text style={styles.mainSubtitle}>I tendini e la risposta neuromuscolare hanno adattamenti specifici</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo sesso biologico?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>I tendini e la risposta neuromuscolare hanno adattamenti specifici</Text>
 
             {renderBetterMeCards(
               [
@@ -1190,8 +1179,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 2 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Qual è la tua età?</Text>
-            <Text style={styles.mainSubtitle}>L'elasticità tendinea e i tempi di recupero cambiano con l'età</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è la tua età?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>L'elasticità tendinea e i tempi di recupero cambiano con l'età</Text>
 
             {renderBetterMeCards(
               gender === 'male' ? maleAgeCards : femaleAgeCards,
@@ -1209,8 +1198,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 3 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Qual è il tuo ruolo in campo?</Text>
-            <Text style={styles.mainSubtitle}>Ogni ruolo richiede pattern balistici e altezze di stacco differenti</Text>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo ruolo in campo?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>Ogni ruolo richiede pattern balistici e altezze di stacco differenti</Text>
 
             {renderBetterMeCards(
               [
@@ -1584,8 +1573,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 6 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Cosa speri di ottenere di più con questo piano?</Text>
-            <Text style={styles.mainSubtitle}>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Cosa speri di ottenere di più con questo piano?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
               Puoi selezionare più risposte
             </Text>
 
@@ -1668,10 +1657,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <Sparkles size={13} color={Colors.primary} />
                   <Text style={styles.solutionAiBadgeText}>TECNOLOGIA DI LIVELLO OLIMPICO</Text>
                 </View>
-                <Text style={styles.solutionPhoneTitle}>
+                <Text style={[styles.solutionPhoneTitle, !isDesktop && styles.mainTitleMobile]}>
                   La stessa tecnologia delle squadre di Serie A, guidata da oltre 300 studi scientifici.
                 </Text>
-                <Text style={styles.solutionPhoneSubtitle}>
+                <Text style={[styles.solutionPhoneSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
                   La fotocamera del tuo smartphone diventa un laboratorio biomeccanico: rileva in tempo reale altezza, tempo di volo ed esplosività a 240 FPS.
                 </Text>
               </View>
@@ -1681,7 +1670,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <View pointerEvents="none" style={styles.solutionPhoneGlowBlob} />
 
                 {/* Badge Telemetria Sinistra */}
-                <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeLeft]}>
+                <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeLeft, !isDesktop && styles.floatingBadgeLeftMobile]}>
                   <View style={styles.telemetryDotGreen} />
                   <View>
                     <Text style={styles.telemetryBadgeLabel}>DECOLLO RILEVATO</Text>
@@ -1690,7 +1679,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </View>
 
                 {/* Badge Telemetria Destra */}
-                <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeRight]}>
+                <View style={[styles.floatingTelemetryBadge, styles.floatingBadgeRight, !isDesktop && styles.floatingBadgeRightMobile]}>
                   <Sparkles size={13} color={Colors.primary} />
                   <View>
                     <Text style={styles.telemetryBadgeLabel}>TEMPO DI VOLO</Text>
@@ -1701,7 +1690,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 {/* Immagine del cellulare che mostra la persona che salta */}
                 <Image
                   source={require('../../assets/phone-jump-camera.png')}
-                  style={styles.solutionPhoneImage}
+                  style={[styles.solutionPhoneImage, !isDesktop && styles.solutionPhoneImageMobile]}
                   resizeMode="contain"
                 />
               </View>
@@ -1888,7 +1877,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <Activity size={36} color={Colors.primary} />
               </View>
 
-              <Text style={styles.transitionTitle}>ANALISI BIOMETRICA DEL TUO PROFILO</Text>
+              <Text style={[styles.transitionTitle, !isDesktop && styles.mainTitleMobile]}>ANALISI BIOMETRICA DEL TUO PROFILO</Text>
               <Text style={styles.transitionSubtitle}>
                 ULTIMI PASSI PER CALIBRARE I CARICHI DEL TUO PROGRAMMA
               </Text>
@@ -1920,8 +1909,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 9 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Quanti giorni alla settimana vuoi allenarti?</Text>
-            <Text style={styles.mainSubtitle}>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Quanti giorni alla settimana vuoi allenarti?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
               Il recupero neurale è fondamentale per l'esplosività del salto
             </Text>
 
@@ -1984,8 +1973,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 10 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Qual è il tuo peso attuale?</Text>
-            <Text style={styles.mainSubtitle}>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è il tuo peso attuale?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
               Serve per calcolare il rapporto potenza-peso del salto
             </Text>
 
@@ -2038,8 +2027,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
            ══════════════════════════════════════════════════════ */}
         {currentStep === 11 && (
           <View style={styles.stepContainer}>
-            <Text style={styles.mainTitle}>Qual è la tua altezza?</Text>
-            <Text style={styles.mainSubtitle}>
+            <Text style={[styles.mainTitle, !isDesktop && styles.mainTitleMobile]}>Qual è la tua altezza?</Text>
+            <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>
               Serve per calcolare il reach e il punto di impatto sopra la rete
             </Text>
 
@@ -2686,7 +2675,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             >
               <Text style={styles.betterMeFloatingBtnText}>{label}</Text>
               <View style={styles.startArrowCircle}>
-                <ChevronRight size={18} color="#FFFFFF" strokeWidth={3} />
+                <ChevronRight size={16} color="#FFFFFF" strokeWidth={3} />
               </View>
             </TouchableOpacity>
           </View>
@@ -2873,59 +2862,61 @@ const styles = StyleSheet.create({
   },
   headerCategoryText: {
     fontFamily: Fonts.mono,
-    color: '#9E9E9E',
-    fontSize: 12.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0.4,
   },
   headerBackBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: Buttons.iconSize,
+    height: Buttons.iconSize,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerBackBtnMobile: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: Buttons.iconSizeMobile,
+    height: Buttons.iconSizeMobile,
+    borderRadius: Radii.sm,
   },
   betterMeLogoText: {
-    fontSize: 24,
+    fontSize: TypeScale.h1Mobile.fontSize,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   betterMeLogoTextMobile: {
-    fontSize: 19,
+    fontSize: TypeScale.h2.fontSize,
   },
   headerLoginBtn: {
+    height: Buttons.iconSize,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerLoginBtnMobile: {
+    height: Buttons.iconSizeMobile,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: Radii.sm,
   },
   headerLoginText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   headerLoginTextMobile: {
-    fontSize: 12,
+    fontSize: TypeScale.caption.fontSize,
   },
   headerMenuBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: Buttons.iconSize,
+    height: Buttons.iconSize,
+    borderRadius: Radii.sm,
     borderWidth: 1,
     borderColor: '#333333',
     alignItems: 'center',
@@ -2933,9 +2924,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
   },
   headerMenuBtnMobile: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: Buttons.iconSizeMobile,
+    height: Buttons.iconSizeMobile,
+    borderRadius: Radii.sm,
   },
 
   // ── MODAL DI ACCESSO RAPIDO ──
@@ -2950,7 +2941,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 440,
     backgroundColor: '#18181B',
-    borderRadius: 24,
+    borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     padding: 24,
@@ -2965,9 +2956,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 16,
     right: 16,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: Buttons.iconSizeMobile,
+    height: Buttons.iconSizeMobile,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2984,7 +2975,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.1)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: Radii.xs,
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.25)',
     marginBottom: 10,
@@ -2992,29 +2983,30 @@ const styles = StyleSheet.create({
   loginBadgeText: {
     fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 10,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   loginTitle: {
     fontFamily: Fonts.display,
-    fontSize: 20,
-    fontWeight: '900',
+    fontSize: TypeScale.h2.fontSize,
+    lineHeight: TypeScale.h2.lineHeight,
+    fontWeight: '800',
     color: '#FFFFFF',
     marginBottom: 6,
     textAlign: 'center',
   },
   loginSubtitle: {
-    fontSize: 12.5,
-    color: '#94A3B8',
+    fontSize: TypeScale.caption.fontSize,
+    color: '#A1A1AA',
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: TypeScale.caption.lineHeight,
   },
   loginInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#111114',
-    borderRadius: 12,
+    borderRadius: Radii.sm,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     paddingHorizontal: 14,
@@ -3027,12 +3019,12 @@ const styles = StyleSheet.create({
   loginInput: {
     flex: 1,
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: TypeScale.body.fontSize,
     height: '100%',
   },
   loginErrorBox: {
     backgroundColor: 'rgba(230, 30, 42, 0.12)',
-    borderRadius: 10,
+    borderRadius: Radii.sm,
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.3)',
     paddingVertical: 8,
@@ -3041,7 +3033,7 @@ const styles = StyleSheet.create({
   },
   loginErrorText: {
     color: '#EF4444',
-    fontSize: 12,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -3054,24 +3046,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     backgroundColor: Colors.primary,
-    height: 48,
-    borderRadius: 12,
+    height: Buttons.primaryHeight,
+    borderRadius: Buttons.primaryRadius,
     marginBottom: 12,
   },
   loginPrimaryBtnText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.4,
+    fontSize: Buttons.primaryFontSize,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   loginSecondaryBtn: {
     alignItems: 'center',
     paddingVertical: 8,
   },
   loginSecondaryBtnText: {
-    color: '#94A3B8',
-    fontSize: 12.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
   },
   segmentedProgressBarContainer: {
@@ -3098,7 +3090,7 @@ const styles = StyleSheet.create({
   mobileCategoryText: {
     fontFamily: Fonts.mono,
     color: '#A1A1AA',
-    fontSize: 10.5,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -3106,7 +3098,7 @@ const styles = StyleSheet.create({
   mobileStepCounterText: {
     fontFamily: Fonts.mono,
     color: '#71717A',
-    fontSize: 10.5,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
     letterSpacing: 0.4,
   },
@@ -3114,19 +3106,19 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 3.5,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: 2,
+    borderRadius: Radii.xs,
     overflow: 'hidden',
   },
   segmentFill: {
     height: '100%',
     backgroundColor: '#E61E2A',
-    borderRadius: 2,
+    borderRadius: Radii.xs,
   },
 
   scrollContainer: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingVertical: 36,
+    paddingVertical: 32,
     alignItems: 'center',
     justifyContent: 'flex-start',
   },
@@ -3149,10 +3141,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.35)',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    marginBottom: 16,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: Radii.xs,
+    marginBottom: 14,
     alignSelf: 'center',
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 2 },
@@ -3160,86 +3152,95 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   aiBadgeText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 12,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
   },
 
-  // ── TÍTULOS CENTRALIZADOS ESTILO BETTERME ──
+  // ── TÍTULOS CENTRALIZADOS PADRONIZADOS VERTICAM ──
   mainTitle: {
     fontFamily: Fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '700',
+    fontSize: TypeScale.h1Desktop.fontSize,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
+    fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
     textAlign: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
     textTransform: 'none',
+    maxWidth: 680,
   },
   mainTitleMobile: {
     fontFamily: Fonts.display,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.2,
+    fontSize: TypeScale.h1Mobile.fontSize,
+    lineHeight: TypeScale.h1Mobile.lineHeight,
+    fontWeight: '800',
+    letterSpacing: -0.3,
     marginBottom: 6,
     textTransform: 'none',
   },
   mainSubtitle: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: TypeScale.bodyLg.lineHeight,
     fontWeight: '400',
-    color: '#A0A0A5',
+    color: '#A1A1AA',
     letterSpacing: 0,
     textAlign: 'center',
     textTransform: 'none',
     marginBottom: 20,
+    maxWidth: 560,
   },
   mainSubtitleMobile: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     letterSpacing: 0,
     marginBottom: 16,
     textTransform: 'none',
   },
 
-  // ── STEP 0: IMMAGINE DI TRASFORMAZIONE ELEVAZIONE ──
+  // ── STEP 0: IMMAGINE DI TRASFORMAZIONE ELEVAZIONE (800x800 -> 1:1) ──
   proofImageCard: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: Media.heroSquareMaxDesktop,
     aspectRatio: 1,
     backgroundColor: '#111114',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 22,
+    borderRadius: Radii.lg,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 26,
+    marginBottom: 22,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 18,
     elevation: 8,
   },
+  proofImageCardMobile: {
+    maxWidth: Media.heroSquareMaxMobile,
+    marginBottom: 18,
+  },
   proofImage: {
     width: '100%',
     height: '100%',
   },
 
-  // ── BOTÃO COMEÇAR (ESTILO BETTERME PILL) ──
+  // ── BOTÃO COMEÇAR (PADRÃO TÉCNICO VERTICAM: 54px / radius 14 / 15px Bold) ──
   startPillButton: {
     width: '100%',
-    maxWidth: 360,
-    height: 60,
+    maxWidth: Buttons.primaryMaxWidth,
+    height: Buttons.primaryHeight,
     backgroundColor: '#E61E2A',
-    borderRadius: 30,
+    borderRadius: Buttons.primaryRadius,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     marginBottom: 12,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
@@ -3250,26 +3251,27 @@ const styles = StyleSheet.create({
   startPillButtonText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '900',
-    letterSpacing: 1.2,
+    fontSize: Buttons.primaryFontSize,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   startArrowCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 26,
+    height: 26,
+    borderRadius: Radii.xs,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   startFootnote: {
-    color: '#777777',
-    fontSize: 13,
+    color: '#71717A',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
     fontWeight: '600',
     textAlign: 'center',
   },
 
-  // ── GRID DE CARDS BETTERME ──
+  // ── GRID DE CARDS PADRONIZADO (2 COLUNAS NO MOBILE EM TODOS OS STEPS DE FOTO) ──
   cardsGrid: {
     width: '100%',
     justifyContent: 'center',
@@ -3283,82 +3285,54 @@ const styles = StyleSheet.create({
   },
   cardsGrid5Desktop: {
     flexDirection: 'row',
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 12,
+    gap: 16,
+    width: '100%',
+    maxWidth: 720,
   },
   cardsGrid6Desktop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 20,
+    gap: 16,
     width: '100%',
-    maxWidth: 750,
+    maxWidth: 700,
   },
   cardsGridMobile: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     width: '100%',
-    maxWidth: 420,
-  },
-  cardsGrid6Mobile: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    width: '100%',
-    maxWidth: 420,
+    maxWidth: 390,
   },
 
-  // ── O CARD BETTERME COM ATLETA & PÍLULA EMBAIXO ──
+  // ── CARD COM FOTO 1:1 & BARRA TÉCNICA PADRONIZADA ──
   betterMeCard: {
     backgroundColor: '#18181B',
-    borderRadius: 18,
+    borderRadius: Radii.lg,
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: 'transparent',
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     position: 'relative',
     justifyContent: 'space-between',
-    paddingBottom: 8,
-    paddingHorizontal: 8,
+    padding: 8,
+    gap: 8,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
   },
   betterMeCardDesktop: {
-    width: 225,
-    height: 310,
-  },
-  betterMeCard5Desktop: {
-    width: 182,
-    height: 265,
-  },
-  betterMeCard6Desktop: {
-    width: 220,
-    height: 300,
-    paddingBottom: 8,
-    paddingHorizontal: 8,
-    borderRadius: 18,
+    width: Media.photoCardWidthDesktop,
   },
   betterMeCardMobile: {
-    width: '47%',
-    maxWidth: 185,
-    height: 240,
-    paddingBottom: 6,
-    paddingHorizontal: 6,
-    borderRadius: 16,
-  },
-  betterMeCard6Mobile: {
-    width: '31%',
-    maxWidth: 125,
-    minWidth: 96,
-    height: 182,
-    paddingBottom: 5,
-    paddingHorizontal: 4,
-    borderRadius: 13,
+    width: '48.2%',
+    maxWidth: 180,
+    padding: 6,
+    gap: 6,
+    borderRadius: Radii.lg,
   },
   betterMeCardSelected: {
     borderColor: Colors.primary,
@@ -3367,61 +3341,35 @@ const styles = StyleSheet.create({
   },
   cardImageContainer: {
     width: '100%',
-    height: 234,
-    borderRadius: 12,
+    aspectRatio: Media.photoCardPhotoAspect,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
-  },
-  cardImageContainer5: {
-    height: 198,
-  },
-  cardImageContainer6Desktop: {
-    height: 224,
-    borderRadius: 12,
+    backgroundColor: '#111114',
   },
   cardImageContainerMobile: {
-    height: 174,
-    borderRadius: 10,
-  },
-  cardImageContainer6Mobile: {
-    height: 126,
-    borderRadius: 9,
+    borderRadius: Radii.sm,
   },
   cardImage: {
     width: '100%',
     height: '100%',
   },
 
-  // ── PÍLULA CLARA EMBAIXO DO CARD ──
+  // ── BARRA DE SELEÇÃO TÉCNICA INFERIOR DO CARD ──
   cardBottomPill: {
-    height: 52,
-    backgroundColor: '#18181B',
+    height: 46,
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 14,
+    borderRadius: Radii.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-  },
-  cardBottomPill5: {
-    height: 46,
     paddingHorizontal: 12,
-    borderRadius: 13,
-  },
-  cardBottomPill6Desktop: {
-    height: 50,
-    paddingHorizontal: 12,
-    borderRadius: 13,
   },
   cardBottomPillMobile: {
     height: 44,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-  },
-  cardBottomPill6Mobile: {
-    height: 38,
-    borderRadius: 10,
-    paddingHorizontal: 5,
+    borderRadius: Radii.sm,
+    paddingHorizontal: 8,
   },
   cardBottomPillSelected: {
     backgroundColor: '#E61E2A',
@@ -3431,60 +3379,32 @@ const styles = StyleSheet.create({
   cardPillText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: TypeScale.bodyLg.fontSize,
     fontWeight: '800',
     flex: 1,
-    marginRight: 6,
-  },
-  cardPillText5: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  cardPillText6Desktop: {
-    fontSize: 15,
-    fontWeight: '800',
+    marginRight: 4,
   },
   cardPillTextMobile: {
-    fontSize: 14,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '800',
   },
-  cardPillText6Mobile: {
-    fontSize: 10.5,
+  cardPillTextMobileCompact: {
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  cardPillText6MobileLong: {
-    fontSize: 9.2,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    letterSpacing: -0.2,
   },
   cardArrowCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 24,
+    height: 24,
+    borderRadius: Radii.xs,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardArrowCircle5: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-  },
-  cardArrowCircle6Desktop: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-  },
   cardArrowCircleMobile: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-  },
-  cardArrowCircle6Mobile: {
-    width: 17,
-    height: 17,
-    borderRadius: 8.5,
+    width: 20,
+    height: 20,
+    borderRadius: Radii.xs,
   },
 
   // ── STEP 4: RULER & JUMPING ATHLETE STAGE ──
@@ -3504,9 +3424,9 @@ const styles = StyleSheet.create({
   rulerControlsCard: {
     width: '100%',
     backgroundColor: '#18181B',
-    borderRadius: 16,
+    borderRadius: Radii.lg,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -3514,16 +3434,17 @@ const styles = StyleSheet.create({
   rulerControlsCardDesktop: {
     flex: 1,
     padding: 24,
-    borderRadius: 22,
+    borderRadius: Radii.lg,
     minHeight: 400,
     justifyContent: 'space-between',
   },
   rulerCardSubtitle: {
-    color: '#888888',
-    fontSize: 10,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 6,
+    letterSpacing: 0.9,
+    marginBottom: 8,
   },
   rulerHeroNumberRow: {
     flexDirection: 'row',
@@ -3533,9 +3454,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   rulerStepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: Radii.sm,
     backgroundColor: '#27272A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -3548,28 +3469,32 @@ const styles = StyleSheet.create({
     backgroundColor: '#0A0A0B',
     borderWidth: 1.5,
     borderColor: Colors.primary,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 3,
+    borderRadius: Radii.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
   },
   rulerHeroPlus: {
+    fontFamily: Fonts.display,
     color: Colors.primary,
-    fontSize: 20,
+    fontSize: TypeScale.h2.fontSize,
     fontWeight: '900',
     marginRight: 2,
   },
   rulerHeroDigits: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 30,
+    fontSize: TypeScale.heroMetric.fontSize,
+    lineHeight: TypeScale.heroMetric.lineHeight,
     fontWeight: '900',
-    minWidth: 42,
+    minWidth: 48,
     textAlign: 'center',
   },
   rulerHeroUnit: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 17,
-    fontWeight: '900',
-    marginLeft: 3,
+    fontSize: TypeScale.h2.fontSize,
+    fontWeight: '800',
+    marginLeft: 4,
   },
   rulerLevelBadge: {
     flexDirection: 'row',
@@ -3578,21 +3503,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.25)',
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: Radii.xs,
     marginBottom: 8,
   },
   rulerLevelText: {
     color: Colors.primary,
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '700',
   },
   rulerBoxContainer: {
     width: '100%',
     height: 54,
     backgroundColor: '#111114',
-    borderRadius: 12,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'center',
@@ -3613,7 +3538,7 @@ const styles = StyleSheet.create({
     marginLeft: -1.25,
     backgroundColor: Colors.primary,
     zIndex: 10,
-    borderRadius: 1.25,
+    borderRadius: Radii.xs,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,
@@ -3646,8 +3571,9 @@ const styles = StyleSheet.create({
     height: 22,
   },
   rulerTickText: {
+    fontFamily: Fonts.mono,
     color: '#777777',
-    fontSize: 9.5,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
     marginTop: 2,
   },
@@ -3666,7 +3592,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#18181B',
     paddingVertical: 5,
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: Radii.xs,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
@@ -3675,8 +3601,8 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   quickChipText: {
-    color: '#AAAAAA',
-    fontSize: 11.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '700',
   },
   quickChipTextActive: {
@@ -3684,24 +3610,24 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
 
-  // ── PALCO DO ATLETA ──
+  // ── PALCO DO ATLETA (405x928 -> ratio 0.44) ──
   athleteStageCard: {
     width: '100%',
     backgroundColor: '#111114',
-    borderRadius: 18,
+    borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     position: 'relative',
     overflow: 'hidden',
-    height: 250,
-    minHeight: 250,
+    height: 244,
+    minHeight: 244,
     alignItems: 'center',
   },
   athleteStageCardDesktop: {
     flex: 1,
-    height: 420,
+    height: 400,
     minHeight: 400,
-    borderRadius: 22,
+    borderRadius: Radii.lg,
   },
   stageCourtBackground: {
     position: 'absolute',
@@ -3729,13 +3655,13 @@ const styles = StyleSheet.create({
   athleteFigureWrapper: {
     position: 'absolute',
     alignSelf: 'center',
-    width: 100,
-    height: 230,
+    width: 104,
+    height: 238,
     zIndex: 5,
   },
   athleteFigureWrapperMobile: {
-    width: 64,
-    height: 146,
+    width: 72,
+    height: 164,
   },
   athleteFigureImage: {
     width: '100%',
@@ -3762,13 +3688,14 @@ const styles = StyleSheet.create({
     borderColor: '#00E676',
     paddingVertical: 2,
     paddingHorizontal: 7,
-    borderRadius: 5,
+    borderRadius: Radii.xs,
     marginLeft: 6,
   },
   feetElevationBadgeText: {
+    fontFamily: Fonts.mono,
     color: '#00E676',
-    fontSize: 10.5,
-    fontWeight: '900',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
   },
   measurementArrowTrack: {
     position: 'absolute',
@@ -3835,26 +3762,27 @@ const styles = StyleSheet.create({
     height: 30,
   },
   groundFloorText: {
-    color: '#8D6E63',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '700',
+    letterSpacing: 0.9,
   },
   groundFloorTextMobile: {
-    fontSize: 9.5,
-    letterSpacing: 0.8,
+    fontSize: TypeScale.micro.fontSize,
+    letterSpacing: 0.6,
   },
 
   // ── ESTILOS DAS NOVAS OPÇÕES EM LISTA / CARDS HORIZONTAIS ──
   optionsListWrap: {
     width: '100%',
     maxWidth: 580,
-    gap: 14,
+    gap: 12,
   },
   choiceRowCard: {
     backgroundColor: '#18181B',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: Radii.lg,
+    padding: 18,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -3870,20 +3798,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   choiceBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     paddingVertical: 4,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: Radii.xs,
   },
   choiceBadgeHighlight: {
     backgroundColor: 'rgba(230, 30, 42, 0.2)',
   },
   choiceBadgeText: {
-    color: '#AAAAAA',
-    fontSize: 11,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
@@ -3893,14 +3822,15 @@ const styles = StyleSheet.create({
   choiceRowTitle: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
-    marginBottom: 6,
+    fontSize: TypeScale.h2.fontSize,
+    lineHeight: TypeScale.h2.lineHeight,
+    fontWeight: '800',
+    marginBottom: 4,
   },
   choiceRowDesc: {
-    color: '#9E9E9E',
-    fontSize: 14,
-    lineHeight: 20,
+    color: '#A1A1AA',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
   },
 
   // ── STEP 5 (4/1): TEMPO STIMATO & CASO STUDIO (LAYOUT CLEAN) ──
@@ -3926,33 +3856,34 @@ const styles = StyleSheet.create({
     maxWidth: 460,
   },
   cleanHeaderGoalLabel: {
-    color: '#90A4AE',
-    fontSize: 11,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
-    letterSpacing: 1,
+    letterSpacing: 0.9,
     marginBottom: 4,
   },
   cleanHeroTitle: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 22,
+    fontSize: TypeScale.h1Mobile.fontSize,
+    lineHeight: TypeScale.h1Mobile.lineHeight,
     fontWeight: '800',
-    lineHeight: 28,
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
     marginBottom: 12,
   },
   cleanHeroTitleDesktop: {
     fontFamily: Fonts.display,
-    fontSize: 28,
-    lineHeight: 36,
+    fontSize: TypeScale.h1Desktop.fontSize,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
     marginBottom: 16,
   },
   heroTimeCard: {
-    backgroundColor: '#111114',
-    borderRadius: 16,
+    backgroundColor: '#18181B',
+    borderRadius: Radii.lg,
     borderWidth: 1.5,
     borderColor: 'rgba(230, 30, 42, 0.35)',
-    padding: 14,
+    padding: 16,
     marginBottom: 12,
     shadowColor: '#E61E2A',
     shadowOffset: { width: 0, height: 4 },
@@ -3960,8 +3891,9 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
   },
   heroTimeCardLabel: {
-    color: '#90A4AE',
-    fontSize: 10.5,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
     letterSpacing: 0.8,
     marginBottom: 6,
@@ -3973,14 +3905,16 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   heroTimeDigitsText: {
+    fontFamily: Fonts.display,
     color: Colors.primary,
-    fontSize: 24,
+    fontSize: TypeScale.h1Mobile.fontSize,
+    lineHeight: TypeScale.h1Mobile.lineHeight,
     fontWeight: '800',
     letterSpacing: -0.3,
   },
   heroTimeWeeksSub: {
-    color: '#B0BEC5',
-    fontSize: 13,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
   },
   heroTimeDivider: {
@@ -3994,22 +3928,22 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroTimeDateText: {
-    color: '#CFD8DC',
-    fontSize: 12.5,
+    color: '#D4D4D8',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '500',
   },
   cleanFooterInsight: {
-    color: '#78909C',
-    fontSize: 11.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '500',
-    lineHeight: 16,
+    lineHeight: TypeScale.caption.lineHeight,
   },
 
-  // Coluna Direita (Prova Social Clean com Foto em Destaque)
+  // Coluna Direita (Prova Social Clean com Foto 16:9 sem corte)
   proofCardWrapper: {
     width: '100%',
-    backgroundColor: '#111114',
-    borderRadius: 18,
+    backgroundColor: '#18181B',
+    borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
     padding: 12,
@@ -4023,7 +3957,7 @@ const styles = StyleSheet.create({
     flex: 1,
     maxWidth: 440,
     padding: 16,
-    borderRadius: 22,
+    borderRadius: Radii.lg,
   },
   cleanProofHeader: {
     flexDirection: 'row',
@@ -4037,9 +3971,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proofAvatarCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(230, 30, 42, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -4048,37 +3982,40 @@ const styles = StyleSheet.create({
   },
   proofAthleteName: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '700',
   },
   proofAthleteRole: {
-    color: '#90A4AE',
-    fontSize: 10.5,
-    fontWeight: '500',
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '600',
   },
   proofResultBadge: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
     borderWidth: 1,
-    borderColor: '#00E676',
-    borderRadius: 6,
-    paddingVertical: 2,
+    borderColor: '#10B981',
+    borderRadius: Radii.xs,
+    paddingVertical: 3,
     paddingHorizontal: 8,
     alignItems: 'center',
   },
   proofResultBadgeText: {
-    color: '#00E676',
-    fontSize: 11.5,
+    fontFamily: Fonts.mono,
+    color: '#10B981',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
   },
   proofResultBadgeSub: {
-    color: '#A5D6A7',
-    fontSize: 8.5,
+    fontFamily: Fonts.mono,
+    color: '#A7F3D0',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '600',
   },
   cleanProofImageWrapper: {
     width: '100%',
-    aspectRatio: 1.35,
-    borderRadius: 12,
+    aspectRatio: Media.comparisonAspect,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: '#0A0A0B',
@@ -4093,49 +4030,51 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(10, 10, 11, 0.82)',
     paddingVertical: 3,
     paddingHorizontal: 7,
-    borderRadius: 5,
+    borderRadius: Radii.xs,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   proofOverlayText: {
-    color: '#E0E0E0',
-    fontSize: 9.5,
+    fontFamily: Fonts.mono,
+    color: '#E4E4E7',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
   },
   proofOverlayBadgeRight: {
     position: 'absolute',
     top: 8,
     right: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.82)',
+    backgroundColor: 'rgba(10, 10, 11, 0.86)',
     paddingVertical: 3,
     paddingHorizontal: 7,
-    borderRadius: 5,
+    borderRadius: Radii.xs,
     borderWidth: 1,
-    borderColor: '#00E676',
+    borderColor: '#10B981',
   },
   proofOverlayTextGreen: {
-    color: '#00E676',
-    fontSize: 9.5,
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    color: '#10B981',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
   },
 
   // ── MULTI-SELECT INSTRUCTION (STEP 6) ──
   multiSelectInstruction: {
-    fontSize: 14.5,
-    color: '#9E9E9E',
+    fontSize: TypeScale.body.fontSize,
+    color: '#A1A1AA',
     textAlign: 'center',
     marginTop: 6,
-    marginBottom: 22,
+    marginBottom: 20,
     fontWeight: '500',
   },
 
-  // ── PERSONAS CARD (STEP 6 - ESTILO BETTERME) ──
+  // ── PERSONAS CARD (STEP 6) ──
   personaChoiceCard: {
     backgroundColor: '#18181B',
-    borderRadius: 16,
+    borderRadius: Radii.lg,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderWidth: 1.5,
@@ -4150,9 +4089,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   personaIconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -4164,9 +4103,9 @@ const styles = StyleSheet.create({
   personaCardTitle: {
     flex: 1,
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: TypeScale.bodyLg.fontSize,
     fontWeight: '600',
-    lineHeight: 21,
+    lineHeight: TypeScale.bodyLg.lineHeight,
     marginRight: 12,
   },
   personaCardTitleSelected: {
@@ -4176,9 +4115,9 @@ const styles = StyleSheet.create({
   personaCheckbox: {
     width: 24,
     height: 24,
-    borderRadius: 6,
+    borderRadius: Radii.xs,
     borderWidth: 1.8,
-    borderColor: '#4A4D5C',
+    borderColor: '#52525B',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
@@ -4188,15 +4127,15 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
 
-  // ── BARRA FLUTTUANTE INFERIORE (STEPS CON BOTTONE DI PROSEGUIRE ESTILO BETTERME) ──
+  // ── BARRA FLUTUANTE INFERIORE (PADRÃO TÉCNICO VERTICAM: 54px / radius 14 / 15px Bold) ──
   floatingBottomBarContainer: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
     paddingTop: 12,
-    paddingBottom: 22,
-    paddingHorizontal: 20,
+    paddingBottom: 20,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(10, 10, 11, 0.94)',
@@ -4206,14 +4145,15 @@ const styles = StyleSheet.create({
   },
   betterMeFloatingBtn: {
     backgroundColor: '#E61E2A',
-    borderRadius: 30,
-    height: 54,
+    borderRadius: Buttons.primaryRadius,
+    height: Buttons.primaryHeight,
     width: '100%',
-    maxWidth: 380,
+    maxWidth: Buttons.primaryMaxWidth,
+    paddingHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 10,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
@@ -4223,9 +4163,9 @@ const styles = StyleSheet.create({
   betterMeFloatingBtnText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: Buttons.primaryFontSize,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
   },
 
   // ── SOLUZIONE & SCIENZA (STEP 7: STILE BETTERME DUAL-PANE) ──
@@ -4266,30 +4206,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.35)',
     paddingVertical: 5,
-    paddingHorizontal: 13,
-    borderRadius: 20,
-    marginBottom: 16,
+    paddingHorizontal: 12,
+    borderRadius: Radii.xs,
+    marginBottom: 14,
   },
   solutionAiBadgeText: {
     fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 11.5,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.9,
   },
   solutionHeadline: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 27,
-    fontWeight: '900',
-    lineHeight: 35,
-    letterSpacing: -0.5,
-    marginBottom: 24,
+    fontSize: TypeScale.h1Desktop.fontSize,
+    fontWeight: '800',
+    lineHeight: TypeScale.h1Desktop.lineHeight,
+    letterSpacing: -0.4,
+    marginBottom: 20,
     textAlign: 'left',
   },
   solutionPointsList: {
     width: '100%',
-    gap: 14,
+    gap: 12,
   },
   solutionPointCard: {
     flexDirection: 'row',
@@ -4298,13 +4238,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
-    borderRadius: 16,
+    borderRadius: Radii.lg,
     padding: 16,
   },
   solutionPointIconBox: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: Radii.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -4315,14 +4255,15 @@ const styles = StyleSheet.create({
   },
   solutionPointTitle: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: TypeScale.bodyLg.lineHeight,
     fontWeight: '800',
     marginBottom: 4,
   },
   solutionPointDesc: {
-    color: '#9E9E9E',
-    fontSize: 13.5,
-    lineHeight: 20,
+    color: '#A1A1AA',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
   },
   boldWhite: {
     color: '#FFFFFF',
@@ -4339,10 +4280,10 @@ const styles = StyleSheet.create({
   },
   techDashboardCard: {
     backgroundColor: '#18181B',
-    borderRadius: 20,
+    borderRadius: Radii.lg,
     borderWidth: 1.5,
     borderColor: 'rgba(230, 30, 42, 0.25)',
-    padding: 20,
+    padding: 18,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.15,
@@ -4353,7 +4294,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 16,
+    paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -4365,12 +4306,13 @@ const styles = StyleSheet.create({
   greenPulseDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: Radii.full,
     backgroundColor: Colors.accentGreen,
   },
   techStatusText: {
+    fontFamily: Fonts.mono,
     color: Colors.accentGreen,
-    fontSize: 10.5,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
@@ -4378,12 +4320,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: Radii.xs,
   },
   techAccuracyText: {
     fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 10,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
@@ -4391,7 +4333,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -4400,14 +4342,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   techMetricVal: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
+    fontSize: TypeScale.h2.fontSize,
+    fontWeight: '800',
     marginBottom: 2,
   },
   techMetricLbl: {
-    color: '#8A8D9B',
-    fontSize: 11,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '600',
   },
   techMetricDivider: {
@@ -4416,11 +4360,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   compareSection: {
-    paddingTop: 16,
+    paddingTop: 14,
   },
   compareSectionTitle: {
-    color: '#8A8D9B',
-    fontSize: 11,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 1,
     marginBottom: 12,
@@ -4428,7 +4373,7 @@ const styles = StyleSheet.create({
   },
   compareTable: {
     backgroundColor: '#0A0A0B',
-    borderRadius: 12,
+    borderRadius: Radii.sm,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     overflow: 'hidden',
@@ -4440,8 +4385,8 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.05)',
   },
   compareFeatureName: {
-    color: '#E0E0E0',
-    fontSize: 12.5,
+    color: '#FFFFFF',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
     marginBottom: 6,
   },
@@ -4456,8 +4401,8 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   compareColOldText: {
-    color: '#B0B0B0',
-    fontSize: 11.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
   },
   compareColNew: {
     flexDirection: 'row',
@@ -4466,7 +4411,7 @@ const styles = StyleSheet.create({
   },
   compareColNewText: {
     color: Colors.accentGreen,
-    fontSize: 12,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '700',
   },
   techCardFooter: {
@@ -4474,19 +4419,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: 16,
+    marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   techCardFooterText: {
-    color: '#8A8D9B',
-    fontSize: 11,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
     textAlign: 'center',
   },
 
-  // ── SEZIONE SMARTPHONE COL SALTO IN ALTO (STEP 7) ──
+  // ── SEZIONE SMARTPHONE COL SALTO IN ALTO (STEP 7 - 583x1173 -> 1:2) ──
   solutionPhoneSection: {
     width: '100%',
     alignItems: 'center',
@@ -4496,31 +4441,32 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: Radii.xs,
     alignSelf: 'flex-start',
     marginBottom: 8,
   },
   solutionSubHeaderPillText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   solutionSubHeadline: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '900',
-    lineHeight: 28,
-    letterSpacing: -0.4,
-    marginBottom: 20,
+    fontSize: TypeScale.h1Mobile.fontSize,
+    fontWeight: '800',
+    lineHeight: TypeScale.h1Mobile.lineHeight,
+    letterSpacing: -0.3,
+    marginBottom: 16,
     textAlign: 'left',
   },
   solutionPhoneHeader: {
     alignItems: 'center',
     maxWidth: 640,
-    marginBottom: 24,
-    gap: 8,
+    marginBottom: 20,
+    gap: 6,
   },
   solutionPhonePill: {
     flexDirection: 'row',
@@ -4531,28 +4477,30 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(230, 30, 42, 0.3)',
     paddingVertical: 5,
     paddingHorizontal: 12,
-    borderRadius: 20,
+    borderRadius: Radii.xs,
     marginBottom: 4,
   },
   solutionPhonePillText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 11,
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   solutionPhoneTitle: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: TypeScale.h1Desktop.fontSize,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
+    fontWeight: '800',
     textAlign: 'center',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
   },
   solutionPhoneSubtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
+    color: '#A1A1AA',
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: TypeScale.bodyLg.lineHeight,
     textAlign: 'center',
-    lineHeight: 19,
   },
   solutionPhoneDisplayWrapper: {
     width: '100%',
@@ -4560,24 +4508,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    marginTop: 10,
-    marginBottom: 10,
+    marginTop: 8,
+    marginBottom: 8,
   },
   solutionPhoneGlowBlob: {
     position: 'absolute',
-    width: 260,
-    height: 260,
-    borderRadius: 130,
+    width: 240,
+    height: 240,
+    borderRadius: Radii.full,
     backgroundColor: 'rgba(230, 30, 42, 0.15)',
     filter: 'blur(60px)' as any,
     alignSelf: 'center',
   },
   solutionPhoneImage: {
-    width: '100%',
-    maxWidth: 360,
-    height: 540,
+    width: Media.phoneShowcaseDesktop.width,
+    height: Media.phoneShowcaseDesktop.height,
     alignSelf: 'center',
-    borderRadius: 24,
+  },
+  solutionPhoneImageMobile: {
+    width: Media.phoneShowcaseMobile.width,
+    height: Media.phoneShowcaseMobile.height,
   },
   floatingTelemetryBadge: {
     position: 'absolute',
@@ -4588,8 +4538,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    borderRadius: Radii.sm,
     zIndex: 10,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
@@ -4599,34 +4549,44 @@ const styles = StyleSheet.create({
   },
   floatingBadgeLeft: {
     left: 8,
-    top: 80,
+    top: 76,
+  },
+  floatingBadgeLeftMobile: {
+    left: 2,
+    top: 52,
   },
   floatingBadgeRight: {
     right: 8,
     top: 220,
     borderColor: 'rgba(230, 30, 42, 0.35)',
   },
+  floatingBadgeRightMobile: {
+    right: 2,
+    top: 184,
+  },
   telemetryDotGreen: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: Radii.full,
     backgroundColor: '#10B981',
   },
   telemetryBadgeLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.6,
+    fontFamily: Fonts.mono,
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '700',
+    color: '#A1A1AA',
+    letterSpacing: 0.5,
   },
   telemetryBadgeVal: {
-    fontSize: 11,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
     color: '#FFFFFF',
     marginTop: 1,
   },
   telemetryBadgeValCyan: {
-    fontSize: 11,
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '800',
     color: Colors.primary,
     marginTop: 1,
   },
@@ -4636,53 +4596,55 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 580,
     backgroundColor: '#18181B',
-    borderRadius: 24,
-    padding: 28,
+    borderRadius: Radii.lg,
+    padding: 24,
     alignItems: 'center',
     borderWidth: 1.5,
     borderColor: 'rgba(230, 30, 42, 0.25)',
   },
   transitionIconRing: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: 68,
+    height: 68,
+    borderRadius: Radii.lg,
     backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderWidth: 2,
     borderColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   transitionTitle: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: TypeScale.h1Desktop.fontSize,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
+    fontWeight: '800',
     textAlign: 'center',
     marginBottom: 8,
   },
   transitionSubtitle: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
-    fontSize: 13,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   transitionBody: {
-    color: '#CCCCCC',
-    fontSize: 15,
-    lineHeight: 22,
+    color: '#D4D4D8',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   transitionCheckList: {
     width: '100%',
     gap: 10,
-    marginBottom: 24,
+    marginBottom: 8,
     backgroundColor: '#111114',
     padding: 16,
-    borderRadius: 14,
+    borderRadius: Radii.md,
   },
   checkListItem: {
     flexDirection: 'row',
@@ -4691,7 +4653,8 @@ const styles = StyleSheet.create({
   },
   checkListText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     fontWeight: '700',
     flex: 1,
   },
@@ -4701,32 +4664,33 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 520,
     backgroundColor: '#18181B',
-    borderRadius: 24,
-    padding: 26,
+    borderRadius: Radii.lg,
+    padding: 22,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     overflow: 'hidden',
   },
   biometricCardLabel: {
-    color: '#8A8D9B',
-    fontSize: 11.5,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
-    letterSpacing: 1.2,
-    marginBottom: 20,
+    letterSpacing: 1,
+    marginBottom: 18,
   },
   biometricStepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 16,
-    marginBottom: 26,
+    gap: 14,
+    marginBottom: 22,
     width: '100%',
   },
   biometricStepBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: Buttons.stepperSize,
+    height: Buttons.stepperSize,
+    borderRadius: Radii.md,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.15)',
@@ -4740,26 +4704,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#111114',
     borderWidth: 1.5,
     borderColor: 'rgba(230, 30, 42, 0.4)',
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    height: 64,
-    minWidth: 160,
+    borderRadius: Radii.md,
+    paddingHorizontal: 18,
+    height: 62,
+    minWidth: 156,
     maxWidth: 190,
   },
   biometricNumberInput: {
     fontFamily: Fonts.display,
-    fontSize: 38,
+    fontSize: TypeScale.heroMetric.fontSize,
     fontWeight: '900',
     color: '#FFFFFF',
     textAlign: 'center',
     minWidth: 64,
-    maxWidth: 80,
+    maxWidth: 84,
     padding: 0,
     margin: 0,
   },
   biometricUnitLabel: {
-    fontSize: 17,
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    fontSize: TypeScale.h2.fontSize,
+    fontWeight: '800',
     color: Colors.primary,
     marginLeft: 6,
     letterSpacing: 0.5,
@@ -4771,14 +4736,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.06)',
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.2)',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 24,
+    borderRadius: Radii.md,
+    padding: 14,
   },
   biometricInsightText: {
-    color: '#B0BEC5',
-    fontSize: 13.5,
-    lineHeight: 20,
+    color: '#D4D4D8',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     flex: 1,
   },
   reachEstimateBox: {
@@ -4787,26 +4751,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.25)',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: Radii.md,
+    padding: 14,
     alignItems: 'center',
-    marginBottom: 24,
   },
   reachEstimateText: {
-    color: '#B0BEC5',
-    fontSize: 14,
-    lineHeight: 21,
+    color: '#D4D4D8',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     flex: 1,
   },
   continuePillBtn: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: Buttons.primaryMaxWidth,
     alignSelf: 'center',
-    minHeight: 56,
-    paddingVertical: 14,
+    height: Buttons.primaryHeight,
     paddingHorizontal: 20,
     backgroundColor: '#E61E2A',
-    borderRadius: 28,
+    borderRadius: Buttons.primaryRadius,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -4822,9 +4784,9 @@ const styles = StyleSheet.create({
   continuePillText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: Buttons.primaryFontSize,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
 
   // ── BETTERME STEP 12: LOADER BIOMECCANICO ──
@@ -4832,8 +4794,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 580,
     alignItems: 'center',
-    paddingVertical: 36,
-    paddingHorizontal: 16,
+    paddingVertical: 28,
+    paddingHorizontal: 12,
   },
   circularLoaderContainer: {
     alignItems: 'center',
@@ -4847,7 +4809,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   circleCenterPercentBox: {
     position: 'absolute',
@@ -4859,51 +4821,55 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   circleCenterPercentText: {
-    fontSize: 34,
+    fontFamily: Fonts.display,
+    fontSize: TypeScale.heroMetric.fontSize,
     fontWeight: '900',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   loaderStatusMessage: {
-    fontSize: 16,
+    fontSize: TypeScale.bodyLg.fontSize,
     color: '#FFFFFF',
     fontWeight: '600',
     textAlign: 'center',
     maxWidth: 420,
-    lineHeight: 22,
-    minHeight: 44,
+    lineHeight: TypeScale.bodyLg.lineHeight,
+    minHeight: 42,
   },
   loaderDividerLine: {
     width: '100%',
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginVertical: 36,
+    marginVertical: 28,
   },
   loaderSocialProofSection: {
     width: '100%',
     alignItems: 'center',
   },
   loaderSocialCount: {
-    fontSize: 36,
+    fontFamily: Fonts.display,
+    fontSize: TypeScale.heroMetric.fontSize,
+    lineHeight: TypeScale.heroMetric.lineHeight,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.8,
+    letterSpacing: -0.6,
     textAlign: 'center',
     marginBottom: 6,
   },
   loaderSocialSub: {
-    fontSize: 16,
-    color: '#A0A0A5',
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: TypeScale.bodyLg.lineHeight,
+    color: '#A1A1AA',
     fontWeight: '500',
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 24,
   },
   loaderTestimonialCard: {
     width: '100%',
     maxWidth: 460,
     backgroundColor: '#18181B',
-    borderRadius: 18,
-    padding: 22,
+    borderRadius: Radii.lg,
+    padding: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     shadowColor: '#000000',
@@ -4926,29 +4892,31 @@ const styles = StyleSheet.create({
   trustpilotStarBox: {
     width: 20,
     height: 20,
-    borderRadius: 3,
-    backgroundColor: '#00B67A', // Trustpilot Green
+    borderRadius: Radii.xs,
+    backgroundColor: '#00B67A',
     alignItems: 'center',
     justifyContent: 'center',
   },
   loaderAuthorName: {
-    fontSize: 14,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '600',
-    color: '#8A8D9B',
+    color: '#A1A1AA',
   },
   loaderReviewHeadline: {
-    fontSize: 16.5,
+    fontFamily: Fonts.display,
+    fontSize: TypeScale.h2.fontSize,
+    lineHeight: TypeScale.h2.lineHeight,
     fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   loaderReviewBody: {
-    fontSize: 14,
-    color: '#D0D0D5',
-    lineHeight: 20.5,
+    fontSize: TypeScale.body.fontSize,
+    color: '#D4D4D8',
+    lineHeight: TypeScale.body.lineHeight,
   },
 
-  // ── HEADER OFFERTA (STEP 13 - ESTILO BETTERME) ──
+  // ── HEADER OFFERTA (STEP 13 - PADRÃO TÉCNICO) ──
   headerOfferTimerBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4959,7 +4927,7 @@ const styles = StyleSheet.create({
   },
   headerOfferTimerLabel: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '500',
     letterSpacing: -0.2,
   },
@@ -4981,105 +4949,106 @@ const styles = StyleSheet.create({
   betterMeTimerDigits: {
     fontFamily: Fonts.mono,
     color: '#FFFFFF',
-    fontSize: 26,
+    fontSize: TypeScale.h1Mobile.fontSize,
     fontWeight: '900',
-    lineHeight: 28,
-    letterSpacing: 0.5,
+    lineHeight: 24,
+    letterSpacing: 0.4,
   },
   betterMeTimerDigitsMobile: {
-    fontSize: 16,
-    lineHeight: 18,
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: 17,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
   betterMeTimerColon: {
     color: '#FFFFFF',
-    fontSize: 24,
+    fontSize: TypeScale.h1Mobile.fontSize,
     fontWeight: '900',
-    lineHeight: 26,
+    lineHeight: 24,
     marginHorizontal: 1,
   },
   betterMeTimerColonMobile: {
-    fontSize: 15,
+    fontSize: TypeScale.bodyLg.fontSize,
     lineHeight: 17,
     marginHorizontal: 0,
   },
   betterMeTimerUnitText: {
-    color: '#8A8D9B',
-    fontSize: 9.5,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '600',
     marginTop: 1,
     textTransform: 'lowercase',
   },
   betterMeTimerUnitTextMobile: {
-    fontSize: 8,
+    fontSize: TypeScale.micro.fontSize,
     marginTop: 0,
   },
   headerOfferCtaBtn: {
+    height: Buttons.compactHeight,
     backgroundColor: '#E61E2A',
-    borderRadius: 22,
-    paddingVertical: 9,
-    paddingHorizontal: 20,
+    borderRadius: Buttons.compactRadius,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerOfferCtaBtnMobile: {
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    borderRadius: 16,
+    height: Buttons.compactHeightMobile,
+    paddingHorizontal: 10,
+    borderRadius: Buttons.compactRadius,
   },
   headerOfferCtaText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '900',
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '800',
     letterSpacing: 0.6,
   },
   headerOfferCtaTextMobile: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    letterSpacing: 0.2,
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 
-  // ── STEP 13: OFFERTA MODELLATA BETTERME ──
+  // ── STEP 13: OFFERTA PADRONIZADA VERTICAM ──
   offerPageWrapper: {
     width: '100%',
     maxWidth: 1040,
     alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 12,
+    paddingVertical: 20,
+    paddingHorizontal: 8,
   },
   offerHeadline: {
     fontFamily: Fonts.display,
-    fontSize: 22,
+    fontSize: TypeScale.h1Mobile.fontSize,
     fontWeight: '800',
     color: '#FFFFFF',
     textAlign: 'center',
-    letterSpacing: -0.4,
-    marginBottom: 20,
+    letterSpacing: -0.3,
+    marginBottom: 18,
     maxWidth: 620,
-    lineHeight: 28,
+    lineHeight: TypeScale.h1Mobile.lineHeight,
   },
   offerHeadlineDesktop: {
     fontFamily: Fonts.display,
-    fontSize: 28,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-    marginBottom: 24,
-    lineHeight: 34,
+    fontSize: TypeScale.h1Desktop.fontSize,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginBottom: 22,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
   },
   offerComparisonCard: {
     width: '100%',
     maxWidth: 680,
     backgroundColor: '#18181B',
-    borderRadius: 24,
+    borderRadius: Radii.lg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     overflow: 'hidden',
-    marginBottom: 36,
+    marginBottom: 32,
   },
   offerComparisonCardMobile: {
-    borderRadius: 18,
+    borderRadius: Radii.lg,
     marginBottom: 24,
   },
   offerComparisonTabsHeader: {
@@ -5095,10 +5064,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   offerTabLabel: {
-    fontSize: 13.5,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '800',
-    color: '#9E9E9E',
-    letterSpacing: 0.5,
+    color: '#A1A1AA',
+    letterSpacing: 0.4,
   },
   offerTabDividerVertical: {
     width: 1,
@@ -5107,7 +5076,7 @@ const styles = StyleSheet.create({
   },
   offerAthleteImageWrap: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    aspectRatio: Media.comparisonAspect,
     backgroundColor: '#111114',
     overflow: 'hidden',
   },
@@ -5117,7 +5086,7 @@ const styles = StyleSheet.create({
   },
   offerMetricsComparisonRow: {
     flexDirection: 'row',
-    padding: 20,
+    padding: 18,
     backgroundColor: '#111114',
   },
   offerMetricsComparisonRowMobile: {
@@ -5129,20 +5098,20 @@ const styles = StyleSheet.create({
   offerMetricColDivider: {
     width: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginHorizontal: 16,
+    marginHorizontal: 14,
   },
   offerMetricCategory: {
     fontFamily: Fonts.mono,
-    color: '#8A8D9B',
-    fontSize: 11.5,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '700',
     marginBottom: 3,
   },
   offerMetricValue: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: TypeScale.bodyLg.fontSize,
+    fontWeight: '800',
     marginBottom: 6,
   },
   offerLevelBarRow: {
@@ -5153,7 +5122,7 @@ const styles = StyleSheet.create({
   offerLevelSegment: {
     flex: 1,
     height: 4,
-    borderRadius: 2,
+    borderRadius: Radii.xs,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   offerLevelSegmentActive: {
@@ -5168,26 +5137,27 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 1040,
     alignItems: 'center',
-    marginBottom: 44,
+    marginBottom: 40,
   },
   offerSectionTitle: {
     fontFamily: Fonts.display,
-    fontSize: 26,
-    fontWeight: '900',
+    fontSize: TypeScale.h1Desktop.fontSize,
+    lineHeight: TypeScale.h1Desktop.lineHeight,
+    fontWeight: '800',
     color: '#FFFFFF',
     textAlign: 'center',
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
     marginBottom: 20,
   },
 
-  // Grid Planos (Modelado fielmente ao BetterMe)
+  // Grid Planos
   pricingCardsGrid: {
     width: '100%',
     maxWidth: 1000,
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 16,
-    marginBottom: 28,
+    gap: 14,
+    marginBottom: 24,
   },
   pricingCardsGridDesktop: {
     flexDirection: 'row',
@@ -5199,14 +5169,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     backgroundColor: '#18181B',
-    borderRadius: 18,
-    paddingVertical: 24,
-    paddingHorizontal: 20,
+    borderRadius: Radii.lg,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
     borderWidth: 2,
     borderColor: 'transparent',
     position: 'relative',
     justifyContent: 'space-between',
-    minHeight: 270,
+    minHeight: 260,
   },
   pricingCardItemDesktop: {
     flex: 1,
@@ -5222,7 +5192,7 @@ const styles = StyleSheet.create({
   },
   pricingCardPopular: {
     borderColor: '#E61E2A',
-    paddingTop: 36,
+    paddingTop: 34,
   },
   pricingCardItemSelected: {
     borderColor: '#E61E2A',
@@ -5233,17 +5203,17 @@ const styles = StyleSheet.create({
     left: -2,
     right: -2,
     backgroundColor: '#E61E2A',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    paddingVertical: 7,
+    borderTopLeftRadius: Radii.md,
+    borderTopRightRadius: Radii.md,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   popularTopBadgeText: {
     fontFamily: Fonts.mono,
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
+    fontSize: TypeScale.micro.fontSize,
+    fontWeight: '800',
     letterSpacing: 0.8,
   },
   pricingCardHeader: {
@@ -5255,14 +5225,15 @@ const styles = StyleSheet.create({
   pricingPlanName: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 22,
+    fontSize: TypeScale.h2.fontSize,
+    lineHeight: TypeScale.h2.lineHeight,
     fontWeight: '800',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   planRadioCircle: {
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: Radii.full,
     borderWidth: 1.5,
     borderColor: '#666666',
     alignItems: 'center',
@@ -5277,23 +5248,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     paddingVertical: 3,
     paddingHorizontal: 8,
-    borderRadius: 6,
+    borderRadius: Radii.xs,
     alignSelf: 'flex-start',
     marginBottom: 6,
   },
   planDurationBadgeText: {
     fontFamily: Fonts.mono,
-    color: '#A0A0A5',
-    fontSize: 10,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
-    letterSpacing: 0.3,
+    letterSpacing: 0.4,
   },
   planTotalPriceText: {
     fontFamily: Fonts.mono,
-    color: '#8E8E93',
-    fontSize: 14,
+    color: '#A1A1AA',
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '500',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   planDailyPriceRow: {
     flexDirection: 'row',
@@ -5304,14 +5275,15 @@ const styles = StyleSheet.create({
   planDailyPriceDigits: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 32,
+    fontSize: TypeScale.heroMetric.fontSize,
+    lineHeight: TypeScale.heroMetric.lineHeight,
     fontWeight: '900',
     letterSpacing: -0.5,
   },
   planDailySubText: {
     fontFamily: Fonts.mono,
-    color: '#8E8E93',
-    fontSize: 12,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
   },
   planGiftBox: {
@@ -5321,23 +5293,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#222227',
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 8,
-    marginTop: 14,
+    borderRadius: Radii.sm,
+    marginTop: 12,
   },
   planGiftText: {
-    color: '#B5B5BE',
-    fontSize: 11,
-    lineHeight: 15,
+    color: '#D4D4D8',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
     flex: 1,
   },
 
   offerPrimaryCtaBtn: {
     backgroundColor: '#E61E2A',
-    borderRadius: 34,
-    paddingVertical: 18,
-    paddingHorizontal: 48,
+    borderRadius: Buttons.primaryRadius,
+    height: Buttons.primaryHeight,
+    paddingHorizontal: 20,
     width: '100%',
-    maxWidth: 360,
+    maxWidth: Buttons.primaryMaxWidth,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
@@ -5346,15 +5318,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.35,
     shadowRadius: 10,
     elevation: 8,
-    marginTop: 18,
+    marginTop: 14,
     marginBottom: 16,
   },
   offerPrimaryCtaText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: Buttons.primaryFontSize,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   subscriptionTermsBox: {
     width: '100%',
@@ -5362,14 +5334,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 14,
+    borderRadius: Radii.md,
     padding: 14,
     marginBottom: 20,
   },
   subscriptionTermsText: {
-    color: '#8A8D9B',
-    fontSize: 11.5,
-    lineHeight: 17,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
     textAlign: 'center',
   },
   securityBadgesRow: {
@@ -5377,7 +5349,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
+    gap: 12,
   },
   securityBadgesRowMobile: {
     gap: 8,
@@ -5390,24 +5362,25 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   securityBadgeText: {
-    color: '#8A8D9B',
-    fontSize: 10,
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: TypeScale.micro.fontSize,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   securityBrandBadge: {
-    color: '#C0C0C8',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    color: '#D4D4D8',
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 
-  // ── SEZIONE: COSA INCLUDE IL TUO PIANO (MODELLATO SU VERTICAM) ──
+  // ── SEZIONE: COSA INCLUDE IL TUO PIANO (SHOWCASE TELEFONI 1:2) ──
   offerWhatIncludesSection: {
     width: '100%',
     maxWidth: 1040,
     alignItems: 'center',
-    marginBottom: 48,
+    marginBottom: 44,
     alignSelf: 'center',
   },
   screensShowcaseRow: {
@@ -5416,8 +5389,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-start',
     gap: 16,
-    marginTop: 24,
-    marginBottom: 32,
+    marginTop: 20,
+    marginBottom: 28,
   },
   mobileShowcaseContainer: {
     width: '100%',
@@ -5441,13 +5414,13 @@ const styles = StyleSheet.create({
   showcaseDot: {
     width: 6,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radii.full,
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   showcaseDotActive: {
     width: 20,
     height: 6,
-    borderRadius: 3,
+    borderRadius: Radii.full,
     backgroundColor: Colors.primary,
   },
   showcaseDotTouchArea: {
@@ -5468,24 +5441,22 @@ const styles = StyleSheet.create({
     opacity: 1,
     transform: [{ scale: 1 }],
   },
-  // Nessuna ombra sul contenitore: su web shadow* diventa box-shadow rettangolare.
   phoneFrameContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
     backgroundColor: 'transparent',
   },
   phoneFrameHighlight: {
     zIndex: 2,
   },
-  // Alone morbido e arrotondato dietro al telefono in evidenza
   phoneGlowBlob: {
     position: 'absolute',
     top: '6%',
     bottom: '6%',
     left: '4%',
     right: '4%',
-    borderRadius: 999,
+    borderRadius: Radii.full,
     backgroundColor: 'rgba(230, 30, 42, 0.45)',
     ...(Platform.OS === 'web' && {
       filter: 'blur(38px)',
@@ -5498,69 +5469,69 @@ const styles = StyleSheet.create({
       backgroundColor: 'rgba(230, 30, 42, 0.18)',
     }),
   },
-  // Il drop-shadow segue la sagoma trasparente del PNG (niente rettangolo)
   phoneMockupImage: {
-    width: 144,
-    height: 270,
+    width: Media.mockupDesktop.width,
+    height: Media.mockupDesktop.height,
     ...(Platform.OS === 'web' && {
       filter: 'drop-shadow(0px 8px 14px rgba(0, 0, 0, 0.55))',
     }),
   },
   phoneMockupImageHighlight: {
-    width: 152,
-    height: 285,
+    width: Media.mockupDesktopHighlight.width,
+    height: Media.mockupDesktopHighlight.height,
     transform: [{ translateY: -6 }],
     ...(Platform.OS === 'web' && {
       filter: 'drop-shadow(0px 0px 4px rgba(230, 30, 42, 0.35))',
     }),
   },
   phoneMockupImageHighlightMobile: {
-    width: 140,
-    height: 262,
+    width: Media.mockupMobileHighlight.width,
+    height: Media.mockupMobileHighlight.height,
     transform: [{ translateY: -4 }],
   },
   phoneMockupImageMobile: {
-    width: 132,
-    height: 248,
+    width: Media.mockupMobile.width,
+    height: Media.mockupMobile.height,
   },
   mockupCardTitle: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '800',
     textAlign: 'center',
-    lineHeight: 17,
+    lineHeight: TypeScale.body.lineHeight,
     marginBottom: 4,
-    minHeight: 34,
+    minHeight: 38,
   },
   mockupCardSubtitle: {
-    color: '#8A8D9B',
-    fontSize: 11,
+    color: '#A1A1AA',
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '600',
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   showcaseBottomBanner: {
     width: '100%',
     maxWidth: 760,
     backgroundColor: '#18181B',
-    borderRadius: 18,
+    borderRadius: Radii.lg,
     paddingVertical: 18,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
     borderWidth: 1,
     borderColor: 'rgba(230, 30, 42, 0.28)',
     marginTop: 8,
   },
   showcaseBottomTitle: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: TypeScale.bodyLg.fontSize,
+    lineHeight: TypeScale.bodyLg.lineHeight,
     fontWeight: '800',
     marginBottom: 6,
     textAlign: 'center',
   },
   showcaseBottomDesc: {
-    color: '#A0A3BD',
-    fontSize: 13,
-    lineHeight: 19,
+    color: '#A1A1AA',
+    fontSize: TypeScale.body.fontSize,
+    lineHeight: TypeScale.body.lineHeight,
     textAlign: 'center',
   },
 
@@ -5575,63 +5546,64 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 230, 118, 0.25)',
-    borderRadius: 14,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderRadius: Radii.md,
     padding: 16,
     width: '100%',
     maxWidth: 580,
     marginTop: 8,
   },
   guaranteeFinalTitle: {
+    fontFamily: Fonts.mono,
     color: Colors.accentGreen,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     marginBottom: 4,
   },
   guaranteeFinalText: {
-    color: '#C8E6C9',
-    fontSize: 12.5,
-    lineHeight: 18,
+    color: '#D4D4D8',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
   },
 
-  // ── FOOTER BETTERME ──
+  // ── FOOTER ──
   betterMeFooter: {
     width: '100%',
     maxWidth: 620,
     alignItems: 'center',
-    marginTop: 36,
-    paddingTop: 20,
+    marginTop: 32,
+    paddingTop: 18,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   legalDisclaimer: {
-    color: '#666666',
-    fontSize: 12,
-    lineHeight: 17,
+    color: '#71717A',
+    fontSize: TypeScale.caption.fontSize,
+    lineHeight: TypeScale.caption.lineHeight,
     textAlign: 'center',
     marginBottom: 4,
   },
   legalLink: {
-    color: '#888888',
+    color: '#A1A1AA',
     textDecorationLine: 'underline',
   },
   readBeforeNotice: {
-    color: '#555555',
-    fontSize: 11,
+    color: '#71717A',
+    fontSize: TypeScale.caption.fontSize,
   },
   floatingHelpBtn: {
     position: 'absolute',
-    bottom: 24,
-    right: 24,
+    bottom: 20,
+    right: 20,
+    height: Buttons.compactHeight,
     backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: 20,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    borderRadius: Buttons.compactRadius,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -5644,7 +5616,7 @@ const styles = StyleSheet.create({
   },
   floatingHelpText: {
     color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: TypeScale.caption.fontSize,
+    fontWeight: '700',
   },
 });

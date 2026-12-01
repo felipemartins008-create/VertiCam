@@ -23,7 +23,7 @@ import {
   CreditCard,
   ChevronRight,
 } from 'lucide-react-native';
-import { Colors, Fonts } from '../theme/colors';
+import { Colors, Fonts, TypeScale, Radii, Buttons } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
 import { createEmbeddedCheckoutSession, getStripeCheckoutUrl, STRIPE_PUBLISHABLE_KEY } from '../config/stripe';
 
@@ -240,7 +240,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       {/* Brand & Security Header */}
       <View style={styles.brandRow}>
         <View style={styles.brandBadge}>
-          <VertiCamLogo size="small" />
+          <VertiCamLogo variant="wordmark" size="xs" />
           <View style={styles.proPill}>
             <Text style={styles.proPillText}>PRO</Text>
           </View>
@@ -342,7 +342,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       {/* 1. Header Bar: Brand on Left, Sleek Integrated Close Button on Right */}
       <View style={styles.mobileTopBar}>
         <View style={styles.mobileBrandWrap}>
-          <VertiCamLogo size="small" />
+          <VertiCamLogo variant="wordmark" size="xs" />
           <View style={styles.mobileProBadge}>
             <Text style={styles.mobileProText}>PRO</Text>
           </View>
@@ -1417,8 +1417,8 @@ const styles = StyleSheet.create({
 
   paypalMainBtn: {
     backgroundColor: '#FFC439',
-    height: 52,
-    borderRadius: 26,
+    height: Buttons.primaryHeight,
+    borderRadius: Buttons.primaryRadius,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#FFC439',
@@ -1568,17 +1568,19 @@ const styles = StyleSheet.create({
   errorFallbackBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
     backgroundColor: '#E61E2A',
-    paddingVertical: 12,
+    height: Buttons.primaryHeight,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: Buttons.primaryRadius,
   },
   errorFallbackBtnText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
+    fontWeight: '800',
+    fontSize: Buttons.primaryFontSize,
+    letterSpacing: 0.6,
   },
 
   paymentFooterNote: {
