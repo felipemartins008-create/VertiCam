@@ -66,10 +66,20 @@ const RULER_TICK_WIDTH = 14;
 const RULER_MIN_CM = 0;
 const RULER_MAX_CM = 60;
 
-export const QuizScreen: React.FC = () => {
+interface QuizScreenProps {
+  previewStep?: number | null;
+  previewNonce?: number;
+  forceMobile?: boolean;
+}
+
+export const QuizScreen: React.FC<QuizScreenProps> = ({
+  previewStep,
+  previewNonce,
+  forceMobile = false,
+}) => {
   const { userProfile, updateProfile, navigate, setSubscribed, reloadUserData } = useApp();
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 768;
+  const isDesktop = !forceMobile && width >= 768;
 
   // ═════════════════════════════════════════════════════════════════════
   // FUNNEL STEPS:
@@ -323,6 +333,19 @@ export const QuizScreen: React.FC = () => {
     setIsLoginModalVisible(false);
     navigate('ActivateAccount');
   };
+
+  // Atalho do simulador dev local para pular diretamente para qualquer tela do Quiz (0–13 + 14 Checkout)
+  useEffect(() => {
+    if (previewStep === null || previewStep === undefined || !previewNonce) return;
+    setIsLoginModalVisible(false);
+    if (previewStep === 14) {
+      setCurrentStep(13);
+      setIsCheckoutModalVisible(true);
+    } else {
+      setIsCheckoutModalVisible(false);
+      setCurrentStep(Math.max(0, Math.min(13, previewStep)));
+    }
+  }, [previewStep, previewNonce]);
 
   // Countdown timer per offerta (Step 13 - 09:41 stile BetterMe)
   const [secondsRemaining, setSecondsRemaining] = useState<number>(581);

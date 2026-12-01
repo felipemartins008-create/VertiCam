@@ -85,6 +85,14 @@ const RootNavigator: React.FC = () => {
     | null
   >(null);
   const [workoutPreviewNonce, setWorkoutPreviewNonce] = useState<number>(0);
+  const [quizPreviewStep, setQuizPreviewStep] = useState<number | null>(0);
+  const [quizPreviewNonce, setQuizPreviewNonce] = useState<number>(0);
+
+  const openQuizPreview = (stepNum: number) => {
+    setQuizPreviewStep(stepNum);
+    setQuizPreviewNonce((n) => n + 1);
+    navigate('Quiz');
+  };
 
   const openWorkoutPreview = (
     target:
@@ -158,7 +166,13 @@ const RootNavigator: React.FC = () => {
       case 'Welcome':
         return <WelcomeScreen />;
       case 'Quiz':
-        return <QuizScreen />;
+        return (
+          <QuizScreen
+            previewStep={quizPreviewStep}
+            previewNonce={quizPreviewNonce}
+            forceMobile={isDesktop && useMobileFrame}
+          />
+        );
       case 'CameraIntro':
         return <CameraIntroScreen />;
       case 'JumpInstruction':
@@ -238,7 +252,7 @@ const RootNavigator: React.FC = () => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  onPress={() => navigate('Quiz')}
+                  onPress={() => openQuizPreview(quizPreviewStep ?? 0)}
                   style={[
                     webStyles.simPill,
                     currentScreen === 'Quiz' && webStyles.simPillActive,
@@ -344,6 +358,45 @@ const RootNavigator: React.FC = () => {
                 <Monitor size={14} color="#A1A1AA" />
                 <Text style={webStyles.simModeToggleText}>Tela Cheia</Text>
               </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Sub-barra de prévia rápida das telas do Quiz (somente localhost / ?dev=true) */}
+          {isDevSimulator && currentScreen === 'Quiz' && (
+            <View style={webStyles.workoutPreviewBar}>
+              <Text style={webStyles.workoutPreviewLabel}>PRÉVIA DO QUIZ:</Text>
+              {(
+                [
+                  { id: 0, label: '0. Início' },
+                  { id: 1, label: '1. Gênero' },
+                  { id: 2, label: '2. Idade' },
+                  { id: 3, label: '3. Posição' },
+                  { id: 4, label: '4. Meta (cm)' },
+                  { id: 5, label: '5. Projeção' },
+                  { id: 6, label: '6. Benefícios' },
+                  { id: 7, label: '7. Solução IA' },
+                  { id: 8, label: '8. Transição' },
+                  { id: 9, label: '9. Dias/Sem' },
+                  { id: 10, label: '10. Peso' },
+                  { id: 11, label: '11. Altura' },
+                  { id: 12, label: '12. Análise IA' },
+                  { id: 13, label: '13. Oferta' },
+                  { id: 14, label: '14. Checkout' },
+                ] as const
+              ).map((item) => {
+                const active = quizPreviewStep === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => openQuizPreview(item.id)}
+                    style={[webStyles.simPill, active && webStyles.simPillActive]}
+                  >
+                    <Text style={[webStyles.simPillText, active && webStyles.simPillTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           )}
 
