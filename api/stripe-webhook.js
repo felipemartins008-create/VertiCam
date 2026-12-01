@@ -1,0 +1,357 @@
+const crypto = require('crypto');
+const https = require('https');
+
+const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
+const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY || '';
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+const ACTIVE_STATUSES = new Set(['active', 'trialing']);
+const TIMESTAMP_TOLERANCE_SEC = 300; // 5 minutes
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    if (Buffer.isBuffer(req.body)) return resolve(req.body);
+    if (typeof req.body === 'string') return resolve(Buffer.from(req.body, 'utf8'));
+
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function verifyStripeSignature(rawBodyBuffer, signatureHeader, secret) {
+  if (!signatureHeader || !secret) return false;
+
+  const parts = String(signatureHeader).split(',');
+  let timestamp = null;
+  const signatures = [];
+
+  for (const part of parts) {
+    const [key, value] = part.trim().split('=');
+    if (key === 't') timestamp = Number(value);
+    if (key === 'v1' && value) signatures.push(value);
+  }
+
+  if (!timestamp || !signatures.length) return false;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSec - timestamp) > TIMESTAMP_TOLERANCE_SEC) {
+    return false;
+  }
+
+  const signedPayload = `${timestamp}.${rawBodyBuffer.toString('utf8')}`;
+  const expectedSig = crypto
+    .createHmac('sha256', secret)
+    .update(signedPayload, 'utf8')
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expectedSig, 'hex');
+  return signatures.some((sig) => {
+    try {
+      const sigBuf = Buffer.from(sig, 'hex');
+      if (sigBuf.length !== expectedBuf.length) return false;
+      return crypto.timingSafeEqual(sigBuf, expectedBuf);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function httpsJsonRequest(urlString, { method = 'GET', headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const parsedUrl = new URL(urlString);
+    const payload = body !== null ? (typeof body === 'string' ? body : JSON.stringify(body)) : null;
+
+    const reqHeaders = { ...headers };
+    if (payload !== null && !reqHeaders['Content-Length']) {
+      reqHeaders['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = https.request(
+      {
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port || 443,
+        path: `${parsedUrl.pathname}${parsedUrl.search}`,
+        method,
+        headers: reqHeaders,
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (chunk) => (raw += chunk));
+        res.on('end', () => {
+          let json = null;
+          try {
+            json = raw ? JSON.parse(raw) : null;
+          } catch {
+            json = { raw };
+          }
+          resolve({ status: res.statusCode || 500, data: json });
+        });
+      }
+    );
+
+    req.on('error', reject);
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+}
+
+async function fetchStripeCustomerEmail(customerId) {
+  if (!customerId || !STRIPE_SECRET_KEY) return null;
+  try {
+    const res = await httpsJsonRequest(`https://api.stripe.com/v1/customers/${encodeURIComponent(customerId)}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` },
+    });
+    if (res.status === 200 && res.data && res.data.email) {
+      return String(res.data.email).trim().toLowerCase();
+    }
+  } catch {
+    // Non-fatal
+  }
+  return null;
+}
+
+async function recordWebhookEvent(eventRow) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return;
+  try {
+    await httpsJsonRequest(`${SUPABASE_URL}/rest/v1/stripe_webhook_events`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=ignore-duplicates,return=minimal',
+      },
+      body: eventRow,
+    });
+  } catch {
+    // Table may not exist yet before migration — non-fatal
+  }
+}
+
+async function updateSupabaseProfile({
+  email,
+  stripeCustomerId,
+  stripeSubscriptionId,
+  isSubscribed,
+  subscriptionStatus,
+  subscriptionPlan,
+  subscriptionCurrency,
+  currentPeriodEndIso,
+}) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    return { updated: false, reason: 'missing_supabase_env' };
+  }
+
+  const baseHeaders = {
+    apikey: SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+
+  const fullPatch = {
+    is_subscribed: Boolean(isSubscribed),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (stripeCustomerId) fullPatch.stripe_customer_id = stripeCustomerId;
+  if (stripeSubscriptionId) fullPatch.stripe_subscription_id = stripeSubscriptionId;
+  if (subscriptionStatus) fullPatch.subscription_status = subscriptionStatus;
+  if (subscriptionPlan) fullPatch.subscription_plan = subscriptionPlan;
+  if (subscriptionCurrency) fullPatch.subscription_currency = subscriptionCurrency;
+  if (currentPeriodEndIso) fullPatch.subscription_current_period_end = currentPeriodEndIso;
+
+  const filters = [];
+  if (stripeCustomerId) {
+    filters.push(`stripe_customer_id=eq.${encodeURIComponent(stripeCustomerId)}`);
+  }
+  if (email) {
+    filters.push(`email=ilike.${encodeURIComponent(email.trim().toLowerCase())}`);
+  }
+
+  for (const filter of filters) {
+    const res = await httpsJsonRequest(`${SUPABASE_URL}/rest/v1/profiles?${filter}`, {
+      method: 'PATCH',
+      headers: baseHeaders,
+      body: fullPatch,
+    });
+
+    // If extended columns don't exist yet (400), retry with minimal patch
+    if (res.status === 400 && email) {
+      const minimalRes = await httpsJsonRequest(
+        `${SUPABASE_URL}/rest/v1/profiles?email=ilike.${encodeURIComponent(email.trim().toLowerCase())}`,
+        {
+          method: 'PATCH',
+          headers: baseHeaders,
+          body: {
+            is_subscribed: Boolean(isSubscribed),
+            updated_at: new Date().toISOString(),
+          },
+        }
+      );
+      if (minimalRes.status >= 200 && minimalRes.status < 300 && Array.isArray(minimalRes.data) && minimalRes.data.length > 0) {
+        return { updated: true, count: minimalRes.data.length, mode: 'minimal' };
+      }
+    }
+
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.data) && res.data.length > 0) {
+      return { updated: true, count: res.data.length, mode: 'full' };
+    }
+  }
+
+  return { updated: false, reason: 'profile_not_found_yet' };
+}
+
+const handler = async (req, res) => {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  if (!STRIPE_WEBHOOK_SECRET) {
+    return res.status(500).json({ error: 'STRIPE_WEBHOOK_SECRET is not configured' });
+  }
+
+  let rawBody;
+  try {
+    rawBody = await readRawBody(req);
+  } catch (err) {
+    return res.status(400).json({ error: 'Failed to read request body' });
+  }
+
+  const sigHeader = req.headers['stripe-signature'];
+  if (!verifyStripeSignature(rawBody, sigHeader, STRIPE_WEBHOOK_SECRET)) {
+    return res.status(400).json({ error: 'Invalid Stripe webhook signature' });
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON payload' });
+  }
+
+  const eventType = event.type;
+  const obj = (event.data && event.data.object) || {};
+
+  let email =
+    (obj.customer_details && obj.customer_details.email) ||
+    obj.customer_email ||
+    obj.receipt_email ||
+    null;
+  const stripeCustomerId = typeof obj.customer === 'string' ? obj.customer : null;
+  let stripeSubscriptionId =
+    typeof obj.subscription === 'string'
+      ? obj.subscription
+      : eventType.startsWith('customer.subscription.')
+      ? obj.id
+      : null;
+
+  if (!email && stripeCustomerId) {
+    email = await fetchStripeCustomerEmail(stripeCustomerId);
+  }
+
+  const planId = (obj.metadata && obj.metadata.plan_id) || null;
+  const currency = obj.currency ? String(obj.currency).toLowerCase() : null;
+  const amountTotal = typeof obj.amount_total === 'number'
+    ? obj.amount_total
+    : typeof obj.amount_paid === 'number'
+    ? obj.amount_paid
+    : null;
+  const currentPeriodEndIso =
+    typeof obj.current_period_end === 'number'
+      ? new Date(obj.current_period_end * 1000).toISOString()
+      : null;
+
+  let syncResult = { skipped: true };
+
+  try {
+    if (eventType === 'checkout.session.completed') {
+      const paid = obj.payment_status === 'paid' || obj.payment_status === 'no_payment_required';
+      if (paid) {
+        syncResult = await updateSupabaseProfile({
+          email,
+          stripeCustomerId,
+          stripeSubscriptionId,
+          isSubscribed: true,
+          subscriptionStatus: 'active',
+          subscriptionPlan: planId,
+          subscriptionCurrency: currency,
+        });
+      }
+    } else if (eventType === 'invoice.paid') {
+      syncResult = await updateSupabaseProfile({
+        email,
+        stripeCustomerId,
+        stripeSubscriptionId,
+        isSubscribed: true,
+        subscriptionStatus: 'active',
+        subscriptionPlan: planId,
+        subscriptionCurrency: currency,
+      });
+    } else if (eventType === 'invoice.payment_failed') {
+      syncResult = await updateSupabaseProfile({
+        email,
+        stripeCustomerId,
+        stripeSubscriptionId,
+        isSubscribed: false,
+        subscriptionStatus: 'past_due',
+        subscriptionCurrency: currency,
+      });
+    } else if (eventType === 'customer.subscription.updated') {
+      const status = String(obj.status || 'inactive');
+      syncResult = await updateSupabaseProfile({
+        email,
+        stripeCustomerId,
+        stripeSubscriptionId,
+        isSubscribed: ACTIVE_STATUSES.has(status),
+        subscriptionStatus: status,
+        subscriptionPlan: planId,
+        subscriptionCurrency: currency,
+        currentPeriodEndIso,
+      });
+    } else if (eventType === 'customer.subscription.deleted') {
+      syncResult = await updateSupabaseProfile({
+        email,
+        stripeCustomerId,
+        stripeSubscriptionId,
+        isSubscribed: false,
+        subscriptionStatus: 'canceled',
+        subscriptionPlan: planId,
+        subscriptionCurrency: currency,
+        currentPeriodEndIso,
+      });
+    }
+
+    await recordWebhookEvent({
+      event_id: event.id,
+      event_type: eventType,
+      customer_email: email,
+      stripe_customer_id: stripeCustomerId,
+      stripe_subscription_id: stripeSubscriptionId,
+      status: obj.status || obj.payment_status || null,
+      amount_total: amountTotal,
+      currency,
+    });
+  } catch (err) {
+    console.error('[stripe-webhook] sync error:', err);
+    return res.status(500).json({ error: 'Webhook processing error' });
+  }
+
+  return res.status(200).json({
+    received: true,
+    eventType,
+    syncResult,
+  });
+};
+
+module.exports = handler;
+module.exports.config = {
+  api: {
+    bodyParser: false,
+  },
+};

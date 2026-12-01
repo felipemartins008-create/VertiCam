@@ -10,6 +10,8 @@ import {
   Dimensions,
   Modal,
   Pressable,
+  Linking,
+  Platform,
 } from 'react-native';
 import {
   CreditCard,
@@ -90,7 +92,35 @@ export const ProfileScreen: React.FC = () => {
     );
   };
 
-  const handleStripePortal = () => {
+  const handleStripePortal = async () => {
+    const email = userProfile.email;
+    if (email && email.includes('@')) {
+      try {
+        const returnUrl =
+          Platform.OS === 'web' && typeof window !== 'undefined'
+            ? window.location.origin
+            : undefined;
+        const res = await fetch('/api/create-portal-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, returnUrl }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.url) {
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              window.location.href = data.url;
+            } else {
+              await Linking.openURL(data.url);
+            }
+            return;
+          }
+        }
+      } catch {
+        // Fallback to informational alert below
+      }
+    }
+
     Alert.alert(copy.managePaymentsTitle, copy.managePaymentsMsg, [
       { text: copy.close, style: 'cancel' },
     ]);

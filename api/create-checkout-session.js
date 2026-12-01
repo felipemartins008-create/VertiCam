@@ -90,7 +90,10 @@ module.exports = async (req, res) => {
       `mode=subscription`,
       `line_items[0][quantity]=1`,
       `allow_promotion_codes=true`,
-      `locale=${encodeURIComponent(stripeLocale)}`
+      `locale=${encodeURIComponent(stripeLocale)}`,
+      `metadata[plan_id]=${encodeURIComponent(planId)}`,
+      `metadata[country]=${encodeURIComponent(ipCountry || 'XX')}`,
+      `subscription_data[metadata][plan_id]=${encodeURIComponent(planId)}`
     ];
 
     if (region.currency === 'eur' && PRICES_EUR[planId]) {
