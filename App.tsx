@@ -71,8 +71,8 @@ const RootNavigator: React.FC = () => {
       officialEvaluations.length > 0
   );
 
-  // No desktop web, padrão é exibir a moldura mobile do smartphone
-  const [useMobileFrame, setUseMobileFrame] = useState(true);
+  // No desktop web, padrão é tela cheia nativa (simulador iPhone disponível apenas via toggle em localhost / ?dev=true)
+  const [useMobileFrame, setUseMobileFrame] = useState(false);
   const [workoutPreviewStep, setWorkoutPreviewStep] = useState<
     | 'pre_setup'
     | 'neural_activation'
@@ -170,7 +170,7 @@ const RootNavigator: React.FC = () => {
           <QuizScreen
             previewStep={quizPreviewStep}
             previewNonce={quizPreviewNonce}
-            forceMobile={isDesktop && useMobileFrame}
+            forceMobile={isDesktop && isDevSimulator && useMobileFrame}
           />
         );
       case 'CameraIntro':
@@ -206,9 +206,9 @@ const RootNavigator: React.FC = () => {
     }
   };
 
-  // 1. Layout Desktop com Moldura de Smartphone (em produção: limpo, sem botões de teste)
+  // 1. Layout Desktop: em produção sempre tela cheia; simulador iPhone apenas quando ativado em localhost / ?dev=true
   if (isDesktop) {
-    if (useMobileFrame) {
+    if (isDevSimulator && useMobileFrame) {
       return (
         <View style={webStyles.simulatorContainer}>
           {/* Barra Superior do Simulador (somente localhost / ?dev=true) */}

@@ -1140,6 +1140,23 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 fetchPriority="high"
                 decoding="async"
               />
+              {/* Badges dinâmicos Antes / Depois nos 11 idiomas (cobre os rótulos fixos da imagem) */}
+              <View style={styles.proofBadgesOverlay} pointerEvents="none">
+                <View style={styles.proofBadgeHalf}>
+                  <View style={[styles.proofBadgePill, styles.proofBadgeBefore]}>
+                    <Text style={styles.proofBadgeText} numberOfLines={1}>
+                      {q.step5.beforeBadge.replace(/[:：]\s*$/, '')}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.proofBadgeHalf}>
+                  <View style={[styles.proofBadgePill, styles.proofBadgeAfter]}>
+                    <Text style={styles.proofBadgeText} numberOfLines={1}>
+                      {q.step5.afterBadge.replace(/[:：]\s*$/, '')}
+                    </Text>
+                  </View>
+                </View>
+              </View>
             </View>
 
             <TouchableOpacity
@@ -3385,6 +3402,45 @@ const styles = StyleSheet.create({
   proofImage: {
     width: '100%',
     height: '100%',
+  },
+  proofBadgesOverlay: {
+    position: 'absolute',
+    top: '5.5%',
+    left: 0,
+    right: 0,
+    height: '11%',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  proofBadgeHalf: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofBadgePill: {
+    minWidth: '50%',
+    height: '100%',
+    paddingHorizontal: 14,
+    borderRadius: Radii.sm,
+    backgroundColor: '#0A0A0B',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofBadgeBefore: {
+    borderColor: 'rgba(212, 175, 55, 0.72)',
+  },
+  proofBadgeAfter: {
+    borderColor: 'rgba(16, 185, 129, 0.85)',
+  },
+  proofBadgeText: {
+    fontFamily: Fonts.display,
+    fontSize: TypeScale.body.fontSize,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
   },
 
   // ── BOTÃO COMEÇAR (PADRÃO TÉCNICO VERTICAM: 54px / radius 14 / 15px Bold) ──
