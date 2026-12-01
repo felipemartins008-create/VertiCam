@@ -238,6 +238,23 @@ const RootNavigator: React.FC = () => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
+                  onPress={() => navigate('Quiz')}
+                  style={[
+                    webStyles.simPill,
+                    currentScreen === 'Quiz' && webStyles.simPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      webStyles.simPillText,
+                      currentScreen === 'Quiz' && webStyles.simPillTextActive,
+                    ]}
+                  >
+                    📋 Quiz
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   onPress={async () => {
                     await activateEvaluatedMode();
                     setDashboardTab('workouts');
