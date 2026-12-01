@@ -27,10 +27,11 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
 import { WORKOUT_MODULES } from '../data/mockData';
-import { t } from '../services/i18n';
+import { fmt, getWorkoutCoreCopy } from '../services/i18n';
 
 export const WorkoutPlayerScreen: React.FC = () => {
-  const { activeWorkoutModule, navigate } = useApp();
+  const { activeWorkoutModule, navigate, language } = useApp();
+  const copy = getWorkoutCoreCopy(language).workoutPlayer;
 
   const module = activeWorkoutModule || WORKOUT_MODULES[0];
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState<number>(0);
@@ -92,19 +93,19 @@ export const WorkoutPlayerScreen: React.FC = () => {
           <View style={styles.trophyCircle}>
             <Award size={64} color="#0A0A0B" />
           </View>
-          <Text style={styles.celebrateTitle}>{t('workoutPlayer.workoutComplete')}</Text>
-          <Text style={styles.celebrateSub}>{t('workoutPlayer.workoutCompleteSub')}</Text>
+          <Text style={styles.celebrateTitle}>{copy.workoutComplete}</Text>
+          <Text style={styles.celebrateSub}>{copy.workoutCompleteSub}</Text>
 
           <View style={styles.statsSummaryCard}>
-            <Text style={styles.statsSummaryTitle}>Riepilogo Sessione:</Text>
-            <Text style={styles.statsSummaryRow}>• Programma: {module.title}</Text>
-            <Text style={styles.statsSummaryRow}>• Numero esercizi: {module.exercises.length}</Text>
-            <Text style={styles.statsSummaryRow}>• Durata: ~{module.durationMinutes} min</Text>
-            <Text style={styles.statsSummaryRow}>• Salvato con successo nel tuo profilo</Text>
+            <Text style={styles.statsSummaryTitle}>{copy.summaryTitle}</Text>
+            <Text style={styles.statsSummaryRow}>• {fmt(copy.summaryProgram, { title: module.title })}</Text>
+            <Text style={styles.statsSummaryRow}>• {fmt(copy.summaryExercises, { count: module.exercises.length })}</Text>
+            <Text style={styles.statsSummaryRow}>• {fmt(copy.summaryDuration, { min: module.durationMinutes })}</Text>
+            <Text style={styles.statsSummaryRow}>• {copy.summarySaved}</Text>
           </View>
 
           <Button
-            title={t('workoutPlayer.saveAndExit')}
+            title={copy.saveAndExit}
             variant="primary"
             size="large"
             onPress={handleExitWorkout}
@@ -123,7 +124,6 @@ export const WorkoutPlayerScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Pętla wideo/animacji ćwiczenia na górze ekranu */}
         <View style={styles.videoPlayerContainer}>
           <Image
             source={{ uri: currentExercise.videoThumb }}
@@ -138,11 +138,13 @@ export const WorkoutPlayerScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Informacje o ćwiczeniu */}
         <View style={styles.exerciseHeader}>
           <View style={styles.stepBadge}>
             <Text style={styles.stepBadgeText}>
-              Esercizio {currentExerciseIndex + 1} di {module.exercises.length}
+              {fmt(copy.exerciseOf, {
+                current: currentExerciseIndex + 1,
+                total: module.exercises.length,
+              })}
             </Text>
           </View>
 
@@ -150,37 +152,34 @@ export const WorkoutPlayerScreen: React.FC = () => {
           <Text style={styles.englishName}>{currentExercise.name}</Text>
         </View>
 
-        {/* Parametry treningowe: Serie, Powtórzenia, Ciężar */}
         <View style={styles.paramsGrid}>
           <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>SERIE</Text>
+            <Text style={styles.paramLabel}>{copy.setsLabel}</Text>
             <Text style={styles.paramValue}>
               {currentSet} / {currentExercise.sets}
             </Text>
           </View>
 
           <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>RIPETIZIONI</Text>
+            <Text style={styles.paramLabel}>{copy.repsLabel}</Text>
             <Text style={styles.paramValue}>{currentExercise.reps}</Text>
           </View>
 
           <View style={styles.paramBox}>
-            <Text style={styles.paramLabel}>CARICO</Text>
+            <Text style={styles.paramLabel}>{copy.loadLabel}</Text>
             <Text style={styles.paramValueSmall}>{currentExercise.suggestedWeight}</Text>
           </View>
         </View>
 
-        {/* Akcent i cel ćwiczenia */}
         <View style={styles.focusBox}>
           <Target size={16} color={Colors.primary} />
           <Text style={styles.focusText}>
-            Focus: <Text style={styles.focusHighlight}>{currentExercise.targetFocus}</Text>
+            {copy.focusPrefix} <Text style={styles.focusHighlight}>{currentExercise.targetFocus}</Text>
           </Text>
         </View>
 
-        {/* Instrukcje wykonania */}
         <Card style={styles.instructionsCard}>
-          <Text style={styles.instructionsTitle}>Istruzioni del coach:</Text>
+          <Text style={styles.instructionsTitle}>{copy.coachInstructions}</Text>
           {currentExercise.instructions.map((inst, i) => (
             <View key={i} style={styles.instructionRow}>
               <Text style={styles.instructionBullet}>•</Text>
@@ -189,12 +188,11 @@ export const WorkoutPlayerScreen: React.FC = () => {
           ))}
         </Card>
 
-        {/* Modal / Nakładka licznika odpoczynku */}
         {isResting && (
           <Card style={styles.restCard} highlighted>
             <View style={styles.restHeader}>
               <Clock size={20} color={Colors.primary} />
-              <Text style={styles.restTitle}>{t('workoutPlayer.restTimer')}</Text>
+              <Text style={styles.restTitle}>{copy.restTimer}</Text>
             </View>
 
             <Text style={styles.restBigSeconds}>{restSecondsRemaining}s</Text>
@@ -211,20 +209,19 @@ export const WorkoutPlayerScreen: React.FC = () => {
                 onPress={() => setIsResting(false)}
                 style={styles.skipRestBtn}
               >
-                <Text style={styles.skipRestText}>{t('workoutPlayer.skipRest')}</Text>
+                <Text style={styles.skipRestText}>{copy.skipRest}</Text>
               </TouchableOpacity>
             </View>
           </Card>
         )}
       </ScrollView>
 
-      {/* Dolny przycisk zaliczenia serii / ćwiczenia */}
       <View style={styles.footer}>
         <Button
           title={
             currentSet < currentExercise.sets
-              ? `${t('workoutPlayer.completeSet')} (${currentSet}/${currentExercise.sets})`
-              : t('workoutPlayer.completeExercise')
+              ? `${copy.completeSet} (${currentSet}/${currentExercise.sets})`
+              : copy.completeExercise
           }
           variant="primary"
           size="large"

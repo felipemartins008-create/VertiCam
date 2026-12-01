@@ -2,6 +2,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { EurProfile, ExperienceStage, classifyEurProfile } from './trainingEngine';
 import { OfficialEvaluationRecord, getLocalDateIso } from './trainingSupabaseService';
 import { SupportedLanguage } from '../locales/appTranslations';
+import { fmt, getEngineMessagesCopy, getWorkoutCoreCopy } from './i18n';
 
 export type AdaptiveStrategyCode =
   | 'opl_standard'
@@ -154,16 +155,7 @@ export function getStrategyDisplayName(
   code: AdaptiveStrategyCode,
   lang: SupportedLanguage = 'pt'
 ): string {
-  const isPt = lang === 'pt';
-  const map: Record<AdaptiveStrategyCode, [string, string]> = {
-    opl_standard: ['OPL Padrão (~20 cm)', 'Standard OPL (~20 cm)'],
-    opl_heavy_strength: ['OPL Força Pesada (15.5–18.5 cm)', 'Heavy Strength OPL (15.5–18.5 cm)'],
-    opl_light_velocity: ['OPL Sobrevelocidade (22–25.5 cm)', 'High-Velocity OPL (22–25.5 cm)'],
-    contrast_pape: ['Contraste PAPE (OPL + Salto Livre)', 'PAPE Contrast (OPL + Max CMJ)'],
-    deload_supercomp: ['Deload de Supercompensação (10d)', 'Supercompensation Deload (10d)'],
-    tendon_rebuild: ['Reconstrução Tendínea (14d)', 'Tendon Rebuild (14d)'],
-  };
-  return isPt ? map[code][0] : map[code][1];
+  return getWorkoutCoreCopy(lang).strategies[code];
 }
 
 function calcAttemptStdDev(attempts: number[]): number {
@@ -203,7 +195,7 @@ export function evaluateMonthlyForensicData(input: {
     isMicroAudit = false,
     language = 'pt',
   } = input;
-  const isPt = language === 'pt';
+  const fCopy = getEngineMessagesCopy(language).forensic;
 
   const cmjDeltaCm = Math.round((currEval.cmjBestCm - prevEval.cmjBestCm) * 10) / 10;
   const sjDeltaCm = Math.round((currEval.sjBestCm - prevEval.sjBestCm) * 10) / 10;
@@ -301,65 +293,47 @@ export function evaluateMonthlyForensicData(input: {
       previousStrategy === 'deload_supercomp' || previousStrategy === 'tendon_rebuild'
         ? 'opl_standard'
         : previousStrategy;
-    headline = isPt
-      ? `Evolução confirmada (+${cmjDeltaCm.toFixed(1)} cm)`
-      : `Progress confirmed (+${cmjDeltaCm.toFixed(1)} cm)`;
-    explanation = isPt
-      ? `Seu corpo respondeu acima do piso de ganho (${meaningfulGainThreshold.toFixed(1)} cm) em ${sessionsCompleted} treinos concluídos. Mantemos a estratégia ativa.`
-      : `Your progress exceeded the gain threshold (${meaningfulGainThreshold.toFixed(1)} cm) across ${sessionsCompleted} completed sessions.`;
+    headline = fmt(fCopy.responderHeadline, { delta: cmjDeltaCm.toFixed(1) });
+    explanation = fmt(fCopy.responderExplanation, {
+      threshold: meaningfulGainThreshold.toFixed(1),
+      sessions: sessionsCompleted,
+    });
   } else if (avgKneePain >= 3.5) {
     rootCauseCode = 'tendon_inhibition';
     nextStrategy = 'tendon_rebuild';
-    headline = isPt
-      ? 'Inibição neural por desconforto patelar'
-      : 'Neural inhibition from patellar discomfort';
-    explanation = isPt
-      ? `Dor média de ${avgKneePain.toFixed(1)}/10 no ciclo. Ativamos Reconstrução Tendínea (14 dias, menor impacto + isometria) para liberar a força do quadríceps.`
-      : `Average pain was ${avgKneePain.toFixed(1)}/10. Activating 14-day Tendon Rebuild (lower impact + isometrics).`;
+    headline = fCopy.tendonHeadline;
+    explanation = fmt(fCopy.tendonExplanation, { pain: avgKneePain.toFixed(1) });
   } else if (avgReadinessPct < 92 || pctSetsStoppedFatigue >= 55) {
     rootCauseCode = 'hidden_cns_overreaching';
     nextStrategy = 'deload_supercomp';
-    headline = isPt
-      ? 'Fadiga acumulada no SNC detectada'
-      : 'Accumulated CNS fatigue detected';
-    explanation = isPt
-      ? `Prontidão média em ${avgReadinessPct}% e ${pctSetsStoppedFatigue}% das séries cortadas por fadiga. Ativamos Deload de 10 dias (-40% volume, corte 7%) para supercompensação.`
-      : `Avg readiness ${avgReadinessPct}% with ${pctSetsStoppedFatigue}% fatigue-stopped sets. Activating 10-day Supercompensation Deload (-40% volume).`;
+    headline = fCopy.cnsHeadline;
+    explanation = fmt(fCopy.cnsExplanation, {
+      readiness: avgReadinessPct,
+      fatigue: pctSetsStoppedFatigue,
+    });
   } else if (sessionsCompleted < 5) {
     rootCauseCode = 'low_adherence';
     nextStrategy = 'opl_standard';
-    headline = isPt
-      ? 'Frequência abaixo do mínimo para adaptação'
-      : 'Training frequency below adaptation minimum';
-    explanation = isPt
-      ? `Apenas ${sessionsCompleted} sessões concluídas no ciclo. O protocolo não falhou — busque 2 a 3 sessões por semana para consolidar ganhos.`
-      : `Only ${sessionsCompleted} completed sessions this cycle. Aim for 2–3 sessions/week to drive adaptation.`;
+    headline = fCopy.adherenceHeadline;
+    explanation = fmt(fCopy.adherenceExplanation, { sessions: sessionsCompleted });
   } else if (pctSetsTooLight >= 45) {
     rootCauseCode = 'underloaded_opl';
     nextStrategy = 'opl_heavy_strength';
-    headline = isPt
-      ? 'Sub-estímulo mecânico (carga leve)'
-      : 'Mechanical underloading detected';
+    headline = fCopy.underloadedHeadline;
     const rejectedNote =
       pctAdjustmentsRejected >= 50
-        ? isPt
-          ? ` (${pctAdjustmentsRejected}% dos aumentos sugeridos foram recusados).`
-          : ` (${pctAdjustmentsRejected}% of suggested increases were skipped).`
+        ? fmt(fCopy.underloadedRejectedNote, { pct: pctAdjustmentsRejected })
         : '.';
-    explanation = isPt
-      ? `${pctSetsTooLight}% das séries OPL ficaram leves${rejectedNote} Ativamos OPL Força Pesada (15.5–18.5 cm) para quebrar o platô.`
-      : `${pctSetsTooLight}% of OPL sets were too light${rejectedNote} Switching to Heavy Strength OPL (15.5–18.5 cm).`;
+    explanation = fmt(fCopy.underloadedExplanation, {
+      pct: pctSetsTooLight,
+      rejected: rejectedNote,
+    });
   } else if (pctSetsTooHeavy >= 45) {
     rootCauseCode = 'overloaded_slow_opl';
     nextStrategy = 'opl_light_velocity';
-    headline = isPt
-      ? 'Excesso de carga reduziu a velocidade'
-      : 'Excess load slowed takeoff velocity';
-    explanation = isPt
-      ? `${pctSetsTooHeavy}% das séries OPL ficaram lentas demais. Ativamos OPL Sobrevelocidade (22–25.5 cm, corte 8%) para reacelerar fibras rápidas.`
-      : `${pctSetsTooHeavy}% of OPL sets were too slow. Switching to High-Velocity OPL (22–25.5 cm, 8% cutoff).`;
+    headline = fCopy.overloadedHeadline;
+    explanation = fmt(fCopy.overloadedExplanation, { pct: pctSetsTooHeavy });
   } else {
-    // Acomodação neural pura: prioriza ranking coletivo (quando disponível >= 10 amostras) e pula falhas anteriores
     const defaultCandidates: AdaptiveStrategyCode[] =
       eurProfile === 'strength'
         ? ['opl_heavy_strength', 'contrast_pape', 'opl_light_velocity']
@@ -395,12 +369,13 @@ export function evaluateMonthlyForensicData(input: {
         : 'neural_accommodation_balanced';
 
     const nextName = getStrategyDisplayName(nextStrategy, language);
-    headline = isPt
-      ? 'Platô por acomodação neural — estratégia atualizada'
-      : 'Neural accommodation plateau — strategy updated';
-    explanation = isPt
-      ? `Ótima consistência (${sessionsCompleted} sessões, ${pctSetsInOplZone}% na zona), mas o SNC acomodou. Mudamos para ${nextName}${collectiveRankingUsed ? ' (ranqueada pela base coletiva)' : ''}.`
-      : `Great consistency (${sessionsCompleted} sessions), but CNS adapted. Shifting to ${nextName}${collectiveRankingUsed ? ' (ranked by collective athlete data)' : ''}.`;
+    headline = fCopy.accommodationHeadline;
+    explanation = fmt(fCopy.accommodationExplanation, {
+      sessions: sessionsCompleted,
+      inZone: pctSetsInOplZone,
+      nextName,
+      collective: collectiveRankingUsed ? fCopy.accommodationCollectiveTag : '',
+    });
   }
 
   const nextOverrides = STRATEGY_OVERRIDES_MAP[nextStrategy];

@@ -1,5 +1,10 @@
 import { SupportedLanguage } from '../locales/appTranslations';
 import {
+  EXERCISE_CATALOG_TRANSLATIONS,
+  ExerciseSlug,
+} from '../locales/exerciseCatalogTranslations';
+import { fmt, getEngineMessagesCopy } from './i18n';
+import {
   AdaptiveStrategyCode,
   STRATEGY_OVERRIDES_MAP,
 } from './adaptiveStrategyEngine';
@@ -116,77 +121,6 @@ export const FALLBACK_EXERCISE_CATALOG: CatalogExercise[] = [
   { slug: 'wall_sit_iso_60', blockType: 'knee_isometric', eurProfile: 'all', equipment: 'none', minLevel: 'beginner', kneeImpact: 'zero', rotationGroup: 'A', usesCamera: false, defaultSets: 3, defaultReps: 45, defaultRestSec: 90, i18nKey: 'ex.wall_sit_iso_60' },
 ];
 
-const EXERCISE_LABELS: Record<string, { pt: [string, string]; en: [string, string] }> = {
-  ankle_hip_mobility_flow: {
-    pt: ['Mobilidade Tornozelo + Quadril', '10 reps fluidas por lado sem impacto para lubrificar articulações.'],
-    en: ['Ankle & Hip Mobility Flow', '10 smooth reps per side to prep joints with zero impact.'],
-  },
-  submax_cmj_priming: {
-    pt: ['Saltos CMJ Submáximos (Ativação)', 'Salte a ~75% da força máxima para acordar o sistema nervoso.'],
-    en: ['Submaximal CMJ Priming', 'Jump at ~75% effort to wake up fast-twitch motor units.'],
-  },
-  barbell_jump_squat: {
-    pt: ['Jump Squat com Barra', 'Barra firme no trapézio. Salto explosivo mirando ~20 cm.'],
-    en: ['Barbell Jump Squat', 'Lock bar tight on traps. Explosive jump targeting ~20 cm.'],
-  },
-  dumbbell_jump_squat: {
-    pt: ['Jump Squat com Halteres', 'Braços travados ao lado do corpo. Salto explosivo mirando ~20 cm.'],
-    en: ['Dumbbell Jump Squat', 'Arms locked at sides. Explosive jump targeting ~20 cm.'],
-  },
-  homemade_jump_squat: {
-    pt: ['Jump Squat Caseiro', 'Mochila justa nas costas. Contramovimento rápido mirando ~20 cm.'],
-    en: ['Home Loaded Jump Squat', 'Snug backpack. Fast countermovement targeting ~20 cm.'],
-  },
-  barbell_squat_jump_pause: {
-    pt: ['Squat Jump com Barra', 'Segure 2s estático a 90° e exploda para cima sem fazer embalo.'],
-    en: ['Barbell Squat Jump (2s Pause)', 'Hold static 2s at 90° and explode upward with zero countermovement.'],
-  },
-  dumbbell_squat_jump_pause: {
-    pt: ['Squat Jump com Halteres', 'Segure 2s estático a 90° e exploda para cima sem fazer embalo.'],
-    en: ['Dumbbell Squat Jump (2s Pause)', 'Hold static 2s at 90° and explode upward with zero countermovement.'],
-  },
-  homemade_squat_jump_pause: {
-    pt: ['Squat Jump Caseiro', 'Mochila justa nas costas. Segure 2s a 90° e exploda sem embalo.'],
-    en: ['Home Squat Jump (2s Pause)', 'Snug backpack. Hold static 2s at 90° and explode with zero countermovement.'],
-  },
-  foundation_cmj_free: {
-    pt: ['CMJ Livre Máximo', 'Seu peso corporal já está na zona ideal de potência. Salte no máximo!'],
-    en: ['Max Free CMJ', 'Bodyweight is already in your optimal power zone. Jump maximally!'],
-  },
-  pogo_jumps: {
-    pt: ['Pogo Jumps', 'Tornozelos rígidos, mínimo tempo de contato com o chão.'],
-    en: ['Pogo Jumps', 'Stiff ankles, minimal ground contact time.'],
-  },
-  drop_jump_low_step: {
-    pt: ['Drop Jump de Degrau Baixo (20–35 cm)', 'Desça de um degrau firme e reaja instantaneamente para cima.'],
-    en: ['Low Step Drop Jump (20–35 cm)', 'Step off a firm low step and rebound upward immediately.'],
-  },
-  continuous_rebound_cmj: {
-    pt: ['Saltos Reativos Contínuos', 'Rebote imediato após tocar o chão mantendo a altura máxima.'],
-    en: ['Continuous Rebound Jumps', 'Immediate rebound off the floor maintaining maximal height.'],
-  },
-  max_free_cmj_pape: {
-    pt: ['CMJ Livre Máximo (Contraste PAPE)', 'Aproveite a potenciação neural do OPL para buscar altura máxima.'],
-    en: ['Max Free CMJ (PAPE Contrast)', 'Ride the post-OPL neural potentiation for peak vertical height.'],
-  },
-  approach_vertical_jump: {
-    pt: ['Salto com Passada Curta (Abordagem)', '2 passos rápidos + explosão vertical máxima.'],
-    en: ['Short Approach Vertical Jump', '2 quick steps into maximal vertical takeoff.'],
-  },
-  squat_jump_pause_2s: {
-    pt: ['Squat Jump com Pausa 2s a 90°', 'Segure 2 segundos parado a 90° e exploda sem fazer embalo.'],
-    en: ['2s Pause Squat Jump (90°)', 'Hold static 2s at 90° and explode upward with zero countermovement.'],
-  },
-  split_squat_jump: {
-    pt: ['Split Squat Jump (Unilateral)', 'Base alternada, impulsão vertical máxima por perna.'],
-    en: ['Split Squat Jump (Unilateral)', 'Split stance, maximal vertical drive per leg.'],
-  },
-  wall_sit_iso_60: {
-    pt: ['Wall Sit Isométrico 60°', 'Costas na parede, joelhos a 60°. Alívio analgésico para o tendão.'],
-    en: ['60° Isometric Wall Sit', 'Back against wall, knees at 60°. Analgesic load for patellar tendon.'],
-  },
-};
-
 const LEVEL_RANK: Record<ExperienceStage, number> = {
   beginner: 0,
   intermediate: 1,
@@ -246,18 +180,16 @@ export function resolveOplExecutionMode(params: {
     completedSessionsCount,
     language,
   } = params;
-  const isPt = language === 'pt';
-  const sjTag = isPt ? 'PAUSA 2S · 90°' : '2S PAUSE · 90°';
-  const cmjTag = isPt ? 'CONTRAMOV.' : 'COUNTERMOV.';
+  const msg = getEngineMessagesCopy(language);
+  const sjTag = msg.sjTag;
+  const cmjTag = msg.cmjTag;
 
   if (kneeStatus === 'caution' || activeStrategy === 'tendon_rebuild') {
     return {
       mode: 'sj_pause',
       reasonKey: 'knee_protection',
       shortTag: sjTag,
-      reason: isPt
-        ? 'Sem embalo · Reduz tensão no tendão patelar'
-        : 'No countermov. · Lower patellar tendon stress',
+      reason: msg.oplReasons.knee_protection,
     };
   }
 
@@ -266,9 +198,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'sj_pause',
       reasonKey: 'heavy_strength_strategy',
       shortTag: sjTag,
-      reason: isPt
-        ? 'Bloco Força · Potência concêntrica pura'
-        : 'Heavy Strength · Pure concentric force (RFD)',
+      reason: msg.oplReasons.heavy_strength_strategy,
     };
   }
 
@@ -277,9 +207,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'sj_pause',
       reasonKey: 'contrast_pape_strategy',
       shortTag: sjTag,
-      reason: isPt
-        ? 'Contraste PAPE · Potenciação para CMJ livre'
-        : 'PAPE Contrast · Peak priming before free CMJ',
+      reason: msg.oplReasons.contrast_pape_strategy,
     };
   }
 
@@ -288,9 +216,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'cmj_dynamic',
       reasonKey: 'velocity_strategy',
       shortTag: cmjTag,
-      reason: isPt
-        ? 'Bloco Velocidade · Foco em CAE e rapidez'
-        : 'Velocity Block · Speed & elastic SSC focus',
+      reason: msg.oplReasons.velocity_strategy,
     };
   }
 
@@ -299,9 +225,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'cmj_dynamic',
       reasonKey: 'deload_strategy',
       shortTag: cmjTag,
-      reason: isPt
-        ? 'Polimento · Foco elástico e supercompensação'
-        : 'Peaking · Elastic speed & supercompensation',
+      reason: msg.oplReasons.deload_strategy,
     };
   }
 
@@ -310,9 +234,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'sj_pause',
       reasonKey: 'beginner_calibration',
       shortTag: sjTag,
-      reason: isPt
-        ? 'Calibração OPL · Padroniza técnica a 90°'
-        : 'OPL Calibration · Standardizes 90° depth',
+      reason: msg.oplReasons.beginner_calibration,
     };
   }
 
@@ -321,9 +243,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'sj_pause',
       reasonKey: 'eur_strength_deficit',
       shortTag: sjTag,
-      reason: isPt
-        ? `EUR ${eurRatio.toFixed(2)} · Corrige déficit concêntrico`
-        : `EUR ${eurRatio.toFixed(2)} · Builds concentric force`,
+      reason: fmt(msg.oplReasons.eur_strength_deficit, { eur: eurRatio.toFixed(2) }),
     };
   }
 
@@ -332,9 +252,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'cmj_dynamic',
       reasonKey: 'eur_elastic_deficit',
       shortTag: cmjTag,
-      reason: isPt
-        ? `EUR ${eurRatio.toFixed(2)} · Ativa retorno elástico (CAE)`
-        : `EUR ${eurRatio.toFixed(2)} · Trains elastic recoil (SSC)`,
+      reason: fmt(msg.oplReasons.eur_elastic_deficit, { eur: eurRatio.toFixed(2) }),
     };
   }
 
@@ -343,9 +261,7 @@ export function resolveOplExecutionMode(params: {
       mode: 'sj_pause',
       reasonKey: 'eur_balanced_session_a',
       shortTag: sjTag,
-      reason: isPt
-        ? 'Sessão A · Foco em força concêntrica pura'
-        : 'Session A · Pure concentric power focus',
+      reason: msg.oplReasons.eur_balanced_session_a,
     };
   }
 
@@ -353,9 +269,7 @@ export function resolveOplExecutionMode(params: {
     mode: 'cmj_dynamic',
     reasonKey: 'eur_balanced_session_b',
     shortTag: cmjTag,
-    reason: isPt
-      ? 'Sessão B · Transferência elástica (CAE)'
-      : 'Session B · Elastic transfer focus (SSC)',
+    reason: msg.oplReasons.eur_balanced_session_b,
   };
 }
 
@@ -394,7 +308,7 @@ export function calculateRealtimeOplAdjustment(params: {
     cameraFps = 30,
     language = 'pt',
   } = params;
-  const isPt = language === 'pt';
+  const msg = getEngineMessagesCopy(language).oplAdjust;
   const overrides = STRATEGY_OVERRIDES_MAP[activeStrategy] || STRATEGY_OVERRIDES_MAP.opl_standard;
   const targetMin = overrides.targetOplHeightMinCm;
   const targetMax = overrides.targetOplHeightMaxCm;
@@ -407,13 +321,10 @@ export function calculateRealtimeOplAdjustment(params: {
       suggestedLoadKg: 0,
       deltaKg: 0,
       measuredHeightCm: measuredJumpCm,
-      message: isPt
-        ? 'Modo Fundação ativo (< 24 cm livre): mantenha 0 kg até superar 24 cm.'
-        : 'Foundation Mode active (< 24 cm free): keep 0 kg until surpassing 24 cm.',
+      message: msg.foundationLocked,
     };
   }
 
-  // Proteção contra ruído de 30–60 fps: se o desvio for pequeno (<= 3 cm) e só aconteceu em 1 série, aguarda confirmar na 2ª série!
   const deviationFromZone =
     measuredJumpCm > targetMax
       ? measuredJumpCm - targetMax
@@ -434,12 +345,15 @@ export function calculateRealtimeOplAdjustment(params: {
       measuredHeightCm: measuredJumpCm,
       message:
         deviationFromZone > 0
-          ? isPt
-            ? `Salto em ${measuredJumpCm.toFixed(1)} cm (pequena variação em ${cameraFps} fps). Mantenha ${currentLoadKg} kg; ajustaremos se repetir na próxima série.`
-            : `Jump at ${measuredJumpCm.toFixed(1)} cm (minor ${cameraFps} fps variance). Keep ${currentLoadKg} kg; we will adjust if it repeats.`
-          : isPt
-          ? `Zona OPL perfeita (${measuredJumpCm.toFixed(1)} cm). Mantenha ${currentLoadKg} kg.`
-          : `Perfect OPL zone (${measuredJumpCm.toFixed(1)} cm). Keep ${currentLoadKg} kg.`,
+          ? fmt(msg.optimalVariance, {
+              cm: measuredJumpCm.toFixed(1),
+              fps: cameraFps,
+              kg: currentLoadKg,
+            })
+          : fmt(msg.optimalPerfect, {
+              cm: measuredJumpCm.toFixed(1),
+              kg: currentLoadKg,
+            }),
     };
   }
 
@@ -448,11 +362,9 @@ export function calculateRealtimeOplAdjustment(params: {
   const rawNewLoad = currentLoadKg * ((unloadedCmjCm - targetMid) / denom);
   let rawDelta = rawNewLoad - currentLoadKg;
 
-  // Teto de segurança: máximo ±6 kg por ajuste entre séries
   rawDelta = Math.max(-6, Math.min(6, rawDelta));
   let roundedDelta = Math.round(rawDelta / step) * step;
 
-  // Garante pelo menos 1 passo na direção correta quando saiu da faixa alvo
   if (roundedDelta === 0) {
     roundedDelta = measuredJumpCm > targetMax ? step : -step;
   }
@@ -469,9 +381,11 @@ export function calculateRealtimeOplAdjustment(params: {
       suggestedLoadKg,
       deltaKg: finalDelta,
       measuredHeightCm: measuredJumpCm,
-      message: isPt
-        ? `Carga leve (${measuredJumpCm.toFixed(1)} cm)! Suba +${Math.abs(finalDelta)} kg (para ${suggestedLoadKg} kg) na próxima série.`
-        : `Load too light (${measuredJumpCm.toFixed(1)} cm)! Add +${Math.abs(finalDelta)} kg (to ${suggestedLoadKg} kg) next set.`,
+      message: fmt(msg.tooLight, {
+        cm: measuredJumpCm.toFixed(1),
+        delta: Math.abs(finalDelta),
+        nextKg: suggestedLoadKg,
+      }),
     };
   }
 
@@ -481,17 +395,19 @@ export function calculateRealtimeOplAdjustment(params: {
     suggestedLoadKg,
     deltaKg: finalDelta,
     measuredHeightCm: measuredJumpCm,
-    message: isPt
-      ? `Carga pesada (${measuredJumpCm.toFixed(1)} cm). Reduza ${finalDelta} kg (para ${suggestedLoadKg} kg) na próxima série.`
-      : `Load too heavy (${measuredJumpCm.toFixed(1)} cm). Drop ${finalDelta} kg (to ${suggestedLoadKg} kg) next set.`,
+    message: fmt(msg.tooHeavy, {
+      cm: measuredJumpCm.toFixed(1),
+      delta: finalDelta,
+      nextKg: suggestedLoadKg,
+    }),
   };
 }
 
 function getExerciseText(slug: string, lang: SupportedLanguage): { name: string; cue: string } {
-  const entry = EXERCISE_LABELS[slug];
-  if (!entry) return { name: slug, cue: '' };
-  const [name, cue] = lang === 'pt' ? entry.pt : entry.en;
-  return { name, cue };
+  const dict = EXERCISE_CATALOG_TRANSLATIONS[lang] || EXERCISE_CATALOG_TRANSLATIONS.en;
+  if (!(slug in dict)) return { name: slug, cue: '' };
+  const entry = dict[slug as ExerciseSlug];
+  return { name: entry.name, cue: entry.cue };
 }
 
 export function generateIntelligentWorkoutPlan(input: {
@@ -525,7 +441,7 @@ export function generateIntelligentWorkoutPlan(input: {
     language = 'pt',
   } = input;
 
-  const isPt = language === 'pt';
+  const notes = getEngineMessagesCopy(language).sessionNotes;
   const strategyOverrides =
     STRATEGY_OVERRIDES_MAP[activeStrategy] || STRATEGY_OVERRIDES_MAP.opl_standard;
   const safeCatalog = catalog.length > 0 ? catalog : FALLBACK_EXERCISE_CATALOG;
@@ -632,12 +548,8 @@ export function generateIntelligentWorkoutPlan(input: {
   if (kneeStatus === 'blocked' || readinessZone === 'RED') {
     const kneeExplanation =
       kneeStatus === 'blocked'
-        ? isPt
-          ? 'Dor alta detectada (≥ 7/10). Os saltos foram pausados hoje para proteger seu tendão patelar. Faça esta sessão isométrica analgésica.'
-          : 'High knee pain (≥ 7/10). Jumps are paused today to protect your patellar tendon. Complete this analgesic isometric session.'
-        : isPt
-        ? `Prontidão neural baixa (${readinessPct}%). Hoje substituímos os saltos por recuperação ativa e isometria protetora.`
-        : `Low neural readiness (${readinessPct}%). Jumps replaced with protective isometric recovery today.`;
+        ? notes.kneeBlockedPain
+        : fmt(notes.kneeBlockedRed, { pct: readinessPct });
 
     return {
       equipmentUsed,
@@ -743,25 +655,17 @@ export function generateIntelligentWorkoutPlan(input: {
   }
 
   const kneeExplanation =
-    kneeStatus === 'caution'
-      ? isPt
-        ? 'Dor moderada (4–6/10): retiramos saltos de alto impacto, reduzimos 1 série no OPL e incluímos Wall Sit isométrico para aliviar o tendão.'
-        : 'Moderate pain (4–6/10): removed high-impact jumps, reduced 1 OPL set, and added isometric Wall Sit for tendon relief.'
-      : isPt
-      ? 'Tendões prontos (0–3/10). Sessão completa liberada.'
-      : 'Tendons ready (0–3/10). Full session unlocked.';
+    kneeStatus === 'caution' ? notes.kneeCaution : notes.kneeNormal;
 
   const summaryReason = foundationMode
-    ? isPt
-      ? 'Modo Fundação (< 24 cm livre): construindo potência base com 0 kg até desbloquear sobrecarga.'
-      : 'Foundation Mode (< 24 cm free): building explosive base at 0 kg before unlocking external load.'
+    ? notes.summaryFoundation
     : readinessZone === 'YELLOW'
-    ? isPt
-      ? `Zona Amarela (${readinessPct}%): mantivemos a explosão (${baseOplKg} kg) com volume reduzido para proteger o SNC.`
-      : `Yellow Zone (${readinessPct}%): kept power intensity (${baseOplKg} kg) with reduced volume to protect CNS.`
-    : isPt
-    ? `Zona Verde (${readinessPct}%): potência máxima na faixa OPL (${baseOplKg} kg) + foco no seu perfil EUR (${eurRatio.toFixed(2)}).`
-    : `Green Zone (${readinessPct}%): full OPL power (${baseOplKg} kg) + tailored EUR block (${eurRatio.toFixed(2)}).`;
+    ? fmt(notes.summaryYellow, { pct: readinessPct, kg: baseOplKg })
+    : fmt(notes.summaryGreen, {
+        pct: readinessPct,
+        kg: baseOplKg,
+        eur: eurRatio.toFixed(2),
+      });
 
   return {
     equipmentUsed,

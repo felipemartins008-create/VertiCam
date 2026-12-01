@@ -5,7 +5,7 @@ import {
   ReadinessZone,
   NeuromuscularTrainingLevel,
 } from '../types';
-import { getAppCopy, SupportedLanguage } from './i18n';
+import { fmt, getAppCopy, getLanguage, getWorkoutCoreCopy, SupportedLanguage } from './i18n';
 
 /**
  * MOTORE DI PRESCRIZIONE E AUTOREGOLAZIONE NEUROMUSCOLARE
@@ -90,43 +90,41 @@ export class PrescriptionEngine {
    */
   public static generateDailyPrescription(
     baseline: AthleteBaseline,
-    dailyCMJHeightCm: number
+    dailyCMJHeightCm: number,
+    lang: SupportedLanguage = getLanguage()
   ): PrescriptionOutput {
-    // 1. Calcola il tasso di prontezza neuromuscolare (Readiness Score)
+    const p = getWorkoutCoreCopy(lang).prescription;
+
     const rawScore = (dailyCMJHeightCm / baseline.baseline_cmj_height) * 100;
     const scorePercentage = Math.round(rawScore * 10) / 10;
 
-    // 2. Classifica la Zona di Prontezza
     let zone: ReadinessZone = 'GREEN';
     let statusMessage = '';
 
     if (scorePercentage >= 95) {
       zone = 'GREEN';
-      statusMessage = 'SNC recuperato e massima capacità di reclutamento delle unità motorie.';
+      statusMessage = p.greenStatus;
     } else if (scorePercentage >= 85) {
       zone = 'YELLOW';
-      statusMessage = 'Fatica residua moderata. Volume e intensità calibrati per l\'adattamento tecnico.';
+      statusMessage = p.yellowStatus;
     } else {
       zone = 'RED';
-      statusMessage = 'Esaurimento neurale acuto. Rischio elevato di sovraccarico sui tendini rotuleo e d\'Achille. Allenamento balistico sospeso.';
+      statusMessage = p.redStatus;
     }
 
-    // 3. Protocollo di Riscaldamento Standardizzato & PAP
     const warmupLoad30 = this.calculateLoad(baseline.user_squat_1rm, 30);
     const warmupLoad40 = this.calculateLoad(baseline.user_squat_1rm, 40);
 
     const warmup = {
-      mobility_protocol: 'Caviglie, ginocchia e anche (2 min)',
-      submaximal_jumps: '3-5 salti verticali liberi sub-massimali a sforzo progressivo',
-      barbell_activation: `2 serie di squat concentrico-esplosivo: Serie 1: 5 rip @ 30-40% 1RM (${warmupLoad30}kg) | Serie 2: 3 rip esplosive @ 40% 1RM (${warmupLoad40}kg)`,
-      rest_before_test_seconds: 150, // 2 minuti e mezzo
+      mobility_protocol: p.warmupMobility,
+      submaximal_jumps: p.warmupSubmax,
+      barbell_activation: fmt(p.warmupBarbell, { w30: warmupLoad30, w40: warmupLoad40 }),
+      rest_before_test_seconds: 150,
     };
 
-    // 4. Prescrizione Esercizi in base alla Matrice di Decisione
     const workoutPrescription: PrescribedExercise[] = [];
     let velocityCutoffPercent = 10;
 
-    // ── ZONA VERDE: Prontezza Alta (>= 95%) ──
     if (zone === 'GREEN') {
       velocityCutoffPercent = 10;
       const loadCMJ = this.calculateLoad(baseline.user_squat_1rm, 35);
@@ -135,128 +133,119 @@ export class PrescriptionEngine {
 
       workoutPrescription.push(
         {
-          exercise_name: 'Loaded Countermovement Jump (Jump Squat con bilanciere)',
+          exercise_name: p.loadedCmjName,
           sets: 4,
           reps: 3,
           load_kg: loadCMJ,
           load_percentage_1rm: 35,
           rest_seconds: 180,
-          execution_notes: 'Discesa rapida e transizione esplosiva verso la fase di volo. Decelerazione controllata all\'atterraggio.',
+          execution_notes: p.loadedCmjGreenNote,
         },
         {
-          exercise_name: 'Loaded Squat Jump (Senza contromovimento, pausa 2s)',
+          exercise_name: p.loadedSjName,
           sets: 3,
           reps: 3,
           load_kg: loadSJ,
           load_percentage_1rm: 35,
           rest_seconds: 180,
-          execution_notes: 'Pausa statica di 2 secondi a 90° prima dell\'esplosione verso l\'alto. Nessuna oscillazione preliminare.',
+          execution_notes: p.loadedSjGreenNote,
         },
         {
-          exercise_name: 'Drop Jump dal Box',
+          exercise_name: p.dropJumpName,
           box_height_cm: boxHeight,
           sets: 4,
           reps: 4,
           rest_seconds: 120,
-          execution_notes: 'Passo fuori dal box (non saltare in alto). Tocca terra e rimbalza il più velocemente possibile (tempo di contatto al suolo < 250ms).',
+          execution_notes: p.dropJumpGreenNote,
         }
       );
-    }
-
-    // ── ZONA GIALLA: Prontezza Moderata (85% a 94.9%) ──
-    else if (zone === 'YELLOW') {
+    } else if (zone === 'YELLOW') {
       velocityCutoffPercent = 8;
       const loadModerate = this.calculateLoad(baseline.user_squat_1rm, 30);
       const boxHeight = this.getBoxHeight(baseline.training_level, true);
 
-      // Regolazione del focus in base all'EUR Ratio
       if (baseline.eur_ratio < 1.10) {
-        // Deficit elastico: Focus su Drop Jump e Loaded CMJ
         workoutPrescription.push(
           {
-            exercise_name: 'Loaded Countermovement Jump (Jump Squat)',
-            sets: 3, // Ridotto di 1 serie
+            exercise_name: p.loadedCmjYellowName,
+            sets: 3,
             reps: 3,
             load_kg: loadModerate,
             load_percentage_1rm: 30,
             rest_seconds: 180,
-            execution_notes: 'Focus tecnico sulla transizione elastica eccentrica-concentrica senza perdita di velocità.',
+            execution_notes: p.loadedCmjYellowElasticNote,
           },
           {
-            exercise_name: 'Drop Jump dal Box (Tecnica & Reattività)',
+            exercise_name: p.dropJumpYellowElasticName,
             box_height_cm: boxHeight,
-            sets: 3, // Ridotto di 1 serie
+            sets: 3,
             reps: 3,
             rest_seconds: 120,
-            execution_notes: 'Enfasi sull\'assorbimento attivo e reattività immediata. Priorità alla velocità di stacco, non all\'altezza estrema.',
+            execution_notes: p.dropJumpYellowElasticNote,
           },
           {
-            exercise_name: 'Loaded Squat Jump (Senza contromovimento)',
-            sets: 2, // Volume ridotto
+            exercise_name: p.loadedSjYellowName,
+            sets: 2,
             reps: 2,
             load_kg: loadModerate,
             load_percentage_1rm: 30,
             rest_seconds: 150,
-            execution_notes: 'Pausa isometrica rigorosa di 2 secondi prima della spinta concentrica esplosiva.',
+            execution_notes: p.loadedSjYellowElasticNote,
           }
         );
       } else {
-        // EUR >= 1.10: Focus su Loaded SJ (Forza Concentrica Pura)
         workoutPrescription.push(
           {
-            exercise_name: 'Loaded Squat Jump (Senza contromovimento)',
+            exercise_name: p.loadedSjYellowName,
             sets: 3,
             reps: 3,
             load_kg: loadModerate,
             load_percentage_1rm: 30,
             rest_seconds: 180,
-            execution_notes: 'Pausa statica di 2 secondi in buca. Massima velocità di sviluppo della forza (RFD).',
+            execution_notes: p.loadedSjYellowStrengthNote,
           },
           {
-            exercise_name: 'Loaded Countermovement Jump (Jump Squat)',
+            exercise_name: p.loadedCmjYellowName,
             sets: 3,
             reps: 3,
             load_kg: loadModerate,
             load_percentage_1rm: 30,
             rest_seconds: 180,
-            execution_notes: 'Movimento pulito e controllato, interruzione immediata se si percepisce affaticamento meccanico.',
+            execution_notes: p.loadedCmjYellowStrengthNote,
           },
           {
-            exercise_name: 'Drop Jump dal Box (Ammortizzamento Tecnico)',
+            exercise_name: p.dropJumpYellowStrengthName,
             box_height_cm: boxHeight,
             sets: 2,
             reps: 3,
             rest_seconds: 120,
-            execution_notes: 'Focus su atterraggio silenzioso e allineamento perfetto delle ginocchia.',
+            execution_notes: p.dropJumpYellowStrengthNote,
           }
         );
       }
-    }
-
-    // ── ZONA ROSSA: Affaticamento Severo (< 85%) ──
-    else {
-      velocityCutoffPercent = 0; // Pliometria annullata
+    } else {
+      velocityCutoffPercent = 0;
       workoutPrescription.push(
         {
-          exercise_name: 'Spanish Squat Isometrico (Sollievo Tendine Rotuleo)',
+          exercise_name: p.spanishSquatName,
           sets: 4,
-          reps: '40 secondi',
+          reps: p.spanishSquatReps,
           rest_seconds: 90,
-          execution_notes: 'Tenuta isometrica a catena chiusa a 70° con elastico dietro le tibie. Reclutamento puro senza impatto.',
+          execution_notes: p.spanishSquatNote,
         },
         {
-          exercise_name: 'Calf Raise Isometrico Monolaterale (Tendine d\'Achille)',
+          exercise_name: p.calfIsoName,
           sets: 4,
-          reps: '35 secondi per gamba',
+          reps: p.calfIsoReps,
           rest_seconds: 75,
-          execution_notes: 'Mantenere la caviglia in posizione neutra su gradino sostenendo il peso corporeo con ginocchio teso.',
+          execution_notes: p.calfIsoNote,
         },
         {
-          exercise_name: 'Mobilità & Rilascio Miofasciale Attivo',
+          exercise_name: p.mobilityReleaseName,
           sets: 3,
-          reps: '60 secondi per distretto',
+          reps: p.mobilityReleaseReps,
           rest_seconds: 60,
-          execution_notes: 'Rullo miofasciale su quadricipiti, bandelletta ileotibiale e polpacci, seguito da dorsiflessione attiva al muro.',
+          execution_notes: p.mobilityReleaseNote,
         }
       );
     }

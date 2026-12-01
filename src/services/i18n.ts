@@ -19,6 +19,18 @@ import {
   EVALUATION_EXTRAS_TRANSLATIONS,
   EvaluationExtrasDictionary,
 } from '../locales/evaluationExtrasTranslations';
+import {
+  WORKOUT_CORE_TRANSLATIONS,
+  WorkoutCoreDictionary,
+} from '../locales/workoutCoreTranslations';
+import {
+  ENGINE_MESSAGES_TRANSLATIONS,
+  EngineMessagesDictionary,
+} from '../locales/engineMessagesTranslations';
+import {
+  WORKOUT_SESSION_TRANSLATIONS,
+  WorkoutSessionDictionary,
+} from '../locales/workoutSessionTranslations';
 
 export { SUPPORTED_LANGUAGES };
 export type {
@@ -30,6 +42,9 @@ export type {
   QuizDictionary,
   AuthPaywallDictionary,
   EvaluationExtrasDictionary,
+  WorkoutCoreDictionary,
+  EngineMessagesDictionary,
+  WorkoutSessionDictionary,
 };
 
 const VALID_LANG_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
@@ -136,6 +151,24 @@ export function getEvaluationExtrasCopy(
   lang: SupportedLanguage = activeLanguage
 ): EvaluationExtrasDictionary {
   return EVALUATION_EXTRAS_TRANSLATIONS[lang] || EVALUATION_EXTRAS_TRANSLATIONS.en;
+}
+
+export function getWorkoutCoreCopy(
+  lang: SupportedLanguage = activeLanguage
+): WorkoutCoreDictionary {
+  return WORKOUT_CORE_TRANSLATIONS[lang] || WORKOUT_CORE_TRANSLATIONS.en;
+}
+
+export function getEngineMessagesCopy(
+  lang: SupportedLanguage = activeLanguage
+): EngineMessagesDictionary {
+  return ENGINE_MESSAGES_TRANSLATIONS[lang] || ENGINE_MESSAGES_TRANSLATIONS.en;
+}
+
+export function getWorkoutSessionCopy(
+  lang: SupportedLanguage = activeLanguage
+): WorkoutSessionDictionary {
+  return WORKOUT_SESSION_TRANSLATIONS[lang] || WORKOUT_SESSION_TRANSLATIONS.en;
 }
 
 export function fmt(template: string, params: Record<string, string | number>): string {

@@ -2,7 +2,9 @@
  * VertiCam - Motore di calcolo biomeccanico del salto verticale & autoregolazione
  */
 
-export const GRAVITY_G = 9.81; // Accelerazione di gravità in m/s²
+import { getLanguage, getWorkoutCoreCopy, SupportedLanguage } from '../services/i18n';
+
+export const GRAVITY_G = 9.81; // Gravity acceleration in m/s²
 
 /**
  * Calcola l'altezza dell'elevazione (in centimetri) dal tempo di volo in secondi.
@@ -49,39 +51,43 @@ export function calculateAttackReach(standingReachCm: number, jumpHeightCm: numb
 /**
  * Livelli benchmark per i pallavolisti in Italia (SuperLega, Serie A2/B, FIPAV regionale e amatori).
  */
-export function getJumpBenchmark(jumpHeightCm: number): {
+export function getJumpBenchmark(
+  jumpHeightCm: number,
+  lang: SupportedLanguage = getLanguage()
+): {
   levelLabel: string;
   category: 'beginner' | 'intermediate' | 'advanced' | 'elite';
   color: string;
   percentileText: string;
 } {
+  const b = getWorkoutCoreCopy(lang).benchmarks;
   if (jumpHeightCm >= 75) {
     return {
-      levelLabel: 'Livello SuperLega / Nazionale Italiana 🇮🇹',
+      levelLabel: b.eliteLabel,
       category: 'elite',
-      color: '#10B981', // Verde
-      percentileText: 'Top 5% dei pallavolisti. Potenza pliometrica d\'élite!',
+      color: '#10B981',
+      percentileText: b.eliteText,
     };
   } else if (jumpHeightCm >= 62) {
     return {
-      levelLabel: 'Livello Campionato Nazionale (Serie A2 / Serie B FIPAV)',
+      levelLabel: b.advancedLabel,
       category: 'advanced',
-      color: '#F59E0B', // Ambra
-      percentileText: 'Livello eccellente! Ottimo potenziale per schiacciare sopra il muro.',
+      color: '#F59E0B',
+      percentileText: b.advancedText,
     };
   } else if (jumpHeightCm >= 50) {
     return {
-      levelLabel: 'Livello Intermedio (Serie C / D / Giovanili)',
+      levelLabel: b.intermediateLabel,
       category: 'intermediate',
-      color: '#38BDF8', // Celeste
-      percentileText: 'Buona base di partenza. Con il programma di 8 settimane puoi superare i 60+ cm.',
+      color: '#38BDF8',
+      percentileText: b.intermediateText,
     };
   } else {
     return {
-      levelLabel: 'Livello Base / Principiante',
+      levelLabel: b.beginnerLabel,
       category: 'beginner',
-      color: '#94A3B8', // Grigio
-      percentileText: 'Grande potenziale di adattamento! Rapido incremento dei primi centimetri.',
+      color: '#94A3B8',
+      percentileText: b.beginnerText,
     };
   }
 }

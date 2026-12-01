@@ -39,7 +39,7 @@ import {
   InspectedExerciseInfo,
 } from '../components/ExerciseTutorialCard';
 import { getExerciseGuide } from '../data/exerciseGuides';
-import { getFlowsCopy } from '../services/i18n';
+import { fmt, getFlowsCopy, getWorkoutSessionCopy } from '../services/i18n';
 import {
   calculateRealtimeOplAdjustment,
   CatalogExercise,
@@ -130,7 +130,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     language,
   } = useApp();
   const copy = getFlowsCopy(language).workout;
-  const isPt = language === 'pt';
+  const sCopy = getWorkoutSessionCopy(language);
 
   // Restaura rascunho se o navegador/celular recarregou a aba ao abrir a câmera (validade 2h)
   const initialDraft = React.useMemo(() => loadWorkoutDraft(), []);
@@ -394,9 +394,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               suggestedLoadKg: generated.prescribedOplKg + 2,
               deltaKg: 2,
               measuredHeightCm: 23.4,
-              message: isPt
-                ? `Carga leve (23.4 cm)! Suba +2 kg (para ${generated.prescribedOplKg + 2} kg) na próxima série.`
-                : `Load too light (23.4 cm)! Add +2 kg (to ${generated.prescribedOplKg + 2} kg) next set.`,
+              message: fmt(sCopy.previewLoadTooLight, {
+                kg: generated.prescribedOplKg + 2,
+              }),
             }
           : null
       );
@@ -841,18 +841,18 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   const equipmentOptions: { id: 'barbell' | 'dumbbells' | 'homemade'; label: string; sub: string }[] = [
     {
       id: 'barbell',
-      label: isPt ? 'Barra' : 'Barbell',
-      sub: isPt ? 'Livre ou Smith' : 'Free bar or Smith',
+      label: sCopy.equipBarbell,
+      sub: sCopy.equipBarbellSub,
     },
     {
       id: 'dumbbells',
-      label: isPt ? 'Halteres' : 'Dumbbells',
-      sub: isPt ? 'Par de halteres' : 'Pair of dumbbells',
+      label: sCopy.equipDumbbells,
+      sub: sCopy.equipDumbbellsSub,
     },
     {
       id: 'homemade',
-      label: isPt ? 'Pesos Caseiros' : 'Home Weights',
-      sub: isPt ? 'Mochila ou garrafas' : 'Backpack or bottles',
+      label: sCopy.equipHomemade,
+      sub: sCopy.equipHomemadeSub,
     },
   ];
 
@@ -862,27 +862,21 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       ? {
           color: '#059669',
           textColor: '#34D399',
-          headline: isPt ? 'Tendão pronto' : 'Tendon cleared',
-          desc: isPt
-            ? 'Treino completo liberado'
-            : 'Full session unlocked',
+          headline: sCopy.painClearedTitle,
+          desc: sCopy.painClearedDesc,
         }
       : kneePain <= 6
       ? {
           color: '#D97706',
           textColor: '#FBBF24',
-          headline: isPt ? 'Ajuste protetor' : 'Protective trim',
-          desc: isPt
-            ? 'Sem alto impacto · -1 série OPL + Wall Sit'
-            : 'No high impact · -1 OPL set + Wall Sit',
+          headline: sCopy.painCautionTitle,
+          desc: sCopy.painCautionDesc,
         }
       : {
           color: '#E61E2A',
           textColor: '#F87171',
-          headline: isPt ? 'Saltos pausados' : 'Jumps paused',
-          desc: isPt
-            ? 'Sessão analgésica: mobilidade + Wall Sit 4×45s'
-            : 'Analgesic session: mobility + 4×45s Wall Sit',
+          headline: sCopy.painBlockedTitle,
+          desc: sCopy.painBlockedDesc,
         };
 
   const intakeStepNum =
@@ -907,32 +901,18 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           </View>
           <Text style={styles.topBarTitle} numberOfLines={1}>
             {step === 'pre_setup' || step === 'readiness_check'
-              ? isPt
-                ? 'Preparação do Treino'
-                : 'Session Setup'
+              ? sCopy.topTitleSetup
               : step === 'neural_activation'
-              ? isPt
-                ? 'Ativação Neural'
-                : 'Neural Activation'
+              ? sCopy.topTitleActivation
               : step === 'plan_overview'
-              ? isPt
-                ? 'Prescrição do Dia'
-                : 'Daily Prescription'
+              ? sCopy.topTitlePrescription
               : step === 'opl_sets' || step === 'rest_adjust'
-              ? isPt
-                ? 'Bloco Principal OPL'
-                : 'Main OPL Block'
+              ? sCopy.topTitleOpl
               : step === 'complement_block'
-              ? isPt
-                ? 'Bloco Complementar'
-                : 'Complement Block'
+              ? sCopy.topTitleComplement
               : step === 'summary'
-              ? isPt
-                ? 'Treino Concluído'
-                : 'Workout Complete'
-              : isPt
-              ? 'Sessão de Treino'
-              : 'Training Session'}
+              ? sCopy.topTitleSummary
+              : sCopy.topTitleSession}
           </Text>
         </View>
 
@@ -969,24 +949,16 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           </View>
           <View style={styles.stepperLabelsRow}>
             <Text style={styles.stepperMetaText}>
-              {isPt ? `ETAPA ${intakeStepNum} DE 4` : `STEP ${intakeStepNum} OF 4`}
+              {fmt(sCopy.stepOf4, { step: intakeStepNum })}
             </Text>
             <Text style={styles.stepperStageText}>
               {intakeStepNum === 1
-                ? isPt
-                  ? 'Equipamento & Tendão'
-                  : 'Gear & Tendon'
+                ? sCopy.stage1
                 : intakeStepNum === 2
-                ? isPt
-                  ? 'Ativação Neural'
-                  : 'Neural Activation'
+                ? sCopy.stage2
                 : intakeStepNum === 3
-                ? isPt
-                  ? 'Check Neural CMJ'
-                  : 'Neural CMJ Check'
-                : isPt
-                ? 'Prescrição do Dia'
-                : 'Daily Prescription'}
+                ? sCopy.stage3
+                : sCopy.stage4}
             </Text>
           </View>
         </View>
@@ -1001,18 +973,14 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <View style={styles.appleWarnStrip}>
               <AlertTriangle size={14} color="#FBBF24" />
               <Text style={styles.appleWarnText}>
-                {isPt
-                  ? `Último treino há ${hoursSinceLastSession}h (ideal ≥ 48h de recuperação).`
-                  : `Last session ${hoursSinceLastSession}h ago (ideal ≥ 48h recovery).`}
+                {fmt(sCopy.warnUnder48h, { hours: hoursSinceLastSession ?? 0 })}
               </Text>
             </View>
           )}
 
           {/* SEÇÃO 1: EQUIPAMENTO (iOS Inset Grouped List) */}
           <View style={styles.appleSectionGroup}>
-            <Text style={styles.appleSectionHeader}>
-              {isPt ? 'EQUIPAMENTO' : 'EQUIPMENT'}
-            </Text>
+            <Text style={styles.appleSectionHeader}>{sCopy.sectionEquipment}</Text>
 
             <View style={styles.appleGroupedCard}>
               {equipmentOptions.map((opt, idx) => {
@@ -1080,7 +1048,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           {/* SEÇÃO 2: DOR NO JOELHO (iOS Health Card + Trilho Contínuo 0–10) */}
           <View style={styles.appleSectionGroup}>
             <Text style={styles.appleSectionHeader}>
-              {isPt ? 'JOELHO & TENDÃO' : 'KNEE & TENDON'}
+              {sCopy.sectionKneeTendon}
             </Text>
 
             <View style={styles.appleKneeCard}>
@@ -1131,7 +1099,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
               <View style={styles.applePainLegendRow}>
                 <Text style={[styles.applePainLegend, kneePain <= 3 && { color: '#34D399' }]}>
-                  {isPt ? '0–3 Sem dor' : '0–3 Pain-free'}
+                  {sCopy.painLegend03}
                 </Text>
                 <Text
                   style={[
@@ -1139,10 +1107,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     kneePain >= 4 && kneePain <= 6 && { color: '#FBBF24' },
                   ]}
                 >
-                  {isPt ? '4–6 Moderada' : '4–6 Moderate'}
+                  {sCopy.painLegend46}
                 </Text>
                 <Text style={[styles.applePainLegend, kneePain >= 7 && { color: '#F87171' }]}>
-                  {isPt ? '7–10 Bloqueio' : '7–10 Locked'}
+                  {sCopy.painLegend710}
                 </Text>
               </View>
             </View>
@@ -1158,16 +1126,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           >
             <Text style={styles.primaryCtaText}>
               {isUnder48hRest && !rest48hConfirmed
-                ? isPt
-                  ? 'CONTINUAR MESMO ASSIM'
-                  : 'CONTINUE ANYWAY'
+                ? sCopy.ctaContinueAnyway
                 : kneePain >= 7
-                ? isPt
-                  ? 'GERAR SESSÃO PROTETORA'
-                  : 'GENERATE PROTECTIVE SESSION'
-                : isPt
-                ? 'CONTINUAR PARA ATIVAÇÃO'
-                : 'CONTINUE TO ACTIVATION'}
+                ? sCopy.ctaGenerateProtective
+                : sCopy.ctaContinueActivation}
             </Text>
             {kneePain >= 7 ? (
               <ShieldCheck size={16} color="#FFFFFF" strokeWidth={2.4} />
@@ -1199,18 +1161,18 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             key: 'ankle',
             indexLabel: '01/03',
             slug: 'ankle_mobility',
-            shortTitle: isPt ? 'Tornozelo' : 'Ankle',
-            title: isPt ? 'Mobilidade de Tornozelo' : 'Ankle Mobility',
-            rx: isPt ? '1×10 / lado' : '1×10 / side',
+            shortTitle: sCopy.actAnkleShort,
+            title: sCopy.actAnkleTitle,
+            rx: sCopy.actAnkleRx,
             done: activationMobilityDone,
           },
           {
             key: 'hip',
             indexLabel: '02/03',
             slug: 'hip_mobility',
-            shortTitle: isPt ? 'Quadril' : 'Hip',
-            title: isPt ? 'Quadril 90/90' : '90/90 Hip Switch',
-            rx: isPt ? '1×10 trocas' : '1×10 reps',
+            shortTitle: sCopy.actHipShort,
+            title: sCopy.actHipTitle,
+            rx: sCopy.actHipRx,
             done: activationHipDone,
           },
           {
@@ -1218,15 +1180,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             indexLabel: '03/03',
             slug: 'submax_cmj_priming',
             shortTitle: 'CMJ 75%',
-            title: isPt ? 'Saltos CMJ Submáximos' : 'Submax CMJ Priming',
+            title: sCopy.actSubmaxTitle,
             rx: kneePain >= 4 ? '1×4 · 70%' : '2×4 · 75%',
             restSec: kneePain >= 4 ? undefined : 45,
-            restLabel:
-              kneePain >= 4
-                ? undefined
-                : isPt
-                ? '45s entre séries'
-                : '45s between sets',
+            restLabel: kneePain >= 4 ? undefined : sCopy.actRestBetweenSets,
             done: activationSubmaxDone,
             videoUrl: getCatalogVideoUrl('submax_cmj_priming'),
           },
@@ -1334,13 +1291,11 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       />
                       <View style={{ gap: 1 }}>
                         <Text style={styles.activationRestKicker}>
-                          {isPt ? 'INTERVALO' : 'REST INTERVAL'}
+                          {sCopy.restIntervalKicker}
                         </Text>
                         <Text style={styles.activationRestSub}>
                           {isTimerActiveForItem
-                            ? isPt
-                              ? `Descansando · ${formatClock(activationRestSec)}`
-                              : `Resting · ${formatClock(activationRestSec)}`
+                            ? fmt(sCopy.restingClock, { clock: formatClock(activationRestSec) })
                             : activeItem.restLabel}
                         </Text>
                       </View>
@@ -1371,13 +1326,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                           isTimerActiveForItem && { color: '#34D399' },
                         ]}
                       >
-                        {isTimerActiveForItem
-                          ? isPt
-                            ? 'Zerar'
-                            : 'Reset'
-                          : isPt
-                          ? 'Iniciar'
-                          : 'Start'}
+                        {isTimerActiveForItem ? sCopy.resetBtn : sCopy.startBtn}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1403,16 +1352,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     ]}
                   >
                     {activeItem.done
-                      ? isPt
-                        ? 'Concluído'
-                        : 'Completed'
+                      ? sCopy.completedBtn
                       : activeItem.key === 'submax'
-                      ? isPt
-                        ? 'Marcar concluído'
-                        : 'Mark completed'
-                      : isPt
-                      ? 'Concluir e próximo'
-                      : 'Complete & next'}
+                      ? sCopy.markCompletedBtn
+                      : sCopy.completeAndNextBtn}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1432,12 +1375,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             >
               <Text style={styles.primaryCtaText}>
                 {allWarmupDone
-                  ? isPt
-                    ? 'IR PARA CHECK NEURAL'
-                    : 'START NEURAL CHECK'
-                  : isPt
-                  ? 'AQUECIDO — CHECK NEURAL'
-                  : 'WARMED UP — NEURAL CHECK'}
+                  ? sCopy.ctaStartNeuralCheck
+                  : sCopy.ctaWarmedUpNeuralCheck}
               </Text>
               <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
             </TouchableOpacity>
@@ -1448,9 +1387,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               activeOpacity={0.75}
             >
               <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
-              <Text style={styles.backStepBtnText}>
-                {isPt ? 'Equipamento e joelho' : 'Gear & knee check'}
-              </Text>
+              <Text style={styles.backStepBtnText}>{sCopy.backGearKnee}</Text>
             </TouchableOpacity>
           </ScrollView>
         );
@@ -1481,9 +1418,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             activeOpacity={0.75}
           >
             <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
-            <Text style={styles.backStepBtnText}>
-              {isPt ? 'Ativação neural' : 'Neural activation'}
-            </Text>
+            <Text style={styles.backStepBtnText}>{sCopy.backActivation}</Text>
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -1506,16 +1441,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             : '#E61E2A';
         const zoneTitle =
           plan.readinessZone === 'GREEN'
-            ? isPt
-              ? 'Prontidão ótima'
-              : 'Optimal readiness'
+            ? sCopy.zoneGreenTitle
             : plan.readinessZone === 'YELLOW'
-            ? isPt
-              ? 'Fadiga leve · Volume reduzido'
-              : 'Mild fatigue · Reduced volume'
-            : isPt
-            ? 'Fadiga alta · Recuperação'
-            : 'High fatigue · Recovery';
+            ? sCopy.zoneYellowTitle
+            : sCopy.zoneRedTitle;
 
         const lineupItems: Array<{
           key: string;
@@ -1532,25 +1461,19 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           const oplGuide = plan.blocks.oplMain.guideSlug || plan.blocks.oplMain.exercise.slug;
           const isPauseVariant = oplGuide !== plan.blocks.oplMain.exercise.slug;
           const targetCm = plan.oplTargetHeightCm || 20;
-          const modeTag = plan.oplExecutionTag || (isPt ? 'PAUSA 2S · 90°' : '2S PAUSE · 90°');
+          const modeTag = plan.oplExecutionTag || '2S · 90°';
           lineupItems.push({
             key: 'opl',
             slug: oplGuide,
             demoVideoUrl: isPauseVariant ? undefined : plan.blocks.oplMain.exercise.demoVideoUrl,
             roleLabel: plan.foundationMode
-              ? isPt
-                ? 'NÚCLEO FUNDAÇÃO'
-                : 'FOUNDATION CORE'
-              : `${isPt ? 'NÚCLEO OPL' : 'OPL CORE'} · ${modeTag}`,
+              ? sCopy.roleFoundation
+              : `${sCopy.roleOplCore} · ${modeTag}`,
             roleColor: '#EF4444',
             name: plan.blocks.oplMain.name,
             subtitle: plan.foundationMode
-              ? `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${
-                  isPt ? `Alvo ~${targetCm} cm` : `~${targetCm} cm target`
-                }`
-              : `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${currentLoadKg} kg · ${
-                  isPt ? `Alvo ~${targetCm} cm` : `~${targetCm} cm`
-                }`,
+              ? `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${fmt(sCopy.targetCm, { cm: targetCm })}`
+              : `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} · ${currentLoadKg} kg · ${fmt(sCopy.targetCm, { cm: targetCm })}`,
             rxLabel: `${plan.blocks.oplMain.sets}×${plan.blocks.oplMain.reps} • ${
               currentLoadKg > 0 ? `${currentLoadKg} kg` : '0 kg'
             } • ${formatClock(plan.blocks.oplMain.restSec)}`,
@@ -1562,12 +1485,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             key: 'eur',
             slug: plan.blocks.eurComplement.exercise.slug,
             demoVideoUrl: plan.blocks.eurComplement.exercise.demoVideoUrl,
-            roleLabel: isPt ? 'COMPLEMENTO' : 'COMPLEMENT',
+            roleLabel: sCopy.roleComplement,
             roleColor: '#8E8E93',
             name: plan.blocks.eurComplement.name,
             subtitle: `${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} · ${formatClock(
               plan.blocks.eurComplement.restSec
-            )} ${isPt ? 'descanso' : 'rest'}`,
+            )} ${sCopy.restWord}`,
             rxLabel: `${plan.blocks.eurComplement.sets}×${plan.blocks.eurComplement.reps} • ${formatClock(
               plan.blocks.eurComplement.restSec
             )}`,
@@ -1579,12 +1502,12 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             key: 'iso',
             slug: plan.blocks.kneeIsometric.exercise.slug,
             demoVideoUrl: plan.blocks.kneeIsometric.exercise.demoVideoUrl,
-            roleLabel: isPt ? 'PROTEÇÃO PATELAR' : 'TENDON SHIELD',
+            roleLabel: sCopy.roleTendonShield,
             roleColor: '#34D399',
             name: plan.blocks.kneeIsometric.name,
             subtitle: `${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s · ${formatClock(
               plan.blocks.kneeIsometric.restSec
-            )} ${isPt ? 'descanso' : 'rest'}`,
+            )} ${sCopy.restWord}`,
             rxLabel: `${plan.blocks.kneeIsometric.sets}×${plan.blocks.kneeIsometric.reps}s • ${formatClock(
               plan.blocks.kneeIsometric.restSec
             )}`,
@@ -1593,10 +1516,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
         return (
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* SEÇÃO 1: PRONTIDÃO NEURAL (Apple Health Summary Card) */}
             <View style={styles.appleSectionGroup}>
               <Text style={styles.appleSectionHeader}>
-                {isPt ? 'PRONTIDÃO NEURAL' : 'NEURAL READINESS'}
+                {sCopy.sectionNeuralReadiness}
               </Text>
               <View style={styles.appleGroupedCard}>
                 <View style={styles.appleReadinessBody}>
@@ -1650,12 +1572,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         numberOfLines={1}
                       >
                         {plan.kneeStatus === 'blocked'
-                          ? isPt
-                            ? 'Saltos pausados · Sessão isométrica protetora'
-                            : 'Jumps paused · Protective isometric session'
-                          : isPt
-                          ? 'Proteção patelar · -1 série OPL + Wall Sit'
-                          : 'Tendon shield · -1 OPL set + Wall Sit'}
+                          ? sCopy.footnoteJumpsPaused
+                          : sCopy.footnoteTendonShield}
                       </Text>
                     </View>
                   </>
@@ -1663,14 +1581,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               </View>
             </View>
 
-            {/* SEÇÃO 2: ROTEIRO DE HOJE (Apple Inset Grouped Playlist) */}
             <View style={styles.appleSectionGroup}>
               <View style={styles.appleSectionHeaderRow}>
                 <Text style={styles.appleSectionHeader}>
-                  {isPt ? 'ROTEIRO DE HOJE' : 'TODAY’S LINEUP'}
+                  {sCopy.sectionLineup}
                 </Text>
                 <Text style={styles.appleSectionRightHint}>
-                  {isPt ? 'Toque para ver 3D' : 'Tap for 3D'}
+                  {sCopy.tapFor3d}
                 </Text>
               </View>
 
@@ -1720,9 +1637,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 <View style={styles.appleSectionFooterRow}>
                   <Check size={12} color="#34D399" strokeWidth={3} />
                   <Text style={styles.appleSectionFooterText} numberOfLines={1}>
-                    {isPt
-                      ? 'Ativação concluída · Tornozelo, Quadril e CMJ'
-                      : 'Activation complete · Ankle, Hip & CMJ'}
+                    {sCopy.activationDoneFooter}
                   </Text>
                 </View>
               )}
@@ -1744,12 +1659,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               <Zap size={16} color="#FFFFFF" fill="#FFFFFF" />
               <Text style={styles.primaryCtaText} numberOfLines={1}>
                 {plan.blocks.oplMain
-                  ? isPt
-                    ? 'INICIAR SÉRIE 1'
-                    : 'START SET 1'
-                  : isPt
-                  ? 'INICIAR SESSÃO PROTETORA'
-                  : 'START PROTECTIVE SESSION'}
+                  ? sCopy.ctaStartSet1
+                  : sCopy.ctaStartProtective}
               </Text>
             </TouchableOpacity>
 
@@ -1762,13 +1673,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             >
               <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
               <Text style={styles.backStepBtnText}>
-                {kneePain >= 7
-                  ? isPt
-                    ? 'Equipamento e joelho'
-                    : 'Gear & knee check'
-                  : isPt
-                  ? 'Voltar para Check Neural'
-                  : 'Back to Neural Check'}
+                {kneePain >= 7 ? sCopy.backGearKnee : sCopy.backNeuralCheck}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -1838,20 +1743,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
             <Text style={styles.backStepBtnText}>
               {currentSet > 1
-                ? isPt
-                  ? `Voltar para Série ${currentSet - 1}`
-                  : `Back to Set ${currentSet - 1}`
-                : isPt
-                ? 'Prescrição do Dia'
-                : 'Daily Prescription'}
+                ? fmt(sCopy.backToSet, { set: currentSet - 1 })
+                : sCopy.topTitlePrescription}
             </Text>
           </TouchableOpacity>
         </ScrollView>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════
-          PASSO 3.5: DESCANSO NEURAL + CONTRASTE PAPE + AUTO-AJUSTE (APPLE iOS)
-      ══════════════════════════════════════════════════════════════ */}
       {step === 'rest_adjust' && plan?.blocks.oplMain && (() => {
         const totalRest = Math.max(1, plan.blocks.oplMain.restSec || 150);
         const pctRestElapsed = Math.max(
@@ -1870,10 +1768,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
         return (
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            {/* SEÇÃO 1: DESCANSO NEURAL (Apple Timer Card) */}
             <View style={styles.appleSectionGroup}>
               <Text style={styles.appleSectionHeader}>
-                {isPt ? 'DESCANSO NEURAL' : 'NEURAL REST'}
+                {sCopy.sectionNeuralRest}
               </Text>
               <View style={styles.appleGroupedCard}>
                 <View style={styles.appleRestHero}>
@@ -1887,12 +1784,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   </Text>
                   <Text style={styles.appleRowSub}>
                     {restFinished
-                      ? isPt
-                        ? 'Descanso concluído · Pronto para a próxima série'
-                        : 'Rest complete · Ready for next set'
-                      : isPt
-                      ? 'Recupere o sistema nervoso central antes de saltar'
-                      : 'Let your central nervous system recharge fully'}
+                      ? sCopy.restCompleteMsg
+                      : sCopy.restRechargingMsg}
                   </Text>
                   <View style={styles.appleReadinessTrack}>
                     <View
@@ -1927,9 +1820,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 >
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Text style={styles.appleRowTitle} numberOfLines={1}>
-                      {isPt
-                        ? `Próxima: Série ${currentSet + 1} de ${plan.blocks.oplMain.sets}`
-                        : `Next: Set ${currentSet + 1} of ${plan.blocks.oplMain.sets}`}
+                      {fmt(sCopy.nextSetOf, {
+                        next: currentSet + 1,
+                        total: plan.blocks.oplMain.sets,
+                      })}
                     </Text>
                     <Text style={styles.appleRowSub} numberOfLines={1}>
                       {plan.blocks.oplMain.name}
@@ -1937,7 +1831,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   </View>
                   <View style={styles.appleInlineLink}>
                     <Text style={styles.appleInlineLinkText}>
-                      {isPt ? 'Ver 3D' : '3D Demo'}
+                      {sCopy.view3d}
                     </Text>
                     <ChevronRight size={15} color="#71717A" />
                   </View>
@@ -1945,11 +1839,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               </View>
             </View>
 
-            {/* CONTRASTE PAPE OPCIONAL (Apple Grouped Row) */}
             {plan.contrastPairActive && (
               <View style={styles.appleSectionGroup}>
                 <Text style={styles.appleSectionHeader}>
-                  {isPt ? 'CONTRASTE PAPE' : 'PAPE CONTRAST'}
+                  {sCopy.sectionPape}
                 </Text>
                 <View style={styles.appleGroupedCard}>
                   <View style={styles.appleEquipRow}>
@@ -1958,12 +1851,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     </View>
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={styles.appleRowTitle}>
-                        {isPt ? '2 Saltos CMJ livres agora' : '2 Max Free CMJ Jumps Now'}
+                        {sCopy.papeTitle}
                       </Text>
                       <Text style={styles.appleRowSub}>
-                        {isPt
-                          ? 'Aproveite a potenciação neural e complete o descanso'
-                          : 'Ride post-OPL potentiation, then finish resting'}
+                        {sCopy.papeSub}
                       </Text>
                     </View>
                   </View>
@@ -1971,11 +1862,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               </View>
             )}
 
-            {/* SEÇÃO 2: CONTROLE DE CARGA EM TEMPO REAL (Apple Health Card) */}
             {pendingAdjustment && (
               <View style={styles.appleSectionGroup}>
                 <Text style={styles.appleSectionHeader}>
-                  {isPt ? 'CONTROLE DE CARGA OPL' : 'REAL-TIME OPL LOAD'}
+                  {sCopy.sectionRealtimeOpl}
                 </Text>
                 <View style={styles.appleGroupedCard}>
                   <View style={styles.appleReadinessBody}>
@@ -1983,21 +1873,15 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                         <Text style={[styles.appleKneeStatus, { color: adjAccent }]} numberOfLines={1}>
                           {pendingAdjustment.deltaKg > 0
-                            ? isPt
-                              ? 'Subir carga'
-                              : 'Increase load'
+                            ? sCopy.increaseLoad
                             : pendingAdjustment.deltaKg < 0
-                            ? isPt
-                              ? 'Reduzir carga'
-                              : 'Reduce load'
-                            : isPt
-                            ? 'Carga na zona ótima'
-                            : 'Optimal load zone'}
+                            ? sCopy.reduceLoad
+                            : sCopy.optimalLoadZone}
                         </Text>
                         <Text style={styles.appleRowSub} numberOfLines={1}>
-                          {isPt
-                            ? `Salto medido: ${pendingAdjustment.measuredHeightCm.toFixed(1)} cm`
-                            : `Measured jump: ${pendingAdjustment.measuredHeightCm.toFixed(1)} cm`}
+                          {fmt(sCopy.measuredJump, {
+                            cm: pendingAdjustment.measuredHeightCm.toFixed(1),
+                          })}
                         </Text>
                       </View>
                       <View style={styles.appleScoreWrap}>
@@ -2029,7 +1913,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               </View>
             )}
 
-            {/* CTAs FINAIS (Padrão Apple) */}
             {hasLoadChange && pendingAdjustment ? (
               <View style={{ gap: 10 }}>
                 <TouchableOpacity
@@ -2039,9 +1922,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   activeOpacity={0.88}
                 >
                   <Text style={styles.primaryCtaText}>
-                    {isPt
-                      ? `AJUSTAR PARA ${pendingAdjustment.suggestedLoadKg} KG E IR`
-                      : `ADJUST TO ${pendingAdjustment.suggestedLoadKg} KG`}
+                    {fmt(sCopy.ctaAdjustToKg, { kg: pendingAdjustment.suggestedLoadKg })}
                   </Text>
                   <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
                 </TouchableOpacity>
@@ -2052,7 +1933,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   activeOpacity={0.75}
                 >
                   <Text style={styles.secondaryBtnText}>
-                    {isPt ? `Manter ${currentLoadKg} kg` : `Keep ${currentLoadKg} kg`}
+                    {fmt(sCopy.keepKgBtn, { kg: currentLoadKg })}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -2064,9 +1945,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 activeOpacity={0.88}
               >
                 <Text style={styles.primaryCtaText}>
-                  {isPt
-                    ? `INICIAR SÉRIE ${currentSet + 1} (${currentLoadKg} KG)`
-                    : `START SET ${currentSet + 1} (${currentLoadKg} KG)`}
+                  {fmt(sCopy.ctaStartNextSetKg, {
+                    set: currentSet + 1,
+                    kg: currentLoadKg,
+                  })}
                 </Text>
                 <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
@@ -2084,7 +1966,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             >
               <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
               <Text style={styles.backStepBtnText}>
-                {isPt ? `Voltar para Série ${currentSet}` : `Back to Set ${currentSet}`}
+                {fmt(sCopy.backToSet, { set: currentSet })}
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -2101,7 +1983,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <View style={styles.heroMediaCard}>
               <ExerciseMediaHero
                 slug="ankle_mobility"
-                tag={isPt ? 'MOBILIDADE SEM IMPACTO' : 'ZERO-IMPACT MOBILITY'}
+                tag={sCopy.zeroImpactMobilityTag}
                 tagAccent="emerald"
                 height={180}
                 language={language}
@@ -2109,7 +1991,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               <View style={styles.heroMediaBody}>
                 <View style={styles.heroTitleRow}>
                   <Text style={styles.heroExerciseTitle}>
-                    {isPt ? 'Mobilidade Tornozelo + Quadril' : 'Ankle + Hip Mobility'}
+                    {sCopy.ankleHipMobilityTitle}
                   </Text>
                   <Text style={styles.heroExerciseRx}>1×10</Text>
                 </View>
@@ -2127,19 +2009,14 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     ]}
                   >
                     {activationMobilityDone
-                      ? isPt
-                        ? 'Concluída'
-                        : 'Completed'
-                      : isPt
-                      ? 'Concluir mobilidade'
-                      : 'Complete mobility'}
+                      ? sCopy.completedBtn
+                      : sCopy.completeMobilityBtn}
                   </Text>
                 </TouchableOpacity>
               </View>
             </View>
           )}
 
-          {/* ── COMPLEMENTO EUR FULL-BLEED ── */}
           {plan.blocks.eurComplement && (() => {
             const comp = plan.blocks.eurComplement;
             const compGuide = getExerciseGuide(comp.exercise.slug, language);
@@ -2169,33 +2046,25 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     </Text>
                   </View>
 
-                  {/* Strip Apple Health 3 colunas: Séries | Repetições | Descanso */}
                   <View style={styles.compMetricsStrip}>
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'SÉRIES' : 'SETS'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.setsLabel}</Text>
                       <Text style={styles.compMetricVal}>{comp.sets}</Text>
                     </View>
                     <View style={styles.compMetricSep} />
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'REPETIÇÕES' : 'REPS'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.repsLabel}</Text>
                       <Text style={styles.compMetricVal}>{comp.reps}</Text>
                     </View>
                     <View style={styles.compMetricSep} />
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'DESCANSO' : 'REST'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.restLabel}</Text>
                       <Text style={styles.compMetricVal}>
                         {formatClock(comp.restSec)}
                       </Text>
                     </View>
                   </View>
 
-                  {/* Barra minimalista segmentada de séries */}
                   <View style={styles.segBarRow}>
                     {Array.from({ length: comp.sets }).map((_, idx) => {
                       const done = idx < complementSetsDone;
@@ -2213,14 +2082,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     })}
                   </View>
 
-                  {/* Toggle discreto de dicas (fechado por padrão → zero poluição) */}
                   <TouchableOpacity
                     style={styles.minimalCueToggle}
                     onPress={() => setShowCompSteps((prev) => !prev)}
                     activeOpacity={0.75}
                   >
                     <Text style={styles.minimalCueToggleText}>
-                      {isPt ? 'Dicas de execução' : 'Execution cues'}
+                      {sCopy.executionCues}
                     </Text>
                     {showCompSteps ? (
                       <ChevronUp size={14} color="#71717A" />
@@ -2237,15 +2105,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     <View style={[styles.heroStepBtn, styles.doneBtnActive]}>
                       <Check size={14} color="#34D399" strokeWidth={3} />
                       <Text style={[styles.heroStepBtnText, { color: '#34D399' }]}>
-                        {isPt ? 'Bloco concluído' : 'Completed'}
+                        {sCopy.blockCompleted}
                       </Text>
                     </View>
                   ) : complementRestSec > 0 ? (
                     <View style={styles.cleanTimerBar}>
                       <View style={styles.cleanTimerLeft}>
-                        <Text style={styles.cleanTimerLabel}>
-                          {isPt ? 'DESCANSO' : 'REST'}
-                        </Text>
+                        <Text style={styles.cleanTimerLabel}>{sCopy.restLabel}</Text>
                         <Text style={styles.cleanTimerDigits}>
                           {formatClock(complementRestSec)}
                         </Text>
@@ -2255,9 +2121,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         onPress={() => setComplementRestSec(0)}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.cleanSkipPillText}>
-                          {isPt ? 'Pular →' : 'Skip →'}
-                        </Text>
+                        <Text style={styles.cleanSkipPillText}>{sCopy.skipArrow}</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -2269,12 +2133,11 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
                       <Text style={styles.setActionBtnText}>
                         {comp.sets === 1
-                          ? isPt
-                            ? `CONCLUIR (${comp.reps} REPS)`
-                            : `COMPLETE (${comp.reps} REPS)`
-                          : isPt
-                          ? `CONCLUIR SÉRIE ${complementSetsDone + 1}/${comp.sets}`
-                          : `COMPLETE SET ${complementSetsDone + 1}/${comp.sets}`}
+                          ? fmt(sCopy.completeSingleSet, { reps: comp.reps })
+                          : fmt(sCopy.completeSetOf, {
+                              curr: complementSetsDone + 1,
+                              total: comp.sets,
+                            })}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -2290,9 +2153,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       activeOpacity={0.75}
                     >
                       <RotateCcw size={11} color="#71717A" strokeWidth={2.2} />
-                      <Text style={styles.undoSetText}>
-                        {isPt ? 'Desfazer última série' : 'Undo last set'}
-                      </Text>
+                      <Text style={styles.undoSetText}>{sCopy.undoLastSet}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -2300,7 +2161,6 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             );
           })()}
 
-          {/* ── PROTEÇÃO PATELAR (WALL SIT 60°) FULL-BLEED + CRONÔMETRO 45S ── */}
           {plan.blocks.kneeIsometric && (() => {
             const iso = plan.blocks.kneeIsometric;
             const isoGuide = getExerciseGuide(iso.exercise.slug, language);
@@ -2315,7 +2175,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 <ExerciseMediaHero
                   slug={iso.exercise.slug}
                   demoVideoUrl={iso.exercise.demoVideoUrl}
-                  tag={`${isPt ? 'TENDÃO' : 'TENDON'} • ${isoGuide.focusTag}`}
+                  tag={`${sCopy.tendonPrefix} • ${isoGuide.focusTag}`}
                   tagAccent="emerald"
                   height={186}
                   language={language}
@@ -2336,33 +2196,25 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     </Text>
                   </View>
 
-                  {/* Strip Apple Health 3 colunas: Séries | Tempo | Descanso */}
                   <View style={styles.compMetricsStrip}>
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'SÉRIES' : 'SETS'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.setsLabel}</Text>
                       <Text style={styles.compMetricVal}>{iso.sets}</Text>
                     </View>
                     <View style={styles.compMetricSep} />
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'TEMPO' : 'HOLD'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.holdLabel}</Text>
                       <Text style={styles.compMetricVal}>{`${iso.reps}s`}</Text>
                     </View>
                     <View style={styles.compMetricSep} />
                     <View style={styles.compMetricCol}>
-                      <Text style={styles.compMetricLabel}>
-                        {isPt ? 'DESCANSO' : 'REST'}
-                      </Text>
+                      <Text style={styles.compMetricLabel}>{sCopy.restLabel}</Text>
                       <Text style={styles.compMetricVal}>
                         {formatClock(iso.restSec)}
                       </Text>
                     </View>
                   </View>
 
-                  {/* Barra minimalista segmentada de séries */}
                   <View style={styles.segBarRow}>
                     {Array.from({ length: iso.sets }).map((_, idx) => {
                       const done = idx < isometricSetsDone;
@@ -2386,7 +2238,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     activeOpacity={0.75}
                   >
                     <Text style={styles.minimalCueToggleText}>
-                      {isPt ? 'Dicas de execução' : 'Execution cues'}
+                      {sCopy.executionCues}
                     </Text>
                     {showIsoSteps ? (
                       <ChevronUp size={14} color="#71717A" />
@@ -2407,15 +2259,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     <View style={[styles.heroStepBtn, styles.doneBtnActive]}>
                       <Check size={14} color="#34D399" strokeWidth={3} />
                       <Text style={[styles.heroStepBtnText, { color: '#34D399' }]}>
-                        {isPt ? 'Isometria concluída' : 'Completed'}
+                        {sCopy.isoCompleted}
                       </Text>
                     </View>
                   ) : isoPhase === 'resting' ? (
                     <View style={styles.cleanTimerBar}>
                       <View style={styles.cleanTimerLeft}>
-                        <Text style={styles.cleanTimerLabel}>
-                          {isPt ? 'DESCANSO' : 'REST'}
-                        </Text>
+                        <Text style={styles.cleanTimerLabel}>{sCopy.restLabel}</Text>
                         <Text style={styles.cleanTimerDigits}>
                           {formatClock(isoTimerSec)}
                         </Text>
@@ -2429,9 +2279,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         }}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.cleanSkipPillText}>
-                          {isPt ? 'Pular →' : 'Skip →'}
-                        </Text>
+                        <Text style={styles.cleanSkipPillText}>{sCopy.skipArrow}</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -2445,12 +2293,11 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                             ]}
                           >
                             {isoPhase === 'holding'
-                              ? isPt
-                                ? `SÉRIE ${isometricSetsDone + 1}/${iso.sets}`
-                                : `SET ${isometricSetsDone + 1}/${iso.sets}`
-                              : isPt
-                              ? 'CRONÔMETRO'
-                              : 'TIMER'}
+                              ? fmt(sCopy.setOfUpper, {
+                                  curr: isometricSetsDone + 1,
+                                  total: iso.sets,
+                                })
+                              : sCopy.timerUpper}
                           </Text>
                           <Text
                             style={[
@@ -2499,16 +2346,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                             )}
                             <Text style={styles.cleanPlayPillText}>
                               {isoRunning
-                                ? isPt
-                                  ? 'Pausar'
-                                  : 'Pause'
+                                ? sCopy.pauseBtn
                                 : isoPhase === 'holding'
-                                ? isPt
-                                  ? 'Retomar'
-                                  : 'Resume'
-                                : isPt
-                                ? `Iniciar ${iso.reps}s`
-                                : `Start ${iso.reps}s`}
+                                ? sCopy.resumeBtn
+                                : fmt(sCopy.startSecBtn, { sec: iso.reps })}
                             </Text>
                           </TouchableOpacity>
                         </View>
@@ -2531,9 +2372,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         activeOpacity={0.75}
                       >
                         <Text style={styles.manualSetSkipText}>
-                          {isPt
-                            ? `Concluir série ${isometricSetsDone + 1} manualmente`
-                            : `Complete set ${isometricSetsDone + 1} manually`}
+                          {fmt(sCopy.completeSetManually, { set: isometricSetsDone + 1 })}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -2552,9 +2391,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       activeOpacity={0.75}
                     >
                       <RotateCcw size={11} color="#71717A" strokeWidth={2.2} />
-                      <Text style={styles.undoSetText}>
-                        {isPt ? 'Desfazer última série' : 'Undo last set'}
-                      </Text>
+                      <Text style={styles.undoSetText}>{sCopy.undoLastSet}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -2582,13 +2419,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                     allBlocksDone ? styles.primaryCtaText : styles.secondaryFinishText
                   }
                 >
-                  {allBlocksDone
-                    ? isPt
-                      ? 'FINALIZAR TREINO'
-                      : 'FINISH WORKOUT'
-                    : isPt
-                    ? 'Finalizar treino agora'
-                    : 'Finish workout now'}
+                  {allBlocksDone ? sCopy.ctaFinishWorkout : sCopy.ctaFinishNow}
                 </Text>
               </TouchableOpacity>
             );
@@ -2611,12 +2442,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
             <Text style={styles.backStepBtnText}>
               {plan.blocks.oplMain
-                ? isPt
-                  ? `Voltar para Série ${plan.blocks.oplMain.sets} (OPL)`
-                  : `Back to Set ${plan.blocks.oplMain.sets} (OPL)`
-                : isPt
-                ? 'Prescrição do Dia'
-                : 'Daily Prescription'}
+                ? fmt(sCopy.backToSetOpl, { set: plan.blocks.oplMain.sets })
+                : sCopy.topTitlePrescription}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -2656,7 +2483,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
           <View style={styles.appleSectionGroup}>
             <Text style={styles.appleSectionHeader}>
-              {isPt ? 'RECUPERAÇÃO NEURAL' : 'NEURAL RECOVERY'}
+              {sCopy.sectionNeuralRecovery}
             </Text>
             <View style={styles.appleGroupedCard}>
               <View style={styles.appleEquipRow}>
@@ -2665,7 +2492,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Text style={styles.appleRowTitle}>
-                    {isPt ? 'Intervalo ideal de 48h' : '48h Neural Recovery Window'}
+                    {sCopy.recoveryWindow48h}
                   </Text>
                   <Text style={styles.appleSummaryRecoveryText}>{copy.recoveryTip}</Text>
                 </View>
@@ -2697,9 +2524,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
               activeOpacity={0.75}
             >
               <ArrowLeft size={14} color="#71717A" strokeWidth={2.2} />
-              <Text style={styles.backStepBtnText}>
-                {isPt ? 'Voltar para o treino' : 'Back to workout'}
-              </Text>
+              <Text style={styles.backStepBtnText}>{sCopy.backToWorkout}</Text>
             </TouchableOpacity>
           )}
         </ScrollView>

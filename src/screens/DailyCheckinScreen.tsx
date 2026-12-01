@@ -11,9 +11,11 @@ import {
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { PrescriptionOutput } from '../types';
+import { fmt, getWorkoutCoreCopy } from '../services/i18n';
 
 export const DailyCheckinScreen: React.FC = () => {
-  const { athleteBaseline, runDailyCheckin, navigate } = useApp();
+  const { athleteBaseline, runDailyCheckin, navigate, language } = useApp();
+  const copy = getWorkoutCoreCopy(language).dailyCheckin;
 
   // Etapas: 'test' | 'result'
   const [step, setStep] = useState<'test' | 'result'>('test');
@@ -44,7 +46,7 @@ export const DailyCheckinScreen: React.FC = () => {
         >
           <ArrowLeft size={20} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Check-in di Prontezza</Text>
+        <Text style={styles.headerTitle}>{copy.headerTitle}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -63,44 +65,37 @@ export const DailyCheckinScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* ═══════════════════════════════════════════════
-            FASE 1: TEST DI PRONTEZZA NEUROMUSCOLARE (CMJ)
-           ═══════════════════════════════════════════════ */}
         {step === 'test' && (
           <View style={styles.cardSection}>
             <View style={styles.badgeRow}>
               <View style={[styles.phaseBadge, { borderColor: 'rgba(56, 189, 248, 0.4)' }]}>
                 <Zap size={12} color="#38BDF8" />
-                <Text style={[styles.phaseBadgeText, { color: '#38BDF8' }]}>FASE 2: VALUTAZIONE DEL SALTO</Text>
+                <Text style={[styles.phaseBadgeText, { color: '#38BDF8' }]}>{copy.phaseBadge}</Text>
               </View>
             </View>
 
-            <Text style={styles.mainTitle}>Test CMJ Massimale</Text>
-            <Text style={styles.description}>
-              Esegui 2 o 3 tentativi di salto verticale massimale con contromovimento (CMJ).
-            </Text>
+            <Text style={styles.mainTitle}>{copy.mainTitle}</Text>
+            <Text style={styles.description}>{copy.description}</Text>
 
-            {/* Baseline do Atleta */}
             <View style={styles.baselineInfoBox}>
               <View style={styles.baselineItem}>
-                <Text style={styles.baselineLabel}>Baseline CMJ</Text>
+                <Text style={styles.baselineLabel}>{copy.baselineCmj}</Text>
                 <Text style={styles.baselineValue}>{athleteBaseline.baseline_cmj_height} cm</Text>
               </View>
               <View style={styles.baselineDivider} />
               <View style={styles.baselineItem}>
-                <Text style={styles.baselineLabel}>Rapporto EUR</Text>
+                <Text style={styles.baselineLabel}>{copy.eurRatio}</Text>
                 <Text style={styles.baselineValue}>{athleteBaseline.eur_ratio}</Text>
               </View>
               <View style={styles.baselineDivider} />
               <View style={styles.baselineItem}>
-                <Text style={styles.baselineLabel}>1RM Squat</Text>
+                <Text style={styles.baselineLabel}>{copy.squat1rm}</Text>
                 <Text style={styles.baselineValue}>{athleteBaseline.user_squat_1rm} kg</Text>
               </View>
             </View>
 
-            {/* Entrada da Altura do Salto */}
             <View style={styles.jumpInputCard}>
-              <Text style={styles.jumpInputLabel}>Miglior Salto CMJ Eseguito Oggi (cm):</Text>
+              <Text style={styles.jumpInputLabel}>{copy.inputLabel}</Text>
               <View style={styles.inputRow}>
                 <TextInput
                   style={styles.jumpTextInput}
@@ -113,8 +108,7 @@ export const DailyCheckinScreen: React.FC = () => {
                 <Text style={styles.inputUnit}>cm</Text>
               </View>
 
-              {/* Botões Rápidos de Simulação de Prontidão */}
-              <Text style={styles.quickSimTitle}>Oppure prova scenari rapidi di prontezza:</Text>
+              <Text style={styles.quickSimTitle}>{copy.quickSimTitle}</Text>
               <View style={styles.quickButtonsRow}>
                 <TouchableOpacity
                   style={[styles.quickBtn, { borderColor: '#10B981' }]}
@@ -124,7 +118,7 @@ export const DailyCheckinScreen: React.FC = () => {
                     handleCalculateReadiness(parseFloat(val));
                   }}
                 >
-                  <Text style={[styles.quickBtnText, { color: '#10B981' }]}>🟢 98% (Verde)</Text>
+                  <Text style={[styles.quickBtnText, { color: '#10B981' }]}>{copy.greenTag}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -135,7 +129,7 @@ export const DailyCheckinScreen: React.FC = () => {
                     handleCalculateReadiness(parseFloat(val));
                   }}
                 >
-                  <Text style={[styles.quickBtnText, { color: '#F59E0B' }]}>🟡 90% (Gialla)</Text>
+                  <Text style={[styles.quickBtnText, { color: '#F59E0B' }]}>{copy.yellowTag}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -146,28 +140,23 @@ export const DailyCheckinScreen: React.FC = () => {
                     handleCalculateReadiness(parseFloat(val));
                   }}
                 >
-                  <Text style={[styles.quickBtnText, { color: '#EF4444' }]}>🔴 78% (Rossa)</Text>
+                  <Text style={[styles.quickBtnText, { color: '#EF4444' }]}>{copy.redTag}</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Botão de Calcular */}
             <TouchableOpacity
               style={styles.primaryCta}
               onPress={() => handleCalculateReadiness()}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryCtaText}>Calcola Prontezza & Prescrivi Allenamento →</Text>
+              <Text style={styles.primaryCtaText}>{copy.calculateCta}</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* ═══════════════════════════════════════════════
-            FASE 3: RISULTATO DELL'AUTOREGOLAZIONE & SCHEDA
-           ═══════════════════════════════════════════════ */}
         {step === 'result' && prescriptionResult && (
           <View style={styles.cardSection}>
-            {/* Banner da Zona de Prontidão */}
             <View
               style={[
                 styles.readinessBanner,
@@ -186,11 +175,11 @@ export const DailyCheckinScreen: React.FC = () => {
                       prescriptionResult.readiness.zone === 'RED' && { color: '#EF4444' },
                     ]}
                   >
-                    ZONA {prescriptionResult.readiness.zone}
+                    {copy.zonePrefix} {prescriptionResult.readiness.zone}
                   </Text>
                 </View>
                 <Text style={styles.scoreText}>
-                  {prescriptionResult.readiness.score_percentage}% Prontezza
+                  {prescriptionResult.readiness.score_percentage}% {copy.readinessSuffix}
                 </Text>
               </View>
 
@@ -201,16 +190,15 @@ export const DailyCheckinScreen: React.FC = () => {
               <View style={styles.cutoffBox}>
                 <AlertTriangle size={14} color="#94A3B8" />
                 <Text style={styles.cutoffText}>
-                  Cutoff di perdita di velocità/altezza: {prescriptionResult.velocity_loss_cutoff_percent}%
+                  {fmt(copy.velocityCutoff, { pct: prescriptionResult.velocity_loss_cutoff_percent })}
                 </Text>
               </View>
             </View>
 
-            {/* Prescrição de Exercícios do Dia */}
             <View style={styles.prescribedListHeading}>
-              <Text style={styles.prescribedTitle}>PRESCRIZIONE DEL GIORNO AUTOREGOLATA</Text>
+              <Text style={styles.prescribedTitle}>{copy.prescribedTitle}</Text>
               <Text style={styles.prescribedSubtitle}>
-                {prescriptionResult.workout_prescription.length} esercizi ottimizzati per il tuo stato neurale
+                {fmt(copy.prescribedSubtitle, { count: prescriptionResult.workout_prescription.length })}
               </Text>
             </View>
 
@@ -223,10 +211,10 @@ export const DailyCheckinScreen: React.FC = () => {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.exName}>{ex.exercise_name}</Text>
                     <Text style={styles.exDose}>
-                      {ex.sets} serie × {ex.reps} rip
+                      {ex.sets} {copy.setsUnit} × {ex.reps} {copy.repsUnit}
                       {ex.load_kg ? ` | ${ex.load_kg} kg (${ex.load_percentage_1rm}% 1RM)` : ''}
                       {ex.box_height_cm ? ` | Box: ${ex.box_height_cm} cm` : ''}
-                      {' • '}Recupero: {ex.rest_seconds}s
+                      {' • '}{copy.restLabel}: {ex.rest_seconds}s
                     </Text>
                   </View>
                 </View>
@@ -234,13 +222,12 @@ export const DailyCheckinScreen: React.FC = () => {
               </View>
             ))}
 
-            {/* Botão de Conclusão / Ir para o Treino */}
             <TouchableOpacity
               style={styles.primaryCta}
               onPress={() => navigate('Dashboard')}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryCtaText}>Salva Sessione e Vai alla Dashboard →</Text>
+              <Text style={styles.primaryCtaText}>{copy.saveAndGoCta}</Text>
             </TouchableOpacity>
           </View>
         )}
