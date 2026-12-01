@@ -11,6 +11,10 @@ import {
 import { FLOWS_TRANSLATIONS, FlowsDictionary } from '../locales/flowsTranslations';
 import { CAMERA_TRANSLATIONS, CameraDictionary } from '../locales/cameraTranslations';
 import { QUIZ_TRANSLATIONS, QuizDictionary } from '../locales/quizTranslations';
+import {
+  AUTH_PAYWALL_TRANSLATIONS,
+  AuthPaywallDictionary,
+} from '../locales/authPaywallTranslations';
 
 export { SUPPORTED_LANGUAGES };
 export type {
@@ -20,6 +24,7 @@ export type {
   FlowsDictionary,
   CameraDictionary,
   QuizDictionary,
+  AuthPaywallDictionary,
 };
 
 const VALID_LANG_CODES = new Set<string>(SUPPORTED_LANGUAGES.map((l) => l.code));
@@ -114,6 +119,12 @@ export function getCameraCopy(lang: SupportedLanguage = activeLanguage): CameraD
 
 export function getQuizCopy(lang: SupportedLanguage = activeLanguage): QuizDictionary {
   return QUIZ_TRANSLATIONS[lang] || QUIZ_TRANSLATIONS.en;
+}
+
+export function getAuthPaywallCopy(
+  lang: SupportedLanguage = activeLanguage
+): AuthPaywallDictionary {
+  return AUTH_PAYWALL_TRANSLATIONS[lang] || AUTH_PAYWALL_TRANSLATIONS.en;
 }
 
 export function fmt(template: string, params: Record<string, string | number>): string {

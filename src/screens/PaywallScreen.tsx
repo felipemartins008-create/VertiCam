@@ -24,39 +24,31 @@ import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
-import { t } from '../services/i18n';
+import { fmt, getAuthPaywallCopy } from '../services/i18n';
+import { getPricingForLanguage } from '../config/pricing';
 
 export const PaywallScreen: React.FC = () => {
-  const { navigate, setSubscribed } = useApp();
-  const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
+  const { navigate, setSubscribed, language } = useApp();
+  const copy = getAuthPaywallCopy(language).paywall;
+  const pricing = getPricingForLanguage(language);
+  const [selectedPlan, setSelectedPlan] = useState<'6m' | '1m'>('6m');
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const benefits = [
-    {
-      icon: <Lock size={20} color={Colors.primary} />,
-      title: 'Piano personalizzato di 8 settimane',
-      desc: 'Targettizzato sul tuo ruolo in campo e sulla tua elevazione attuale.',
-    },
-    {
-      icon: <TrendingUp size={20} color={Colors.accentGreen} />,
-      title: 'Test di salto illimitati con telecamera',
-      desc: 'Verifica i progressi con un laboratorio di fisica in tasca senza limiti.',
-    },
-    {
-      icon: <ShieldCheck size={20} color={Colors.secondary} />,
-      title: 'Protezione ginocchia (Ginocchio del saltatore)',
-      desc: 'Isometria e rinforzo del tendine rotuleo e della cuffia dei rotatori.',
-    },
-    {
-      icon: <Video size={20} color={Colors.accentBlue} />,
-      title: 'Video HD con spiegazione esercizi',
-      desc: 'Indicazioni tecniche in loop HD da preparatori atletici di SuperLega.',
-    },
+  const benefitIcons = [
+    <Lock key="lock" size={20} color={Colors.primary} />,
+    <TrendingUp key="trend" size={20} color={Colors.accentGreen} />,
+    <ShieldCheck key="shield" size={20} color={Colors.secondary} />,
+    <Video key="video" size={20} color={Colors.accentBlue} />,
   ];
+
+  const benefits = copy.benefits.map((b, idx) => ({
+    icon: benefitIcons[idx] || benefitIcons[0],
+    title: b.title,
+    desc: b.desc,
+  }));
 
   const handleSubscribe = () => {
     setIsLoading(true);
-    // Simulazione autorizzazione pagamento (Apple Pay / Google Pay / Stripe / RevenueCat)
     setTimeout(() => {
       setIsLoading(false);
       setSubscribed(true);
@@ -73,17 +65,15 @@ export const PaywallScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Nagłówek Oferty */}
         <View style={styles.headerBox}>
           <View style={styles.proBadge}>
             <Sparkles size={14} color="#FFFFFF" />
-            <Text style={styles.proBadgeText}>OFFERTA PER PALLAVOLISTI</Text>
+            <Text style={styles.proBadgeText}>{copy.badge}</Text>
           </View>
-          <Text style={styles.mainTitle}>{t('paywall.title')}</Text>
-          <Text style={styles.subtitle}>{t('paywall.subtitle')}</Text>
+          <Text style={styles.mainTitle}>{copy.title}</Text>
+          <Text style={styles.subtitle}>{copy.subtitle}</Text>
         </View>
 
-        {/* Lista korzyści */}
         <View style={styles.benefitsList}>
           {benefits.map((b, idx) => (
             <View key={idx} style={styles.benefitCard}>
@@ -96,64 +86,63 @@ export const PaywallScreen: React.FC = () => {
           ))}
         </View>
 
-        {/* Wybór Planów Cenowych */}
         <View style={styles.plansContainer}>
-          {/* Plan Roczny */}
+          {/* 6-Month Plan (Best Value) */}
           <TouchableOpacity
             activeOpacity={0.9}
-            style={[styles.planCard, selectedPlan === 'annual' && styles.planCardActive]}
-            onPress={() => setSelectedPlan('annual')}
+            style={[styles.planCard, selectedPlan === '6m' && styles.planCardActive]}
+            onPress={() => setSelectedPlan('6m')}
           >
-            {/* Etykieta oszczędności */}
             <View style={styles.discountBadge}>
-              <Text style={styles.discountBadgeText}>RISPARMI IL 40%</Text>
+              <Text style={styles.discountBadgeText}>{copy.saveBadge}</Text>
             </View>
 
             <View style={styles.planHeader}>
               <View>
-                <Text style={styles.planName}>Piano Annuale</Text>
-                <Text style={styles.planPerMonth}>~29,00 € / mese</Text>
+                <Text style={styles.planName}>{copy.plan6mName}</Text>
+                <Text style={styles.planPerMonth}>
+                  {fmt(copy.plan6mPerMonth, { price: pricing.plans['6_months'].perMonthDisplay })}
+                </Text>
               </View>
               <View style={styles.checkCircle}>
-                {selectedPlan === 'annual' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
+                {selectedPlan === '6m' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
               </View>
             </View>
 
             <View style={styles.planPriceRow}>
-              <Text style={styles.planPrice}>349,00 €</Text>
-              <Text style={styles.planPeriod}>/ anno</Text>
+              <Text style={styles.planPrice}>{pricing.plans['6_months'].totalDisplay}</Text>
+              <Text style={styles.planPeriod}>{copy.plan6mPeriod}</Text>
             </View>
           </TouchableOpacity>
 
-          {/* Plan Miesięczny */}
+          {/* Monthly Plan */}
           <TouchableOpacity
             activeOpacity={0.9}
-            style={[styles.planCard, selectedPlan === 'monthly' && styles.planCardActive]}
-            onPress={() => setSelectedPlan('monthly')}
+            style={[styles.planCard, selectedPlan === '1m' && styles.planCardActive]}
+            onPress={() => setSelectedPlan('1m')}
           >
             <View style={styles.planHeader}>
               <View>
-                <Text style={styles.planName}>Piano Mensile</Text>
-                <Text style={styles.planPerMonth}>Accesso flessibile</Text>
+                <Text style={styles.planName}>{copy.plan1mName}</Text>
+                <Text style={styles.planPerMonth}>{copy.plan1mSub}</Text>
               </View>
               <View style={styles.checkCircle}>
-                {selectedPlan === 'monthly' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
+                {selectedPlan === '1m' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
               </View>
             </View>
 
             <View style={styles.planPriceRow}>
-              <Text style={styles.planPrice}>49,00 €</Text>
-              <Text style={styles.planPeriod}>/ mese</Text>
+              <Text style={styles.planPrice}>{pricing.plans['1_month'].totalDisplay}</Text>
+              <Text style={styles.planPeriod}>{copy.plan1mPeriod}</Text>
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* Metody Płatności */}
         <View style={styles.paymentsSection}>
-          <Text style={styles.paymentsLabel}>{t('paywall.paymentMethods')}</Text>
+          <Text style={styles.paymentsLabel}>{copy.paymentMethodsLabel}</Text>
           <View style={styles.methodsRow}>
             <View style={styles.methodBadge}>
-              <Text style={styles.satispayText}>Satispay</Text>
+              <Text style={styles.satispayText}>{copy.localPaymentMethod}</Text>
             </View>
             <View style={styles.methodBadge}>
               <Text style={styles.methodText}> Pay</Text>
@@ -163,29 +152,27 @@ export const PaywallScreen: React.FC = () => {
             </View>
             <View style={styles.methodBadge}>
               <CreditCard size={14} color={Colors.textPrimary} />
-              <Text style={styles.methodText}>Carta</Text>
+              <Text style={styles.methodText}>{copy.cardLabel}</Text>
             </View>
           </View>
         </View>
 
-        {/* Gwarancja */}
         <View style={styles.guaranteeBox}>
           <ShieldCheck size={16} color={Colors.accentGreen} />
-          <Text style={styles.guaranteeText}>{t('paywall.guarantee')}</Text>
+          <Text style={styles.guaranteeText}>{copy.guarantee}</Text>
         </View>
       </ScrollView>
 
-      {/* Dolny przycisk subskrypcji */}
       <View style={styles.footer}>
         <Button
-          title={t('paywall.cta')}
+          title={copy.cta}
           variant="primary"
           size="large"
           loading={isLoading}
           onPress={handleSubscribe}
           icon={<Zap size={20} color="#FFFFFF" fill="#FFFFFF" />}
         />
-        <Text style={styles.termsText}>{t('paywall.terms')}</Text>
+        <Text style={styles.termsText}>{copy.terms}</Text>
       </View>
     </SafeAreaView>
   );

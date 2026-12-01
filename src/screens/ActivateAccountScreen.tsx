@@ -28,6 +28,7 @@ import { VertiCamLogo } from '../components/VertiCamLogo';
 import { VolleyballPosition } from '../types';
 import { AuthService } from '../services/supabase';
 import { clearAllLocalUserCaches } from '../utils/sessionDraftStorage';
+import { getAuthPaywallCopy } from '../services/i18n';
 
 export const ActivateAccountScreen: React.FC = () => {
   const {
@@ -38,7 +39,7 @@ export const ActivateAccountScreen: React.FC = () => {
     reloadUserData,
     language,
   } = useApp();
-  const isPt = language === 'pt';
+  const copy = getAuthPaywallCopy(language).activate;
 
   const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [step, setStep] = useState<'credentials' | 'biometrics'>('credentials');
@@ -83,13 +84,11 @@ export const ActivateAccountScreen: React.FC = () => {
     setInfoMessage(null);
 
     if (!email.trim() || !email.includes('@')) {
-      setErrorMessage(isPt ? 'Digite um e-mail válido.' : 'Enter a valid email address.');
+      setErrorMessage(copy.errors.invalidEmail);
       return;
     }
     if (password.length < 6) {
-      setErrorMessage(
-        isPt ? 'A senha precisa ter pelo menos 6 caracteres.' : 'Password must be at least 6 characters.'
-      );
+      setErrorMessage(copy.errors.passwordTooShort);
       return;
     }
 
@@ -98,11 +97,7 @@ export const ActivateAccountScreen: React.FC = () => {
       const authRes = await AuthService.signIn(email.trim(), password);
       if (!authRes.success) {
         setLoading(false);
-        setErrorMessage(
-          isPt
-            ? 'E-mail ou senha inválidos. Verifique seus dados ou crie uma conta.'
-            : 'Invalid email or password. Check your details or create an account.'
-        );
+        setErrorMessage(copy.errors.invalidCredentials);
         return;
       }
 
@@ -113,7 +108,7 @@ export const ActivateAccountScreen: React.FC = () => {
       navigate('Dashboard');
     } catch (err: any) {
       setLoading(false);
-      setErrorMessage(err?.message || (isPt ? 'Erro ao entrar. Tente novamente.' : 'Sign-in failed. Try again.'));
+      setErrorMessage(err?.message || copy.errors.signInFailed);
     }
   };
 
@@ -122,23 +117,19 @@ export const ActivateAccountScreen: React.FC = () => {
     setInfoMessage(null);
 
     if (fullName.trim().length < 2) {
-      setErrorMessage(isPt ? 'Digite seu nome completo.' : 'Enter your full name.');
+      setErrorMessage(copy.errors.fullNameRequired);
       return;
     }
     if (!email.trim() || !email.includes('@')) {
-      setErrorMessage(isPt ? 'Digite um e-mail válido.' : 'Enter a valid email address.');
+      setErrorMessage(copy.errors.invalidEmail);
       return;
     }
     if (password.length < 6) {
-      setErrorMessage(
-        isPt ? 'A senha deve ter pelo menos 6 caracteres.' : 'Password must be at least 6 characters.'
-      );
+      setErrorMessage(copy.errors.passwordTooShort);
       return;
     }
     if (password !== confirmPassword) {
-      setErrorMessage(
-        isPt ? 'As senhas não conferem. Verifique e tente novamente.' : 'Passwords do not match.'
-      );
+      setErrorMessage(copy.errors.passwordsMismatch);
       return;
     }
 
@@ -154,19 +145,15 @@ export const ActivateAccountScreen: React.FC = () => {
     const legNum = parseFloat(legLengthCm);
 
     if (isNaN(weightNum) || weightNum < 40 || weightNum > 160) {
-      setErrorMessage(isPt ? 'Informe um peso válido entre 40 e 160 kg.' : 'Enter a valid weight (40–160 kg).');
+      setErrorMessage(copy.errors.invalidWeight);
       return;
     }
     if (isNaN(heightNum) || heightNum < 140 || heightNum > 230) {
-      setErrorMessage(isPt ? 'Informe uma altura válida entre 140 e 230 cm.' : 'Enter a valid height (140–230 cm).');
+      setErrorMessage(copy.errors.invalidHeight);
       return;
     }
     if (isNaN(legNum) || legNum < 60 || legNum > 130) {
-      setErrorMessage(
-        isPt
-          ? 'Informe um comprimento de perna válido entre 60 e 130 cm.'
-          : 'Enter a valid leg length (60–130 cm).'
-      );
+      setErrorMessage(copy.errors.invalidLegLength);
       return;
     }
 
@@ -180,22 +167,17 @@ export const ActivateAccountScreen: React.FC = () => {
       if (!authResult.success) {
         const msg = authResult.error || '';
         if (msg.toLowerCase().includes('already registered')) {
-          // Se o e-mail já existe, tenta autenticar com a mesma senha informada
           const loginFallback = await AuthService.signIn(cleanEmail, password);
           if (!loginFallback.success) {
             setLoading(false);
             setMode('login');
             setStep('credentials');
-            setErrorMessage(
-              isPt
-                ? 'Este e-mail já tem conta cadastrada. Use a aba Entrar com sua senha.'
-                : 'This email is already registered. Sign in with your password.'
-            );
+            setErrorMessage(copy.errors.alreadyRegistered);
             return;
           }
         } else {
           setLoading(false);
-          setErrorMessage(msg || (isPt ? 'Erro ao criar conta.' : 'Error creating account.'));
+          setErrorMessage(msg || copy.errors.createAccountError);
           return;
         }
       }
@@ -204,15 +186,10 @@ export const ActivateAccountScreen: React.FC = () => {
         setLoading(false);
         setMode('login');
         setStep('credentials');
-        setInfoMessage(
-          isPt
-            ? 'Conta criada! Confirme o link enviado no seu e-mail (ou desative "Confirm email" no Supabase Auth) e clique em Entrar.'
-            : 'Account created! Confirm the link sent to your email (or disable Confirm Email in Supabase Auth) and sign in.'
-        );
+        setInfoMessage(copy.errors.confirmEmailInfo);
         return;
       }
 
-      // Garante isolamento total do novo usuário
       clearAllLocalUserCaches();
 
       await updateProfile({
@@ -239,25 +216,23 @@ export const ActivateAccountScreen: React.FC = () => {
       navigate('OnboardingTutorial');
     } catch (err: any) {
       setLoading(false);
-      setErrorMessage(
-        err?.message || (isPt ? 'Erro ao salvar perfil. Tente novamente.' : 'Error saving profile. Try again.')
-      );
+      setErrorMessage(err?.message || copy.errors.saveProfileError);
     }
   };
 
   const positions: { id: VolleyballPosition; label: string }[] = [
-    { id: 'outside', label: isPt ? 'Ponteiro' : 'Outside Hitter' },
-    { id: 'opposite', label: isPt ? 'Oposto' : 'Opposite' },
-    { id: 'middle', label: isPt ? 'Central' : 'Middle Blocker' },
-    { id: 'setter', label: isPt ? 'Levantador' : 'Setter' },
-    { id: 'libero', label: isPt ? 'Líbero' : 'Libero' },
-    { id: 'beach', label: isPt ? 'Vôlei de Praia' : 'Beach Volley' },
+    { id: 'outside', label: copy.positions.outside },
+    { id: 'opposite', label: copy.positions.opposite },
+    { id: 'middle', label: copy.positions.middle },
+    { id: 'setter', label: copy.positions.setter },
+    { id: 'libero', label: copy.positions.libero },
+    { id: 'beach', label: copy.positions.beach },
   ];
 
   const equipments: { id: 'dumbbells' | 'barbell' | 'bodyweight'; label: string }[] = [
-    { id: 'dumbbells', label: isPt ? 'Halteres (par)' : 'Dumbbells (pair)' },
-    { id: 'barbell', label: isPt ? 'Barra livre ou Smith' : 'Free barbell or Smith' },
-    { id: 'bodyweight', label: isPt ? 'Pesos caseiros (mochila / garrafas)' : 'Home weights (backpack / bottles)' },
+    { id: 'dumbbells', label: copy.equipments.dumbbells },
+    { id: 'barbell', label: copy.equipments.barbell },
+    { id: 'bodyweight', label: copy.equipments.bodyweight },
   ];
 
   return (
@@ -289,7 +264,7 @@ export const ActivateAccountScreen: React.FC = () => {
               activeOpacity={0.85}
             >
               <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
-                {isPt ? 'Criar Conta' : 'Create Account'}
+                {copy.tabSignup}
               </Text>
             </TouchableOpacity>
 
@@ -303,7 +278,7 @@ export const ActivateAccountScreen: React.FC = () => {
               activeOpacity={0.85}
             >
               <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-                {isPt ? 'Entrar' : 'Sign In'}
+                {copy.tabLogin}
               </Text>
             </TouchableOpacity>
           </View>
@@ -324,23 +299,19 @@ export const ActivateAccountScreen: React.FC = () => {
           {mode === 'login' ? (
             <View style={styles.formSection}>
               <View style={styles.headerBox}>
-                <Text style={styles.title}>{isPt ? 'Acessar sua conta' : 'Sign in to VertiCam'}</Text>
-                <Text style={styles.subtitle}>
-                  {isPt
-                    ? 'Seus saltos, cargas OPL e evolução ficam sincronizados no seu perfil.'
-                    : 'Your jumps, OPL loads and progress stay synced to your profile.'}
-                </Text>
+                <Text style={styles.title}>{copy.loginTitle}</Text>
+                <Text style={styles.subtitle}>{copy.loginSubtitle}</Text>
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'E-mail' : 'Email'}</Text>
+                <Text style={styles.inputLabel}>{copy.emailLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <Mail size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="voce@exemplo.com"
+                    placeholder={copy.emailPlaceholder}
                     placeholderTextColor="#52525B"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -350,7 +321,7 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'Senha' : 'Password'}</Text>
+                <Text style={styles.inputLabel}>{copy.passwordLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <Lock size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
@@ -383,7 +354,7 @@ export const ActivateAccountScreen: React.FC = () => {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Text style={styles.primaryBtnText}>{isPt ? 'ENTRAR NO APP' : 'SIGN IN'}</Text>
+                    <Text style={styles.primaryBtnText}>{copy.signInBtn}</Text>
                     <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </>
                 )}
@@ -398,23 +369,19 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.headerBox}>
-                <Text style={styles.title}>{isPt ? 'Criar perfil de atleta' : 'Create athlete profile'}</Text>
-                <Text style={styles.subtitle}>
-                  {isPt
-                    ? 'Cada atleta tem histórico, cargas e inteligência adaptativa 100% individuais.'
-                    : 'Every athlete gets fully isolated history, loads, and adaptive intelligence.'}
-                </Text>
+                <Text style={styles.title}>{copy.signupTitle}</Text>
+                <Text style={styles.subtitle}>{copy.signupSubtitle}</Text>
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'Nome Completo' : 'Full Name'}</Text>
+                <Text style={styles.inputLabel}>{copy.fullNameLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <User size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
                     value={fullName}
                     onChangeText={setFullName}
-                    placeholder={isPt ? 'Seu nome' : 'Your name'}
+                    placeholder={copy.fullNamePlaceholder}
                     placeholderTextColor="#52525B"
                     autoCapitalize="words"
                   />
@@ -422,14 +389,14 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'E-mail' : 'Email'}</Text>
+                <Text style={styles.inputLabel}>{copy.emailLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <Mail size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="voce@exemplo.com"
+                    placeholder={copy.emailPlaceholder}
                     placeholderTextColor="#52525B"
                     keyboardType="email-address"
                     autoCapitalize="none"
@@ -439,14 +406,14 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'Criar Senha' : 'Create Password'}</Text>
+                <Text style={styles.inputLabel}>{copy.createPasswordLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <Lock size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
                     style={[styles.input, { paddingRight: 44 }]}
                     value={password}
                     onChangeText={setPassword}
-                    placeholder={isPt ? 'Mínimo 6 caracteres' : 'Min 6 characters'}
+                    placeholder={copy.minCharsPlaceholder}
                     placeholderTextColor="#52525B"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
@@ -463,14 +430,14 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'Confirmar Senha' : 'Confirm Password'}</Text>
+                <Text style={styles.inputLabel}>{copy.confirmPasswordLabel}</Text>
                 <View style={styles.inputWrapper}>
                   <Lock size={16} color="#71717A" style={styles.inputIcon} />
                   <TextInput
                     style={styles.input}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
-                    placeholder={isPt ? 'Repita a senha' : 'Re-enter password'}
+                    placeholder={copy.repeatPasswordPlaceholder}
                     placeholderTextColor="#52525B"
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
@@ -484,9 +451,7 @@ export const ActivateAccountScreen: React.FC = () => {
                 onPress={handleCredentialsNext}
                 activeOpacity={0.88}
               >
-                <Text style={styles.primaryBtnText}>
-                  {isPt ? 'CONTINUAR: BIOMETRIA' : 'CONTINUE: BIOMETRICS'}
-                </Text>
+                <Text style={styles.primaryBtnText}>{copy.continueBiometricsBtn}</Text>
                 <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
             </View>
@@ -499,24 +464,20 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.headerBox}>
-                <Text style={styles.title}>{isPt ? 'Seus dados biométricos' : 'Biometric profile'}</Text>
-                <Text style={styles.subtitle}>
-                  {isPt
-                    ? 'Usados para estimar sua carga inicial OPL e calibrar sua prescrição de impulsão.'
-                    : 'Used to estimate your initial OPL load and tailor your jump prescription.'}
-                </Text>
+                <Text style={styles.title}>{copy.biometricsTitle}</Text>
+                <Text style={styles.subtitle}>{copy.biometricsSubtitle}</Text>
               </View>
 
               <View style={styles.rowTwoCols}>
                 <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>{isPt ? 'Peso (kg)' : 'Weight (kg)'}</Text>
+                  <Text style={styles.inputLabel}>{copy.weightLabel}</Text>
                   <View style={styles.inputWrapper}>
                     <Weight size={16} color="#71717A" style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
                       value={weightKg}
                       onChangeText={setWeightKg}
-                      placeholder={isPt ? 'Ex: 78' : 'e.g. 78'}
+                      placeholder={copy.weightPlaceholder}
                       placeholderTextColor="#52525B"
                       keyboardType="numeric"
                     />
@@ -524,14 +485,14 @@ export const ActivateAccountScreen: React.FC = () => {
                 </View>
 
                 <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>{isPt ? 'Altura (cm)' : 'Height (cm)'}</Text>
+                  <Text style={styles.inputLabel}>{copy.heightLabel}</Text>
                   <View style={styles.inputWrapper}>
                     <Ruler size={16} color="#71717A" style={styles.inputIcon} />
                     <TextInput
                       style={styles.input}
                       value={heightCm}
                       onChangeText={setHeightCm}
-                      placeholder={isPt ? 'Ex: 185' : 'e.g. 185'}
+                      placeholder={copy.heightPlaceholder}
                       placeholderTextColor="#52525B"
                       keyboardType="numeric"
                     />
@@ -541,16 +502,14 @@ export const ActivateAccountScreen: React.FC = () => {
 
               <View style={styles.inputGroup}>
                 <View style={styles.labelWithHelp}>
-                  <Text style={styles.inputLabel}>
-                    {isPt ? 'Comprimento da Perna (cm)' : 'Leg Length (cm)'}
-                  </Text>
+                  <Text style={styles.inputLabel}>{copy.legLengthLabel}</Text>
                   <TouchableOpacity
                     onPress={() => setShowLegHelp(!showLegHelp)}
                     activeOpacity={0.7}
                     style={styles.helpBtn}
                   >
                     <HelpCircle size={13} color="#A1A1AA" />
-                    <Text style={styles.helpBtnText}>{isPt ? 'Como medir?' : 'How to measure?'}</Text>
+                    <Text style={styles.helpBtnText}>{copy.howToMeasure}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -560,7 +519,7 @@ export const ActivateAccountScreen: React.FC = () => {
                     style={styles.input}
                     value={legLengthCm}
                     onChangeText={setLegLengthCm}
-                    placeholder={isPt ? 'Ex: 93' : 'e.g. 93'}
+                    placeholder={copy.legLengthPlaceholder}
                     placeholderTextColor="#52525B"
                     keyboardType="numeric"
                   />
@@ -568,17 +527,13 @@ export const ActivateAccountScreen: React.FC = () => {
 
                 {showLegHelp && (
                   <View style={styles.legHelpCard}>
-                    <Text style={styles.legHelpBody}>
-                      {isPt
-                        ? 'Em pé com tênis, meça do osso lateral do quadril (trocânter maior) até o chão. Normalmente equivale a ~50% da sua altura.'
-                        : 'Standing in athletic shoes, measure from the outer hip bone (greater trochanter) to the floor (~50% of total height).'}
-                    </Text>
+                    <Text style={styles.legHelpBody}>{copy.legHelpBody}</Text>
                   </View>
                 )}
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{isPt ? 'Posição Principal' : 'Primary Position'}</Text>
+                <Text style={styles.inputLabel}>{copy.primaryPositionLabel}</Text>
                 <View style={styles.chipsGrid}>
                   {positions.map((p) => {
                     const selected = position === p.id;
@@ -600,9 +555,7 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>
-                  {isPt ? 'Equipamento Principal' : 'Primary Equipment'}
-                </Text>
+                <Text style={styles.inputLabel}>{copy.primaryEquipmentLabel}</Text>
                 <View style={styles.equipmentColumn}>
                   {equipments.map((eq) => {
                     const selected = equipment === eq.id;
@@ -635,9 +588,7 @@ export const ActivateAccountScreen: React.FC = () => {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Text style={styles.primaryBtnText}>
-                      {isPt ? 'CRIAR PERFIL E COMEÇAR' : 'CREATE PROFILE & START'}
-                    </Text>
+                    <Text style={styles.primaryBtnText}>{copy.createProfileBtn}</Text>
                     <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </>
                 )}
@@ -648,9 +599,7 @@ export const ActivateAccountScreen: React.FC = () => {
                 style={styles.backBtn}
                 activeOpacity={0.7}
               >
-                <Text style={styles.backBtnText}>
-                  {isPt ? 'Voltar para credenciais' : 'Back to credentials'}
-                </Text>
+                <Text style={styles.backBtnText}>{copy.backToCredentials}</Text>
               </TouchableOpacity>
             </View>
           )}

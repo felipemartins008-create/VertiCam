@@ -21,7 +21,7 @@ import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { RealJumpCamera } from '../components/RealJumpCamera';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { VertiCamLogo } from '../components/VertiCamLogo';
-import { getFlowsCopy } from '../services/i18n';
+import { getFlowsCopy, getAuthPaywallCopy } from '../services/i18n';
 import {
   clearEvalDraft,
   clearOnboardingStep,
@@ -298,25 +298,16 @@ export const BaselineEvaluationScreen: React.FC = () => {
             )}
           </View>
 
-          {currentJumpType === 'CMJ' && currentAttempt === 1 && (
-            <View style={styles.warmupBanner}>
-              <Text style={styles.warmupEyebrow}>
-                {language === 'pt'
-                  ? 'AQUECIMENTO PADRÃO ANTES DE GRAVAR (~3 MIN)'
-                  : 'STANDARD WARM-UP BEFORE RECORDING (~3 MIN)'}
-              </Text>
-              <Text style={styles.warmupLine}>
-                {language === 'pt'
-                  ? '1×10 Mobilidade Tornozelo + Quadril  •  2×4 CMJ Submáximos (~75%)'
-                  : '1×10 Ankle + Hip Mobility  •  2×4 Submax CMJ (~75%)'}
-              </Text>
-              <Text style={styles.warmupSub}>
-                {language === 'pt'
-                  ? 'Acordar o SNC antes dos saltos evita resultados baixos a frio e padroniza sua referência com o treino.'
-                  : 'Priming your CNS before testing prevents cold jumps and standardizes your baseline with daily workouts.'}
-              </Text>
-            </View>
-          )}
+          {currentJumpType === 'CMJ' && currentAttempt === 1 && (() => {
+            const warmup = getAuthPaywallCopy(language).baselineWarmup;
+            return (
+              <View style={styles.warmupBanner}>
+                <Text style={styles.warmupEyebrow}>{warmup.eyebrow}</Text>
+                <Text style={styles.warmupLine}>{warmup.line}</Text>
+                <Text style={styles.warmupSub}>{warmup.sub}</Text>
+              </View>
+            );
+          })()}
 
           <RealJumpCamera
             key={`${currentJumpType}-${currentAttempt}`}

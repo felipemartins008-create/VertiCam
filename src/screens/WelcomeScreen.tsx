@@ -23,11 +23,12 @@ import { Colors, Fonts } from '../theme/colors';
 import { Button } from '../components/Button';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
-import { getFlowsCopy } from '../services/i18n';
+import { getFlowsCopy, getAuthPaywallCopy } from '../services/i18n';
 
 export const WelcomeScreen: React.FC = () => {
   const { navigate, language } = useApp();
   const copy = getFlowsCopy(language).welcome;
+  const author = getAuthPaywallCopy(language).welcomeAuthor;
 
   return (
     <View style={styles.container}>
@@ -124,10 +125,10 @@ export const WelcomeScreen: React.FC = () => {
           <View style={styles.reviewCard}>
             <View style={styles.reviewHeader}>
               <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>F</Text>
+                <Text style={styles.avatarText}>{author.initial}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.reviewAuthor}>Filippo R.</Text>
+                <Text style={styles.reviewAuthor}>{author.name}</Text>
                 <Text style={styles.reviewSub}>{copy.reviewSub}</Text>
               </View>
               <View style={styles.reviewGainTag}>
