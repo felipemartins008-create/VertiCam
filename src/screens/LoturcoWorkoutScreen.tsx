@@ -1358,6 +1358,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       }}
                       activeOpacity={0.8}
                     >
+                      {!isTimerActiveForItem && (
+                        <Play size={10} color="#FAFAFA" fill="#FAFAFA" />
+                      )}
                       <Text
                         style={[
                           styles.activationRestBtnText,
@@ -1368,7 +1371,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                           ? isPt
                             ? 'Zerar'
                             : 'Reset'
-                          : formatClock(activeItem.restSec)}
+                          : isPt
+                          ? 'Iniciar'
+                          : 'Start'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -4240,7 +4245,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   activationRestBtn: {
-    paddingHorizontal: 11,
+    flexDirection: 'row',
+    gap: 5,
+    paddingHorizontal: 12,
     height: 30,
     borderRadius: 9,
     backgroundColor: '#181820',
