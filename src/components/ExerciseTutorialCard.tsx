@@ -215,12 +215,26 @@ export const ExerciseMediaHero: React.FC<{
 /**
  * 3 micro-dicas ultra escaneáveis + 1 linha discreta de "Evite" (zero paredes de texto)
  */
+const CUE_UI_LABELS: Record<SupportedLanguage, { avoid: string; gotIt: string }> = {
+  pt: { avoid: 'Evite:', gotIt: 'ENTENDI' },
+  it: { avoid: 'Evita:', gotIt: 'HO CAPITO' },
+  en: { avoid: 'Avoid:', gotIt: 'GOT IT' },
+  es: { avoid: 'Evita:', gotIt: 'ENTENDIDO' },
+  fr: { avoid: 'À éviter :', gotIt: 'COMPRIS' },
+  de: { avoid: 'Vermeide:', gotIt: 'VERSTANDEN' },
+  pl: { avoid: 'Unikaj:', gotIt: 'ROZUMIEM' },
+  tr: { avoid: 'Kaçın:', gotIt: 'ANLADIM' },
+  ru: { avoid: 'Избегайте:', gotIt: 'ПОНЯТНО' },
+  ja: { avoid: '注意点:', gotIt: '了解' },
+  ko: { avoid: '주의:', gotIt: '확인' },
+};
+
 export const ExerciseCueList: React.FC<{
   slug: string;
   language: SupportedLanguage;
   accent?: 'crimson' | 'emerald';
 }> = ({ slug, language, accent = 'crimson' }) => {
-  const isPt = language === 'pt';
+  const ui = CUE_UI_LABELS[language] || CUE_UI_LABELS.en;
   const guide: ExerciseGuideContent = getExerciseGuide(slug, language);
   const dotColor = accent === 'emerald' ? '#34D399' : '#E61E2A';
 
@@ -233,7 +247,7 @@ export const ExerciseCueList: React.FC<{
         </View>
       ))}
       <View style={styles.avoidInlineRow}>
-        <Text style={styles.avoidInlineLabel}>{isPt ? 'Evite:' : 'Avoid:'}</Text>
+        <Text style={styles.avoidInlineLabel}>{ui.avoid}</Text>
         <Text style={styles.avoidInlineText}>{guide.avoid}</Text>
       </View>
     </View>
@@ -252,7 +266,7 @@ export const ExerciseTutorialModal: React.FC<{
   language: SupportedLanguage;
   onClose: () => void;
 }> = ({ exercise, language, onClose }) => {
-  const isPt = language === 'pt';
+  const ui = CUE_UI_LABELS[language] || CUE_UI_LABELS.en;
   if (!exercise) return null;
   const guide = getExerciseGuide(exercise.slug, language);
 
@@ -292,7 +306,7 @@ export const ExerciseTutorialModal: React.FC<{
             <ExerciseCueList slug={exercise.slug} language={language} />
 
             <TouchableOpacity style={styles.modalDoneBtn} onPress={onClose} activeOpacity={0.86}>
-              <Text style={styles.modalDoneBtnText}>{isPt ? 'ENTENDI' : 'GOT IT'}</Text>
+              <Text style={styles.modalDoneBtnText}>{ui.gotIt}</Text>
             </TouchableOpacity>
           </ScrollView>
         </Pressable>

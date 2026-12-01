@@ -271,7 +271,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.priceHighlightRow}>
           <Text style={styles.priceHighlightValue}>{planInfo.priceTotal}</Text>
-          <Text style={styles.priceHighlightCadence}>/ {planInfo.duration.toLowerCase()}</Text>
+          <Text style={styles.priceHighlightCadence}>/ {planInfo.duration}</Text>
         </View>
 
         <Text style={styles.cadenceExplainer}>{planInfo.cadence}</Text>
@@ -377,7 +377,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.mobilePriceColumn}>
           <Text style={styles.mobilePriceValue}>{planInfo.priceTotal}</Text>
-          <Text style={styles.mobilePriceCadence}>/ {planInfo.duration.toLowerCase()}</Text>
+          <Text style={styles.mobilePriceCadence}>/ {planInfo.duration}</Text>
         </View>
       </View>
 
