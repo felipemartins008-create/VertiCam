@@ -26,6 +26,7 @@ import {
 import { Colors, Fonts, TypeScale, Radii, Buttons } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
 import { createEmbeddedCheckoutSession, getStripeCheckoutUrl, STRIPE_PUBLISHABLE_KEY } from '../config/stripe';
+import { getPricingForLanguage } from '../config/pricing';
 import { useApp } from '../context/AppContext';
 import { fmt, getQuizCopy } from '../services/i18n';
 
@@ -48,6 +49,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 }) => {
   const { language } = useApp();
   const c = getQuizCopy(language).checkout;
+  const regionalPricing = getPricingForLanguage(language);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'paypal'>('card');
@@ -102,8 +104,8 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         setLoading(true);
         setErrorMessage(null);
 
-        // 1. Chiamiamo l'endpoint serverless per generare la sessione
-        const session = await createEmbeddedCheckoutSession(planId, userEmail);
+        // 1. Chiamiamo l'endpoint serverless per generare la sessione (moeda PPP + locale ativo)
+        const session = await createEmbeddedCheckoutSession(planId, userEmail, 'embedded_page', language);
         if (!session || !session.clientSecret) {
           throw new Error('Impossibile avviare la sessione di pagamento.');
         }
@@ -160,7 +162,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         checkoutInstanceRef.current = null;
       }
     };
-  }, [visible, planId, userEmail]);
+  }, [visible, planId, userEmail, language]);
 
   const handleFallbackDirectCheckout = () => {
     const url = getStripeCheckoutUrl(planId, userEmail);
@@ -171,17 +173,13 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     }
   };
 
-  const installmentAmount = {
-    '1_month': '€ 6,66',
-    '3_months': '€ 12,66',
-    '6_months': '€ 19,99',
-  }[planId] || '€ 12,66';
+  const installmentAmount = regionalPricing.plans[planId]?.installment3Display || regionalPricing.plans['3_months'].installment3Display;
 
   const handlePayPalCheckout = async () => {
     try {
       setPaypalLoading(true);
-      // Cria a sessão com uiMode 'hosted' para redirecionar ao checkout oficial com PayPal
-      const session = await createEmbeddedCheckoutSession(planId, userEmail, 'hosted');
+      // Cria a sessão com uiMode 'hosted' para redirecionar ao checkout oficial com PayPal no idioma/moeda ativos
+      const session = await createEmbeddedCheckoutSession(planId, userEmail, 'hosted', language);
       if (session?.url) {
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
           window.location.href = session.url;
@@ -209,7 +207,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     '1_month': {
       title: c.plan1Title,
       duration: c.plan1Duration,
-      priceTotal: '€ 19,99',
+      priceTotal: regionalPricing.plans['1_month'].totalDisplay,
       cadence: c.plan1Cadence,
       savings: null,
       highlight: false,
@@ -217,16 +215,16 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     '3_months': {
       title: c.plan3Title,
       duration: c.plan3Duration,
-      priceTotal: '€ 37,99',
-      cadence: c.plan3Cadence,
+      priceTotal: regionalPricing.plans['3_months'].totalDisplay,
+      cadence: fmt(c.plan3Cadence, { perMonth: regionalPricing.plans['3_months'].perMonthDisplay }),
       savings: c.plan3Savings,
       highlight: true,
     },
     '6_months': {
       title: c.plan6Title,
       duration: c.plan6Duration,
-      priceTotal: '€ 59,99',
-      cadence: c.plan6Cadence,
+      priceTotal: regionalPricing.plans['6_months'].totalDisplay,
+      cadence: fmt(c.plan6Cadence, { perMonth: regionalPricing.plans['6_months'].perMonthDisplay }),
       savings: c.plan6Savings,
       highlight: false,
     },
@@ -234,7 +232,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     title: planName,
     duration: c.plan3Duration,
     priceTotal: planPrice,
-    cadence: c.plan3Cadence,
+    cadence: fmt(c.plan3Cadence, { perMonth: regionalPricing.plans['3_months'].perMonthDisplay }),
     savings: null,
     highlight: false,
   };

@@ -40,18 +40,20 @@ export function getStripeCheckoutUrl(planId: string, email?: string): string {
 export const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
 
 /**
- * Cria uma sessão do Stripe Checkout (Embedded ou Hosted/PayPal) via endpoint serverless da Vercel
+ * Cria uma sessão do Stripe Checkout (Embedded ou Hosted/PayPal) via endpoint serverless da Vercel,
+ * respeitando a moeda proporcional (PPP) e o idioma ativo do visitante.
  */
 export async function createEmbeddedCheckoutSession(
-  planId: string, 
+  planId: string,
   email?: string,
-  uiMode: 'embedded_page' | 'hosted' = 'embedded_page'
+  uiMode: 'embedded_page' | 'hosted' = 'embedded_page',
+  language?: string
 ): Promise<{ clientSecret?: string; url?: string; sessionId?: string; publishableKey?: string } | null> {
   try {
     const res = await fetch('/api/create-checkout-session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ planId, email, uiMode })
+      body: JSON.stringify({ planId, email, uiMode, language })
     });
     if (!res.ok) return null;
     const data = await res.json();

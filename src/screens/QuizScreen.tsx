@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
+import { getPricingForLanguage } from '../config/pricing';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import {
   ChevronRight,
@@ -95,6 +96,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setLanguage,
   } = useApp();
   const q = getQuizCopy(language);
+  const pricing = getPricingForLanguage(language);
   const activeLangOption = getLanguageOption(language);
   const { width } = useWindowDimensions();
   const isDesktop = !forceMobile && width >= 768;
@@ -526,12 +528,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
     const targetDate = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000);
     const monthName = q.step5.months[targetDate.getMonth()] || '';
+    const day = targetDate.getDate();
+    const year = targetDate.getFullYear();
     const dateFormatted =
-      language === 'ja' || language === 'ko'
-        ? `${targetDate.getFullYear()} ${monthName} ${targetDate.getDate()}`
+      language === 'ja'
+        ? `${year}年${monthName}${day}日`
+        : language === 'ko'
+        ? `${year}년 ${monthName} ${day}일`
         : language === 'en'
-        ? `${monthName} ${targetDate.getDate()}, ${targetDate.getFullYear()}`
-        : `${targetDate.getDate()} ${monthName} ${targetDate.getFullYear()}`;
+        ? `${monthName} ${day}, ${year}`
+        : language === 'pt' || language === 'es'
+        ? `${day} de ${monthName} de ${year}`
+        : language === 'de'
+        ? `${day}. ${monthName} ${year}`
+        : `${day} ${monthName} ${year}`;
 
     return {
       weeksCount,
@@ -546,7 +556,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const proofAthlete = gender === 'female'
     ? {
-        name: 'Martina Riva',
+        name: q.step5.femaleAthleteName,
         role: q.step5.femaleAthleteRole,
         beforeJump: 32,
         gain: targetGainCm > 0 ? targetGainCm : 15,
@@ -554,7 +564,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         image: require('../../assets/proof-jump-female.png'),
       }
     : {
-        name: 'Marco Ferri',
+        name: q.step5.maleAthleteName,
         role: q.step5.maleAthleteRole,
         beforeJump: 31,
         gain: targetGainCm > 0 ? targetGainCm : 15,
@@ -806,7 +816,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       >
         {options.map((opt) => {
           const isSelected = selectedId === opt.id;
-          const isLongMobileLabel = !isDesktop && opt.pillTitle.length >= 12;
+          const isLongMobileLabel = !isDesktop && opt.pillTitle.length >= 11;
 
           return (
             <TouchableOpacity
@@ -2090,7 +2100,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     ))}
                   </View>
                   <Text style={styles.loaderAuthorName}>
-                    {gender === 'female' ? 'Giulia B.' : 'Matteo R.'}
+                    {gender === 'female' ? q.step12.reviewFemaleAuthor : q.step12.reviewMaleAuthor}
                   </Text>
                 </View>
 
@@ -2207,11 +2217,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={styles.planDurationBadge}>
                       <Text style={styles.planDurationBadgeText}>{q.step13.plan1Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€19.99</Text>
+                    <Text style={styles.planTotalPriceText}>{pricing.plans['1_month'].totalDisplay}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.66</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['1_month'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2245,11 +2255,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
                       <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>{q.step13.plan3Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>{q.step13.plan3Total}</Text>
+                    <Text style={styles.planTotalPriceText}>
+                      {`${pricing.plans['3_months'].totalDisplay} (${pricing.plans['3_months'].perMonthDisplay}/${pricing.monthUnitShort})`}
+                    </Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.42</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['3_months'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2279,11 +2291,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
                       <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>{q.step13.plan6Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>{q.step13.plan6Total}</Text>
+                    <Text style={styles.planTotalPriceText}>
+                      {`${pricing.plans['6_months'].totalDisplay} (${pricing.plans['6_months'].perMonthDisplay}/${pricing.monthUnitShort})`}
+                    </Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.33</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['6_months'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2464,11 +2478,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={styles.planDurationBadge}>
                       <Text style={styles.planDurationBadgeText}>{q.step13.plan1Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>€19.99</Text>
+                    <Text style={styles.planTotalPriceText}>{pricing.plans['1_month'].totalDisplay}</Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.66</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['1_month'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2502,11 +2516,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
                       <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>{q.step13.plan3Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>{q.step13.plan3Total}</Text>
+                    <Text style={styles.planTotalPriceText}>
+                      {`${pricing.plans['3_months'].totalDisplay} (${pricing.plans['3_months'].perMonthDisplay}/${pricing.monthUnitShort})`}
+                    </Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.42</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['3_months'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2536,11 +2552,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
                       <Text style={[styles.planDurationBadgeText, { color: '#00E676' }]}>{q.step13.plan6Badge}</Text>
                     </View>
-                    <Text style={styles.planTotalPriceText}>{q.step13.plan6Total}</Text>
+                    <Text style={styles.planTotalPriceText}>
+                      {`${pricing.plans['6_months'].totalDisplay} (${pricing.plans['6_months'].perMonthDisplay}/${pricing.monthUnitShort})`}
+                    </Text>
                   </View>
                   <View style={styles.cardBottomContent}>
                     <View style={styles.planDailyPriceRow}>
-                      <Text style={styles.planDailyPriceDigits}>€0.33</Text>
+                      <Text style={styles.planDailyPriceDigits}>{pricing.plans['6_months'].perDayDisplay}</Text>
                       <Text style={styles.planDailySubText}>{q.step13.perDay}</Text>
                     </View>
                     <View style={styles.planGiftBox}>
@@ -2646,13 +2664,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             ? `${q.step13.plan3Name} (${q.step13.popularBadge})`
             : q.step13.plan6Name
         }
-        planPrice={
-          selectedPlan === '1_month'
-            ? '€ 19,99'
-            : selectedPlan === '3_months'
-            ? '€ 37,99'
-            : '€ 59,99'
-        }
+        planPrice={pricing.plans[selectedPlan].totalDisplay}
       />
 
       {/* Modal de Seleção de Idioma (11 Idiomas - sincronizado com todo o app) */}
