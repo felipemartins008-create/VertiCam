@@ -15,20 +15,46 @@ const PRODUCTS = {
   '6_months': { id: 'prod_VUoNBAsJB2KNpc', intervalCount: 6 }
 };
 
-// Tabela espelhada de preços PPP (sincronizada com src/config/pricing.ts)
-const REGIONAL_STRIPE_CONFIG = {
-  pt: { currency: 'brl', locale: 'pt-BR', amounts: { '1_month': 3990, '3_months': 7490, '6_months': 11990 } },
-  it: { currency: 'eur', locale: 'it', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  fr: { currency: 'eur', locale: 'fr', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  de: { currency: 'eur', locale: 'de', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  es: { currency: 'eur', locale: 'es', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  ru: { currency: 'eur', locale: 'ru', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  en: { currency: 'usd', locale: 'en', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  pl: { currency: 'pln', locale: 'pl', amounts: { '1_month': 4999, '3_months': 9499, '6_months': 14999 } },
-  tr: { currency: 'try', locale: 'tr', amounts: { '1_month': 24990, '3_months': 46990, '6_months': 74990 } },
-  ja: { currency: 'jpy', locale: 'ja', amounts: { '1_month': 2480, '3_months': 4680, '6_months': 7480 } },
-  ko: { currency: 'krw', locale: 'ko', amounts: { '1_month': 22900, '3_months': 42900, '6_months': 68900 } }
+// Tabela espelhada de preços PPP por moeda (sincronizada com src/config/pricing.ts)
+const CURRENCY_PRICING = {
+  brl: { currency: 'brl', amounts: { '1_month': 3990, '3_months': 7490, '6_months': 11990 } },
+  eur: { currency: 'eur', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
+  usd: { currency: 'usd', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
+  pln: { currency: 'pln', amounts: { '1_month': 4999, '3_months': 9499, '6_months': 14999 } },
+  try: { currency: 'try', amounts: { '1_month': 24990, '3_months': 46990, '6_months': 74990 } },
+  jpy: { currency: 'jpy', amounts: { '1_month': 2480, '3_months': 4680, '6_months': 7480 } },
+  krw: { currency: 'krw', amounts: { '1_month': 22900, '3_months': 42900, '6_months': 68900 } }
 };
+
+const LANG_TO_LOCALE = {
+  pt: 'pt-BR', it: 'it', fr: 'fr', de: 'de', es: 'es',
+  ru: 'ru', en: 'en', pl: 'pl', tr: 'tr', ja: 'ja', ko: 'ko'
+};
+
+const LANG_TO_DEFAULT_CURRENCY = {
+  pt: 'brl', it: 'eur', fr: 'eur', de: 'eur', es: 'eur',
+  ru: 'eur', en: 'usd', pl: 'pln', tr: 'try', ja: 'jpy', ko: 'krw'
+};
+
+const EURO_COUNTRIES = new Set([
+  'IT', 'FR', 'DE', 'ES', 'PT', 'AT', 'BE', 'NL', 'IE', 'FI', 'GR',
+  'SK', 'SI', 'LT', 'LV', 'EE', 'CY', 'MT', 'LU', 'HR', 'CH', 'SE',
+  'DK', 'NO', 'CZ', 'HU', 'RO', 'BG', 'GB', 'RU'
+]);
+
+function resolveCurrencyByCountry(countryCode, fallbackLang) {
+  const cc = String(countryCode || '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(cc) && cc !== 'XX') {
+    if (cc === 'BR') return 'brl';
+    if (cc === 'PL') return 'pln';
+    if (cc === 'TR') return 'try';
+    if (cc === 'JP') return 'jpy';
+    if (cc === 'KR') return 'krw';
+    if (EURO_COUNTRIES.has(cc)) return 'eur';
+    return 'usd';
+  }
+  return LANG_TO_DEFAULT_CURRENCY[fallbackLang] || 'usd';
+}
 
 module.exports = async (req, res) => {
   // CORS
@@ -50,7 +76,10 @@ module.exports = async (req, res) => {
     const email = body.email || undefined;
     const uiMode = body.uiMode || 'embedded_page';
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
-    const region = REGIONAL_STRIPE_CONFIG[langCode] || REGIONAL_STRIPE_CONFIG.en;
+    const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
+    const currencyKey = resolveCurrencyByCountry(ipCountry, langCode);
+    const region = CURRENCY_PRICING[currencyKey] || CURRENCY_PRICING.usd;
+    const stripeLocale = LANG_TO_LOCALE[langCode] || 'en';
     const product = PRODUCTS[planId];
 
     const origin = req.headers.origin || 'https://verticam.vercel.app';
@@ -61,7 +90,7 @@ module.exports = async (req, res) => {
       `mode=subscription`,
       `line_items[0][quantity]=1`,
       `allow_promotion_codes=true`,
-      `locale=${encodeURIComponent(region.locale)}`
+      `locale=${encodeURIComponent(stripeLocale)}`
     ];
 
     if (region.currency === 'eur' && PRICES_EUR[planId]) {

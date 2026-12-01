@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
-import { getPricingForLanguage } from '../config/pricing';
+import { getPricingForRegion } from '../config/pricing';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import {
   ChevronRight,
@@ -94,9 +94,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     reloadUserData,
     language,
     setLanguage,
+    countryCode,
   } = useApp();
   const q = getQuizCopy(language);
-  const pricing = getPricingForLanguage(language);
+  const pricing = getPricingForRegion(language, countryCode);
   const activeLangOption = getLanguageOption(language);
   const { width } = useWindowDimensions();
   const isDesktop = !forceMobile && width >= 768;

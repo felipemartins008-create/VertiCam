@@ -88,6 +88,7 @@ interface AppContextType {
   seedDemoJumpHistory: () => void;
   language: SupportedLanguage;
   setLanguage: (lang: SupportedLanguage) => void;
+  countryCode: string | null;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -107,6 +108,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
   const [isInitialDataReady, setIsInitialDataReady] = useState<boolean>(false);
   const [language, setLanguageState] = useState<SupportedLanguage>(getLanguage());
+  const [countryCode, setCountryCode] = useState<string | null>(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlCountry = params.get('country')?.trim().toUpperCase();
+        if (urlCountry && /^[A-Z]{2}$/.test(urlCountry)) {
+          return urlCountry;
+        }
+        const cached = window.sessionStorage?.getItem('verticam_geo_country');
+        if (cached && /^[A-Z]{2}$/.test(cached)) {
+          return cached;
+        }
+      } catch {}
+    }
+    return null;
+  });
+
+  // Detecta o país real via cabeçalho IP da Vercel (/api/geo) em segundo plano (~20ms, sem travar a UI)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlCountry = params.get('country')?.trim().toUpperCase();
+      if (urlCountry && /^[A-Z]{2}$/.test(urlCountry)) {
+        setCountryCode(urlCountry);
+        return;
+      }
+    } catch {}
+
+    let cancelled = false;
+    fetch('/api/geo')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.country) return;
+        const cc = String(data.country).trim().toUpperCase();
+        if (/^[A-Z]{2}$/.test(cc)) {
+          setCountryCode(cc);
+          try {
+            window.sessionStorage?.setItem('verticam_geo_country', cc);
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Motor de Prescrição
   const [athleteBaseline, setAthleteBaseline] = useState<AthleteBaseline>(DEFAULT_BASELINE);
@@ -626,6 +675,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         seedDemoJumpHistory,
         language,
         setLanguage: handleSetLanguage,
+        countryCode,
       }}
     >
       {children}

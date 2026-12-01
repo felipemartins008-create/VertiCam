@@ -26,7 +26,7 @@ import {
 import { Colors, Fonts, TypeScale, Radii, Buttons } from '../theme/colors';
 import { VertiCamLogo } from './VertiCamLogo';
 import { createEmbeddedCheckoutSession, getStripeCheckoutUrl, STRIPE_PUBLISHABLE_KEY } from '../config/stripe';
-import { getPricingForLanguage } from '../config/pricing';
+import { getPricingForRegion } from '../config/pricing';
 import { useApp } from '../context/AppContext';
 import { fmt, getQuizCopy } from '../services/i18n';
 
@@ -47,9 +47,9 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
   planPrice,
   userEmail,
 }) => {
-  const { language } = useApp();
+  const { language, countryCode } = useApp();
   const c = getQuizCopy(language).checkout;
-  const regionalPricing = getPricingForLanguage(language);
+  const regionalPricing = getPricingForRegion(language, countryCode);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'paypal'>('card');

@@ -25,12 +25,12 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
 import { fmt, getAuthPaywallCopy } from '../services/i18n';
-import { getPricingForLanguage } from '../config/pricing';
+import { getPricingForRegion } from '../config/pricing';
 
 export const PaywallScreen: React.FC = () => {
-  const { navigate, setSubscribed, language } = useApp();
+  const { navigate, setSubscribed, language, countryCode } = useApp();
   const copy = getAuthPaywallCopy(language).paywall;
-  const pricing = getPricingForLanguage(language);
+  const pricing = getPricingForRegion(language, countryCode);
   const [selectedPlan, setSelectedPlan] = useState<'6m' | '1m'>('6m');
   const [isLoading, setIsLoading] = useState<boolean>(false);
 

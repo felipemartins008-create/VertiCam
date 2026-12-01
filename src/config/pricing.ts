@@ -247,3 +247,50 @@ export const REGIONAL_PRICING: Record<SupportedLanguage, RegionalPricing> = {
 export function getPricingForLanguage(lang: SupportedLanguage): RegionalPricing {
   return REGIONAL_PRICING[lang] || REGIONAL_PRICING.en;
 }
+
+const EURO_COUNTRIES = new Set([
+  'IT', 'FR', 'DE', 'ES', 'PT', 'AT', 'BE', 'NL', 'IE', 'FI', 'GR',
+  'SK', 'SI', 'LT', 'LV', 'EE', 'CY', 'MT', 'LU', 'HR', 'CH', 'SE',
+  'DK', 'NO', 'CZ', 'HU', 'RO', 'BG', 'GB', 'RU',
+]);
+
+/**
+ * Resolve a moeda e tabela PPP pelo país real do IP (x-vercel-ip-country),
+ * preservando o idioma (stripeLocale e monthUnitShort) escolhido pelo usuário.
+ * Exemplo: brasileiro na Itália (?lang=pt, country=IT) -> textos em PT, cobrança em EUR (€).
+ * Brasileiro no Brasil com iPhone em inglês (?lang=en, country=BR) -> textos em EN, cobrança em BRL (R$).
+ */
+export function getPricingForRegion(
+  lang: SupportedLanguage,
+  countryCode?: string | null
+): RegionalPricing {
+  const langPricing = getPricingForLanguage(lang);
+  const cc = (countryCode || '').trim().toUpperCase();
+  if (!cc || cc.length !== 2) {
+    return langPricing;
+  }
+
+  let baseSource: RegionalPricing;
+  if (cc === 'BR') {
+    baseSource = REGIONAL_PRICING.pt;
+  } else if (cc === 'PL') {
+    baseSource = REGIONAL_PRICING.pl;
+  } else if (cc === 'TR') {
+    baseSource = REGIONAL_PRICING.tr;
+  } else if (cc === 'JP') {
+    baseSource = REGIONAL_PRICING.ja;
+  } else if (cc === 'KR') {
+    baseSource = REGIONAL_PRICING.ko;
+  } else if (EURO_COUNTRIES.has(cc)) {
+    baseSource = REGIONAL_PRICING.it;
+  } else {
+    baseSource = REGIONAL_PRICING.en;
+  }
+
+  return {
+    currency: baseSource.currency,
+    plans: baseSource.plans,
+    stripeLocale: langPricing.stripeLocale,
+    monthUnitShort: langPricing.monthUnitShort,
+  };
+}
