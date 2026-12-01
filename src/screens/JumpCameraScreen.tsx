@@ -188,7 +188,7 @@ export const JumpCameraScreen: React.FC = () => {
                 activeOpacity={0.85}
               >
                 <View style={styles.shutterInner}>
-                  <Flame size={28} color="#0F172A" />
+                  <Flame size={28} color="#0A0A0B" />
                 </View>
               </TouchableOpacity>
 
@@ -216,7 +216,7 @@ export const JumpCameraScreen: React.FC = () => {
             </View>
 
             <View style={styles.jumpNowBadge}>
-              <Flame size={24} color="#0F172A" />
+              <Flame size={24} color="#0A0A0B" />
               <Text style={styles.jumpNowText}>SALTA AL MASSIMO VERSO L'ALTO!</Text>
             </View>
           </View>
@@ -319,7 +319,7 @@ export const JumpCameraScreen: React.FC = () => {
                   size="medium"
                   onPress={handleConfirmResult}
                   style={styles.confirmBtn}
-                  icon={<CheckCircle size={18} color="#0F172A" />}
+                  icon={<CheckCircle size={18} color="#0A0A0B" />}
                 />
               </View>
             </View>
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   },
   courtBackground: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.9)',
+    backgroundColor: 'rgba(230, 30, 42, 0.9)',
     paddingVertical: 8,
     paddingHorizontal: 18,
     borderRadius: 20,
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   jumpNowText: {
-    color: '#0F172A',
+    color: '#0A0A0B',
     fontWeight: '900',
     fontSize: 16,
   },
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   },
   liveResultRow: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,
@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stepBtn: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 6,
@@ -666,7 +666,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.cardBorder,

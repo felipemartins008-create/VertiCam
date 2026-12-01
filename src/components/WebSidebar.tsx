@@ -154,7 +154,7 @@ export const WebSidebar: React.FC = () => {
           </View>
         ) : (
           <View style={styles.logoIcon}>
-            <Zap size={16} color="#080C14" fill={Colors.primary} />
+            <Zap size={16} color="#FFFFFF" fill="#FFFFFF" />
           </View>
         )}
         <TouchableOpacity
@@ -213,7 +213,7 @@ export const WebSidebar: React.FC = () => {
 
 const styles = StyleSheet.create({
   sidebar: {
-    backgroundColor: '#080C14',
+    backgroundColor: '#0A0A0B',
     height: '100%' as any,
     borderRightWidth: 1,
     borderRightColor: Colors.cardBorder,
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   navItemActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
   },
   iconBox: {
     width: 32,
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   iconBoxActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
   },
   iconBoxDanger: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
   },
   navLabel: {
     fontSize: 13,
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     borderWidth: 1.5,
     borderColor: Colors.primary,
     alignItems: 'center',

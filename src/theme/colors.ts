@@ -1,45 +1,71 @@
+import { Platform } from 'react-native';
+
+/**
+ * VertiCam Official Identity — Design Tokens
+ * - Preto Carbono (Base): #0A0A0B
+ * - Carmesim Cinético (Ação): #E61E2A
+ * - Branco Óptico (Dados): #FFFFFF
+ * - Grafite Técnico (Superfície): #18181B
+ * - Tipografia Display: Space Grotesk
+ * - Tipografia Telemetria: JetBrains Mono / Inter
+ */
+export const Fonts = {
+  display: Platform.select({
+    web: '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif',
+    default: undefined,
+  }),
+  body: Platform.select({
+    web: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+    default: undefined,
+  }),
+  mono: Platform.select({
+    web: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    default: undefined,
+  }),
+} as const;
+
 export const Colors = {
-  // Backgrounds - High-Contrast Deep Black & Carbon (Estilo IMPULSÃO)
-  background: '#070709',       // Preto profundo / Ônix
-  cardBackground: '#121216',   // Carbono escuro elevado
+  // Backgrounds — Preto Carbono & Grafite Técnico (Identidade VertiCam)
+  background: '#0A0A0B',       // Preto Carbono (Base)
+  cardBackground: '#18181B',   // Grafite Técnico (Superfície)
   cardBorder: 'rgba(255, 255, 255, 0.08)', // Borda sutil de alto contraste
-  surfaceHighlight: '#1A1A22', // Superfície ativa / selecionada
-  surfaceDark: '#0A0A0D',      // Fundo rebaixado
+  surfaceHighlight: '#222227', // Superfície ativa / selecionada sobre Grafite Técnico
+  surfaceDark: '#111114',      // Superfície rebaixada interna (inset dentro de cards #18181B)
 
-  // Brand Accents - Vermelho Elétrico & Carmesim (Identidade IMPULSÃO)
-  primary: '#FF1E27',          // Vermelho Elétrico Primário (botões de ação, badges)
-  primaryHover: '#E50914',     // Vermelho Intenso / Hover
-  primaryGlow: 'rgba(255, 30, 39, 0.28)', // Brilho neon vermelho
-  primarySubtle: 'rgba(255, 30, 39, 0.12)', // Fundo de tags/pílulas
+  // Brand Accents — Carmesim Cinético (Ação)
+  primary: '#E61E2A',          // Carmesim Cinético (Ação, PRs, picos de potência, vetores)
+  primaryHover: '#C81722',     // Carmesim Cinético escuro / hover
+  primaryGlow: 'rgba(230, 30, 42, 0.28)', // Brilho cinético
+  primarySubtle: 'rgba(230, 30, 42, 0.14)', // Fundo sutil de tags/pílulas
 
-  secondary: '#FF3B44',        // Vermelho Coral / Secundário dinâmico
-  secondaryGlow: 'rgba(255, 59, 68, 0.22)',
+  secondary: '#F43F4A',        // Carmesim claro / secundário dinâmico
+  secondaryGlow: 'rgba(230, 30, 42, 0.22)',
 
-  accentRed: '#FF1E27',        // Vermelho Destaque
-  accentCrimson: '#DC2626',    // Vermelho Escuro
+  accentRed: '#E61E2A',        // Carmesim Cinético
+  accentCrimson: '#B91620',    // Carmesim profundo
   accentCoral: '#FF5252',      // Coral claro para detalhes
-  accentGreen: '#10B981',      // Verde apenas para confirmação/sucesso
-  accentYellow: '#F59E0B',     // Amarelo para alertas
+  accentGreen: '#10B981',      // Esmeralda semântico (confirmação/prontidão ótima)
+  accentYellow: '#F59E0B',     // Âmbar semântico (alerta/fadiga moderada)
   accentBlue: '#38BDF8',       // Azul técnico discreto se necessário
 
-  // Typography
-  textPrimary: '#FFFFFF',      // Branco puro
-  textSecondary: '#A1A1AA',    // Cinza claro neutro (Zinc 400)
+  // Typography — Branco Óptico (Dados)
+  textPrimary: '#FFFFFF',      // Branco Óptico
+  textSecondary: '#A1A1AA',    // Cinza neutro (Zinc 400)
   textMuted: '#71717A',        // Cinza médio para legendas (Zinc 500)
-  textRed: '#FF2A33',          // Texto de ênfase vermelho
+  textRed: '#E61E2A',          // Texto de ênfase Carmesim Cinético
 
   // System
   success: '#10B981',
   warning: '#F59E0B',
-  error: '#EF4444',
+  error: '#E61E2A',
   black: '#000000',
   white: '#FFFFFF',
 
   // Gradients (Linear gradient arrays)
-  gradientHero: ['#121216', '#070709'] as const,
-  gradientAccent: ['#FF1E27', '#DC2626'] as const, // Gradiente Vermelho IMPULSÃO
-  gradientRedGlow: ['#FF2A33', '#B91C1C'] as const,
-  gradientCard: ['#141419', '#0D0D11'] as const,
-  gradientFire: ['#FF3B30', '#FF1E27', '#991B1B'] as const,
+  gradientHero: ['#18181B', '#0A0A0B'] as const,
+  gradientAccent: ['#E61E2A', '#B91620'] as const,
+  gradientRedGlow: ['#E61E2A', '#991B1B'] as const,
+  gradientCard: ['#18181B', '#121215'] as const,
+  gradientFire: ['#F43F4A', '#E61E2A', '#991B1B'] as const,
   gradientGold: ['#FBBF24', '#D97706'] as const,
 };

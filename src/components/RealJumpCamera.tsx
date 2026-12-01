@@ -25,7 +25,7 @@ import {
   ZoomIn,
   Smartphone,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import {
   analyzeJumpVideo,
@@ -1394,7 +1394,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               }}
               style={{
                 width: '100%',
-                accentColor: '#B91C1C',
+                accentColor: '#E61E2A',
                 cursor: 'pointer',
                 margin: '2px 0',
               }}
@@ -1438,7 +1438,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                       activeOpacity={0.8}
                     >
                       <View style={styles.markerCardHeader}>
-                        <ArrowUpRight size={14} color="#FF1E27" strokeWidth={2.5} />
+                        <ArrowUpRight size={14} color="#E61E2A" strokeWidth={2.5} />
                         <Text style={styles.markerCardTag}>{copy.takeoffTag}</Text>
                       </View>
                       <Text style={styles.markerSubHint}>{copy.takeoffSub}</Text>
@@ -1604,7 +1604,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -1636,9 +1636,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   jumpTypeBadge: {
-    backgroundColor: 'rgba(185, 28, 28, 0.16)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.45)',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1650,7 +1650,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.7,
   },
   title: {
-    color: '#FAFAFA',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: -0.2,
@@ -1664,7 +1665,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   uploadDropzone: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
@@ -1677,9 +1678,9 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 14,
-    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.38)',
+    borderColor: 'rgba(230, 30, 42, 0.38)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1688,9 +1689,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   uploadDropTitle: {
+    fontFamily: Fonts.display,
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.15,
   },
   uploadDropSub: {
@@ -1707,9 +1709,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderRadius: 14,
-    backgroundColor: 'rgba(185, 28, 28, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(185, 28, 28, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
   },
   cleanTutorialBtnOpen: {
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
@@ -1727,7 +1729,7 @@ const styles = StyleSheet.create({
   },
   cleanUploadBtn: {
     width: '100%',
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderRadius: 16,
     height: 54,
     paddingHorizontal: 20,
@@ -1737,6 +1739,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cleanUploadBtnText: {
+    fontFamily: Fonts.display,
     fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -1746,7 +1749,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
     flexDirection: 'row',
@@ -1779,6 +1782,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   checkinSectionLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#71717A',
@@ -1786,7 +1790,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   checkinStepsCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1813,7 +1817,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkinIconTileHighlight: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   checkinStepTextCol: {
     flex: 1,
@@ -1823,7 +1827,7 @@ const styles = StyleSheet.create({
   checkinStepTitle: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   checkinStepDesc: {
@@ -1832,26 +1836,27 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   checkinStepSpec: {
+    fontFamily: Fonts.mono,
     fontSize: 12.5,
     fontWeight: '600',
     color: '#71717A',
     fontVariant: ['tabular-nums'],
   },
   checkinStepSpecHighlight: {
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   importantNoticeCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 13,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.065)',
     borderLeftWidth: 3,
-    borderLeftColor: '#B91C1C',
+    borderLeftColor: '#E61E2A',
   },
   importantNoticeTitle: {
     fontSize: 11,
@@ -1871,6 +1876,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   analyzingTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
@@ -1904,11 +1910,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   reviewFpsChipText: {
+    fontFamily: Fonts.mono,
     color: '#D4D4D8',
     fontSize: 11.5,
     fontWeight: '700',
@@ -1920,9 +1927,9 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.22)',
+    borderColor: 'rgba(230, 30, 42, 0.22)',
   },
   guideDot: {
     width: 8,
@@ -1954,7 +1961,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   fpsConfirmBox: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 12,
     borderWidth: 1,
@@ -1964,7 +1971,7 @@ const styles = StyleSheet.create({
   selectedFileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     paddingVertical: 12,
     paddingHorizontal: 14,
@@ -2013,7 +2020,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   preUploadFpsCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -2024,6 +2031,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   preUploadFpsTitle: {
+    fontFamily: Fonts.display,
     fontSize: 15,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -2040,7 +2048,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#18181F',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     paddingVertical: 13,
     paddingHorizontal: 14,
@@ -2049,7 +2057,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   preFpsRowBtnRecommended: {
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderColor: Colors.primary,
     borderWidth: 1.5,
   },
@@ -2065,6 +2073,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   preFpsRowValue: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '900',
@@ -2115,7 +2124,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   confirmFpsBtn: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderRadius: 14,
     height: 50,
     paddingHorizontal: 16,
@@ -2125,6 +2134,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   confirmFpsBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '800',
@@ -2149,7 +2159,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scientificValidityBox: {
-    backgroundColor: '#0B0B0F',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 13,
     borderWidth: 1,
@@ -2170,9 +2180,9 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: 12,
     borderRadius: 11,
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
   },
   fpsTutorialToggleText: {
     color: Colors.primary,
@@ -2180,7 +2190,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   fpsTutorialContentBox: {
-    backgroundColor: '#121217',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -2204,7 +2214,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -2240,7 +2250,7 @@ const styles = StyleSheet.create({
   },
   fpsOptionsRow: {
     flexDirection: 'row',
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderRadius: 12,
     padding: 3,
     gap: 2,
@@ -2255,9 +2265,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   fpsOptionPillActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   fpsOptionPillText: {
+    fontFamily: Fonts.mono,
     fontSize: 12.5,
     fontWeight: '700',
     color: '#A1A1AA',
@@ -2282,11 +2293,11 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   autoDetectCard: {
-    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderRadius: 16,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     gap: 6,
   },
   autoDetectBtn: {
@@ -2318,7 +2329,7 @@ const styles = StyleSheet.create({
   singleJumpBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0A0A0F',
+    backgroundColor: '#111114',
     borderRadius: 16,
     paddingVertical: 14,
     paddingRight: 16,
@@ -2336,7 +2347,7 @@ const styles = StyleSheet.create({
     width: 3,
     borderTopRightRadius: 3,
     borderBottomRightRadius: 3,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   singleJumpMetricCol: {
     flex: 1.25,
@@ -2360,6 +2371,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   singleJumpLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9.5,
     fontWeight: '700',
     color: '#71717A',
@@ -2371,6 +2383,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   singleJumpHeight: {
+    fontFamily: Fonts.display,
     fontSize: 30,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -2383,6 +2396,7 @@ const styles = StyleSheet.create({
     color: '#8A8A95',
   },
   singleJumpFlightVal: {
+    fontFamily: Fonts.mono,
     fontSize: 19,
     fontWeight: '700',
     color: '#E4E4E7',
@@ -2405,7 +2419,7 @@ const styles = StyleSheet.create({
   },
   jumpSlotCard: {
     flex: 1,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 10,
     borderWidth: 1,
@@ -2426,6 +2440,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   jumpSlotLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '800',
     color: '#94A3B8',
@@ -2440,6 +2455,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   jumpSlotValue: {
+    fontFamily: Fonts.mono,
     fontSize: 14,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -2463,6 +2479,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   metricsSummaryLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '800',
     color: '#94A3B8',
@@ -2470,6 +2487,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   metricsSummaryValue: {
+    fontFamily: Fonts.display,
     fontSize: 26,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -2492,14 +2510,14 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
   nextSlotPrompt: {
-    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
   },
   nextSlotPromptText: {
     color: '#FFFFFF',
@@ -2567,11 +2585,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   preAnalysisProgressCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     gap: 10,
   },
   preAnalysisHeaderRow: {
@@ -2605,7 +2623,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   scrubberToolbox: {
-    backgroundColor: '#0C0C11',
+    backgroundColor: '#111114',
     borderRadius: 16,
     padding: 13,
     borderWidth: 1,
@@ -2625,9 +2643,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   playbackTimeLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   playbackTimeTotal: {
@@ -2639,7 +2658,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -2647,7 +2666,7 @@ const styles = StyleSheet.create({
   },
   speedSelectorRow: {
     flexDirection: 'row',
-    backgroundColor: '#08080C',
+    backgroundColor: '#111114',
     borderRadius: 10,
     padding: 3,
     borderWidth: 1,
@@ -2661,9 +2680,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   speedBtnActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   speedBtnText: {
+    fontFamily: Fonts.mono,
     color: '#8A8A95',
     fontSize: 11.5,
     fontWeight: '700',
@@ -2684,12 +2704,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
     borderRadius: 10,
-    backgroundColor: '#16161D',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.085)',
   },
   frameStepText: {
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2699,7 +2719,7 @@ const styles = StyleSheet.create({
   },
   markerCard: {
     flex: 1,
-    backgroundColor: '#18181C',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
@@ -2707,8 +2727,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   markerCardActiveTakeoff: {
-    borderColor: 'rgba(255, 30, 39, 0.6)',
-    backgroundColor: 'rgba(255, 30, 39, 0.06)',
+    borderColor: 'rgba(230, 30, 42, 0.6)',
+    backgroundColor: 'rgba(230, 30, 42, 0.06)',
   },
   markerCardActiveLanding: {
     borderColor: 'rgba(255, 255, 255, 0.5)',
@@ -2745,6 +2765,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   markerTimestampText: {
+    fontFamily: Fonts.mono,
     fontSize: 22,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -2810,7 +2831,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   adjustGuideCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
@@ -2836,8 +2857,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   liveHintTakeoff: {
-    backgroundColor: 'rgba(255, 30, 39, 0.08)',
-    borderColor: 'rgba(255, 30, 39, 0.28)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
+    borderColor: 'rgba(230, 30, 42, 0.28)',
   },
   liveHintLanding: {
     backgroundColor: 'rgba(56, 189, 248, 0.08)',
@@ -2855,7 +2876,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   mainConfirmBtn: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: 14,
@@ -2870,6 +2891,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#7F1D1D',
   },
   mainConfirmBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
@@ -2877,7 +2899,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   switchVideoBtn: {
-    backgroundColor: '#18181C',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     paddingVertical: 14,
     flexDirection: 'row',

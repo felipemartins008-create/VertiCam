@@ -45,11 +45,14 @@ if (/<meta name="viewport"[^>]*>/i.test(html)) {
   html = html.replace('</head>', `    ${mobileViewport}\n  </head>`);
 }
 
-// Add performance head tags: instant dark background, anti-zoom mobile rules, preload LCP image
+// Add VertiCam Design Tokens: Google Fonts (Space Grotesk, Inter, JetBrains Mono), Carbon Black #0A0A0B, anti-zoom mobile rules, LCP preload
 const preloadTags = [
-  '    <meta name="theme-color" content="#07070A" />',
+  '    <meta name="theme-color" content="#0A0A0B" />',
   '    <meta name="color-scheme" content="dark" />',
-  '    <style>html, body, #root { background-color: #07070A !important; color: #FFFFFF; touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } input, textarea, select { font-size: 16px !important; }</style>',
+  '    <link rel="preconnect" href="https://fonts.googleapis.com" />',
+  '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+  '    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" />',
+  '    <style>html, body, #root { background-color: #0A0A0B !important; color: #FFFFFF; touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } :where(html, body, #root, [dir="auto"]) { font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; } input, textarea, select { font-size: 16px !important; }</style>',
 ];
 
 if (proofAssetPath) {

@@ -23,6 +23,7 @@ import {
   HelpCircle,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { Fonts } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { VolleyballPosition } from '../types';
 import { AuthService } from '../services/supabase';
@@ -662,7 +663,7 @@ export const ActivateAccountScreen: React.FC = () => {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#07070A',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     flexGrow: 1,
@@ -675,7 +676,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -688,7 +689,7 @@ const styles = StyleSheet.create({
   },
   modeToggleRow: {
     flexDirection: 'row',
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 4,
     borderWidth: 1,
@@ -702,12 +703,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modeTabActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   modeTabText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#8A8A95',
+    color: '#A1A1AA',
   },
   modeTabTextActive: {
     color: '#FFFFFF',
@@ -723,23 +724,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   stepRailDone: {
-    backgroundColor: '#991B1B',
+    backgroundColor: '#A3151E',
   },
   stepRailActive: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   headerBox: {
     gap: 4,
   },
   title: {
+    fontFamily: Fonts.display,
     fontSize: 20,
-    fontWeight: '800',
-    color: '#FAFAFA',
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 12.5,
-    color: '#8A8A95',
+    color: '#A1A1AA',
     lineHeight: 18,
   },
   infoBox: {
@@ -755,9 +757,9 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   errorBox: {
-    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.4)',
+    borderColor: 'rgba(230, 30, 42, 0.4)',
     borderRadius: 12,
     padding: 12,
   },
@@ -799,7 +801,7 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
     borderRadius: 12,
@@ -811,7 +813,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '500',
   },
@@ -821,7 +823,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   legHelpCard: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 10,
     padding: 11,
     borderWidth: 1,
@@ -844,13 +846,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   chipItemSelected: {
-    backgroundColor: '#1B1316',
-    borderColor: '#B91C1C',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    borderColor: '#E61E2A',
   },
   chipText: {
     fontSize: 12,
@@ -868,7 +870,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 12,
@@ -876,8 +878,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   equipmentItemSelected: {
-    backgroundColor: '#1B1316',
-    borderColor: '#B91C1C',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    borderColor: '#E61E2A',
   },
   radioCircle: {
     width: 18,
@@ -889,8 +891,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioCircleActive: {
-    backgroundColor: '#B91C1C',
-    borderColor: '#DC2626',
+    backgroundColor: '#E61E2A',
+    borderColor: '#E61E2A',
   },
   equipmentLabel: {
     fontSize: 13,
@@ -907,7 +909,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     height: 50,
@@ -915,9 +917,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   primaryBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.7,
   },
   backBtn: {
@@ -925,7 +928,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   backBtnText: {
-    color: '#8A8A95',
+    color: '#A1A1AA',
     fontSize: 12.5,
     fontWeight: '600',
   },

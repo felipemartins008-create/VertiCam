@@ -16,7 +16,7 @@ import {
   ArrowRight,
   UploadCloud,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { getFlowsCopy } from '../services/i18n';
 
@@ -86,8 +86,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
               margin: '0 auto',
               borderRadius: '20px',
               overflow: 'hidden',
-              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(255, 30, 39, 0.15)',
-              border: '1px solid rgba(255, 30, 39, 0.3)',
+              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(230, 30, 42, 0.16)',
+              border: '1px solid rgba(230, 30, 42, 0.32)',
             }}
           >
             {hasError ? (
@@ -99,7 +99,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   gap: '12px',
                   padding: '30px',
                   textAlign: 'center',
-                  backgroundColor: '#121216',
+                  backgroundColor: '#18181B',
                 }}
               >
                 <div
@@ -107,13 +107,13 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                     width: '48px',
                     height: '48px',
                     borderRadius: '24px',
-                    backgroundColor: 'rgba(255, 30, 39, 0.15)',
+                    backgroundColor: 'rgba(230, 30, 42, 0.15)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Play size={24} color="#FF1E27" />
+                  <Play size={24} color="#E61E2A" />
                 </div>
                 <div style={{ color: '#FFFFFF', fontSize: '14px', fontWeight: 'bold' }}>
                   {copy.videoReady}
@@ -129,7 +129,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   style={{
                     padding: '8px 16px',
                     borderRadius: '8px',
-                    backgroundColor: '#FF1E27',
+                    backgroundColor: '#E61E2A',
                     color: '#FFFFFF',
                     border: 'none',
                     fontWeight: 'bold',
@@ -179,12 +179,12 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   width: '64px',
                   height: '64px',
                   borderRadius: '32px',
-                  backgroundColor: 'rgba(255, 30, 39, 0.9)',
+                  backgroundColor: 'rgba(230, 30, 42, 0.92)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  boxShadow: '0 0 25px rgba(255, 30, 39, 0.6)',
+                  boxShadow: '0 0 25px rgba(230, 30, 42, 0.6)',
                   zIndex: 10,
                 }}
               >
@@ -278,14 +278,14 @@ const styles = StyleSheet.create({
     height: 380,
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   mobilePlaceholderText: {
-    color: '#94A3B8',
+    color: '#A1A1AA',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -342,9 +342,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   readyBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
 });

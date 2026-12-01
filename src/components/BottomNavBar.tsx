@@ -72,7 +72,7 @@ export const BottomNavBar: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     height: 72,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',

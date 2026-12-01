@@ -337,7 +337,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
     if (groundY !== null) {
       const gy = mapY(groundY);
       ctx.save();
-      ctx.strokeStyle = inAir ? 'rgba(220, 38, 38, 0.7)' : 'rgba(52, 211, 153, 0.65)';
+      ctx.strokeStyle = inAir ? 'rgba(230, 30, 42, 0.7)' : 'rgba(52, 211, 153, 0.65)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -737,7 +737,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             height: 248,
             objectFit: 'cover',
             borderRadius: 15,
-            backgroundColor: '#050507',
+            backgroundColor: '#0A0A0B',
             display: 'block',
           }}
         />
@@ -893,7 +893,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
             <Text
               style={[
                 styles.telemetryValue,
-                reps.length > 0 && { color: '#FAFAFA' },
+                reps.length > 0 && { color: '#FFFFFF' },
               ]}
             >
               {reps.length}
@@ -1006,7 +1006,7 @@ export const LiveWorkoutCamera: React.FC<LiveWorkoutCameraProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -1026,7 +1026,7 @@ const styles = StyleSheet.create({
   setHeaderTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   setHeaderSub: {
@@ -1041,7 +1041,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
   },
@@ -1061,10 +1061,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   setProgressBarDone: {
-    backgroundColor: '#991B1B',
+    backgroundColor: '#A3151E',
   },
   setProgressBarActive: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   videoWrapper: {
     position: 'relative',
@@ -1072,7 +1072,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: '#050507',
+    backgroundColor: '#0A0A0B',
   },
   livePill: {
     position: 'absolute',
@@ -1104,7 +1104,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
   },
   liveDotAir: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   cameraGuideOverlay: {
     position: 'absolute',
@@ -1148,7 +1148,7 @@ const styles = StyleSheet.create({
   livePillText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: 0.7,
   },
   weightCornerBadge: {
@@ -1165,12 +1165,12 @@ const styles = StyleSheet.create({
   weightCornerText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   telemetryCard: {
     flexDirection: 'row',
-    backgroundColor: '#0A0A0F',
+    backgroundColor: '#111114',
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 8,
@@ -1227,7 +1227,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#0A0A0F',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 9,
@@ -1235,8 +1235,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   repChipFatigue: {
-    borderColor: 'rgba(220, 38, 38, 0.45)',
-    backgroundColor: 'rgba(185, 28, 28, 0.1)',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
   },
   repChipIdx: {
     fontSize: 10,
@@ -1275,7 +1275,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   monitorActionBtn: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderRadius: 14,
     minHeight: 50,
     paddingVertical: 13,
@@ -1288,8 +1288,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   monitorActionBtnLive: {
-    backgroundColor: 'rgba(185, 28, 28, 0.14)',
-    borderColor: 'rgba(220, 38, 38, 0.55)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    borderColor: 'rgba(230, 30, 42, 0.55)',
   },
   monitorActionBtnText: {
     fontSize: 12,
@@ -1299,7 +1299,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   finishSetBtn: {
-    backgroundColor: '#16161D',
+    backgroundColor: '#18181B',
     borderRadius: 13,
     minHeight: 46,
     paddingVertical: 12,

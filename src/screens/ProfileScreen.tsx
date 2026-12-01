@@ -26,7 +26,7 @@ import {
   Globe,
   X,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import {
   getAppCopy,
@@ -429,7 +429,7 @@ export const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     padding: 16,
@@ -452,15 +452,17 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   eyebrow: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.4,
   },
   title: {
+    fontFamily: Fonts.display,
     fontSize: 25,
-    fontWeight: '800',
-    color: '#FAFAFA',
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   logoutBtn: {
@@ -470,7 +472,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
   },
@@ -485,7 +487,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#111115',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -495,16 +497,17 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#16161B',
+    backgroundColor: '#111114',
     borderWidth: 1.5,
-    borderColor: '#B91C1C',
+    borderColor: '#E61E2A',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitials: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
-    color: '#F4F4F5',
+    color: '#FFFFFF',
     letterSpacing: 0.6,
   },
   athleteInfo: {
@@ -516,22 +519,24 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   athleteName: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
     flexShrink: 1,
   },
   proBadge: {
-    backgroundColor: '#16161B',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#991B1B',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
   },
   proBadgeText: {
-    color: '#F4F4F5',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
     fontSize: 9,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -544,7 +549,7 @@ const styles = StyleSheet.create({
 
   // Sections
   sectionCard: {
-    backgroundColor: '#111115',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
@@ -558,15 +563,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionCategory: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '600',
     color: '#71717A',
     letterSpacing: 1.2,
   },
   sectionTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     marginTop: 2,
     letterSpacing: -0.2,
   },
@@ -574,9 +581,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#16161B',
+    backgroundColor: '#111114',
     borderWidth: 1,
-    borderColor: 'rgba(185, 28, 28, 0.65)',
+    borderColor: 'rgba(230, 30, 42, 0.55)',
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 9,
@@ -584,7 +591,7 @@ const styles = StyleSheet.create({
   editActionBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#E4E4E7',
+    color: '#FFFFFF',
   },
   saveAlert: {
     flexDirection: 'row',
@@ -598,7 +605,7 @@ const styles = StyleSheet.create({
   },
   saveAlertText: {
     fontSize: 12,
-    color: '#E4E4E7',
+    color: '#FFFFFF',
     fontWeight: '600',
   },
 
@@ -616,13 +623,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bioValue: {
+    fontFamily: Fonts.mono,
     fontSize: 18,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
     marginTop: 2,
   },
   bioUnit: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '500',
     color: '#71717A',
@@ -654,17 +663,17 @@ const styles = StyleSheet.create({
     color: '#A1A1AA',
   },
   input: {
-    backgroundColor: '#09090C',
+    backgroundColor: '#111114',
     borderRadius: 10,
     height: 44,
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     paddingHorizontal: 14,
     fontSize: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   saveBtn: {
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#E61E2A',
     height: 44,
     borderRadius: 11,
     alignItems: 'center',
@@ -672,7 +681,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveBtnText: {
-    color: '#09090B',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 12,
     letterSpacing: 0.4,
@@ -700,17 +710,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   langCodeBadge: {
-    backgroundColor: '#16161B',
+    backgroundColor: '#111114',
     borderWidth: 1,
-    borderColor: 'rgba(185, 28, 28, 0.65)',
+    borderColor: 'rgba(230, 30, 42, 0.55)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
   },
   langCodeBadgeText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
-    color: '#D4D4D8',
+    color: '#FFFFFF',
     letterSpacing: 0.6,
   },
   accountItemLabel: {
@@ -721,7 +732,7 @@ const styles = StyleSheet.create({
   accountItemValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     marginTop: 1,
   },
   accountItemSub: {
@@ -753,9 +764,10 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   activePillText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
-    color: '#D4D4D8',
+    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   stripeAuditLine: {
@@ -776,14 +788,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#09090C',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     height: 44,
     borderRadius: 11,
   },
   stripePortalBtnText: {
-    color: '#F4F4F5',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -800,7 +812,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 340,
     maxHeight: '78%',
-    backgroundColor: '#111115',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -816,9 +828,10 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   modalTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   modalSub: {
@@ -856,24 +869,25 @@ const styles = StyleSheet.create({
     width: 34,
     height: 26,
     borderRadius: 7,
-    backgroundColor: '#09090C',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCodePillActive: {
-    backgroundColor: '#16161B',
-    borderColor: '#B91C1C',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
+    borderColor: '#E61E2A',
   },
   modalCodeText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#A1A1AA',
     letterSpacing: 0.5,
   },
   modalCodeTextActive: {
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   modalLangName: {
     fontSize: 14,
@@ -881,7 +895,7 @@ const styles = StyleSheet.create({
     color: '#D4D4D8',
   },
   modalLangNameActive: {
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   modalLangEng: {
@@ -893,7 +907,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },

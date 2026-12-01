@@ -254,7 +254,7 @@ export const DailyCheckinScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0D14',
+    backgroundColor: '#0A0A0B',
   },
   header: {
     flexDirection: 'row',
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#161F30',
+    backgroundColor: '#18181B',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
   },
 
   cardSection: {
-    backgroundColor: '#111722',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   protocolItem: {
     flexDirection: 'row',
     gap: 12,
-    backgroundColor: '#161F30',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
 
   // Timer Card
   timerCard: {
-    backgroundColor: '#0F1522',
+    backgroundColor: '#111114',
     borderRadius: 16,
     padding: 16,
     alignItems: 'center',
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   timerBtnText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#0A0A0B',
   },
   timerResetBtn: {
     width: 40,
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
   baselineInfoBox: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: '#161F30',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
 
   // Jump Input Card
   jumpInputCard: {
-    backgroundColor: '#161F30',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 18,
     marginBottom: 16,
@@ -505,7 +505,7 @@ const styles = StyleSheet.create({
   },
   jumpTextInput: {
     flex: 1,
-    backgroundColor: '#0F1522',
+    backgroundColor: '#111114',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -560,8 +560,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(245, 158, 11, 0.3)',
   },
   zoneRedBg: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
   },
   zoneHeaderRow: {
     flexDirection: 'row',
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   exerciseCard: {
-    backgroundColor: '#161F30',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,

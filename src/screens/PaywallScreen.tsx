@@ -19,7 +19,7 @@ import {
   CreditCard,
   Check,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -76,7 +76,7 @@ export const PaywallScreen: React.FC = () => {
         {/* Nagłówek Oferty */}
         <View style={styles.headerBox}>
           <View style={styles.proBadge}>
-            <Sparkles size={14} color="#0F172A" />
+            <Sparkles size={14} color="#FFFFFF" />
             <Text style={styles.proBadgeText}>OFFERTA PER PALLAVOLISTI</Text>
           </View>
           <Text style={styles.mainTitle}>{t('paywall.title')}</Text>
@@ -115,7 +115,7 @@ export const PaywallScreen: React.FC = () => {
                 <Text style={styles.planPerMonth}>~29,00 € / mese</Text>
               </View>
               <View style={styles.checkCircle}>
-                {selectedPlan === 'annual' && <Check size={16} color="#0F172A" strokeWidth={3} />}
+                {selectedPlan === 'annual' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
               </View>
             </View>
 
@@ -137,7 +137,7 @@ export const PaywallScreen: React.FC = () => {
                 <Text style={styles.planPerMonth}>Accesso flessibile</Text>
               </View>
               <View style={styles.checkCircle}>
-                {selectedPlan === 'monthly' && <Check size={16} color="#0F172A" strokeWidth={3} />}
+                {selectedPlan === 'monthly' && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
               </View>
             </View>
 
@@ -183,7 +183,7 @@ export const PaywallScreen: React.FC = () => {
           size="large"
           loading={isLoading}
           onPress={handleSubscribe}
-          icon={<Zap size={20} color="#0F172A" fill="#0F172A" />}
+          icon={<Zap size={20} color="#FFFFFF" fill="#FFFFFF" />}
         />
         <Text style={styles.termsText}>{t('paywall.terms')}</Text>
       </View>
@@ -215,14 +215,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   proBadgeText: {
-    color: '#0F172A',
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
+    fontWeight: '700',
     fontSize: 11,
     letterSpacing: 0.5,
   },
   mainTitle: {
+    fontFamily: Fonts.display,
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: Colors.textPrimary,
     textAlign: 'center',
     lineHeight: 30,
@@ -253,7 +255,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    backgroundColor: '#111114',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -261,9 +263,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   benefitTitle: {
+    fontFamily: Fonts.display,
     color: Colors.textPrimary,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 2,
   },
   benefitDesc: {
@@ -285,7 +288,7 @@ const styles = StyleSheet.create({
   },
   planCardActive: {
     borderColor: Colors.primary,
-    backgroundColor: 'rgba(245, 158, 11, 0.06)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
   },
   discountBadge: {
     position: 'absolute',
@@ -297,8 +300,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   discountBadgeText: {
-    color: '#0F172A',
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
+    fontWeight: '700',
     fontSize: 10,
     letterSpacing: 0.5,
   },
@@ -309,11 +313,13 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   planName: {
+    fontFamily: Fonts.display,
     color: Colors.textPrimary,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   planPerMonth: {
+    fontFamily: Fonts.mono,
     color: Colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
@@ -333,11 +339,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   planPrice: {
+    fontFamily: Fonts.display,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
     color: Colors.textPrimary,
   },
   planPeriod: {
+    fontFamily: Fonts.mono,
     color: Colors.textMuted,
     fontSize: 14,
     fontWeight: '700',
@@ -370,7 +378,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.cardBorder,
   },
   satispayText: {
-    color: '#E11D48',
+    color: '#E61E2A',
     fontWeight: '900',
     fontSize: 12,
     letterSpacing: 0.5,

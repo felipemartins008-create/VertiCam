@@ -122,7 +122,7 @@ export const JumpResultScreen: React.FC = () => {
           variant="primary"
           size="large"
           onPress={() => navigate('Paywall')}
-          icon={<ArrowRight size={20} color="#0F172A" strokeWidth={3} />}
+          icon={<ArrowRight size={20} color="#0A0A0B" strokeWidth={3} />}
         />
       </View>
     </SafeAreaView>
@@ -143,12 +143,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     marginBottom: 16,
   },
   successBadgeText: {
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   },
   projectionRow: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,

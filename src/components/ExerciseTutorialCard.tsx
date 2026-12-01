@@ -11,6 +11,7 @@ import {
   Image,
 } from 'react-native';
 import { X } from 'lucide-react-native';
+import { Fonts } from '../theme/colors';
 import { SupportedLanguage } from '../locales/appTranslations';
 import { ExerciseGuideContent, getExerciseGuide } from '../data/exerciseGuides';
 
@@ -221,7 +222,7 @@ export const ExerciseCueList: React.FC<{
 }> = ({ slug, language, accent = 'crimson' }) => {
   const isPt = language === 'pt';
   const guide: ExerciseGuideContent = getExerciseGuide(slug, language);
-  const dotColor = accent === 'emerald' ? '#34D399' : '#DC2626';
+  const dotColor = accent === 'emerald' ? '#34D399' : '#E61E2A';
 
   return (
     <View style={styles.cueBlock}>
@@ -362,11 +363,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   glassPillBtnActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   glassPillText: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
@@ -434,7 +436,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 344,
     maxHeight: '86%',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1,
@@ -445,12 +447,14 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   modalTitle: {
+    fontFamily: Fonts.display,
     fontSize: 17,
-    fontWeight: '800',
-    color: '#FAFAFA',
+    fontWeight: '700',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   modalRx: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '600',
     color: '#A1A1AA',
@@ -458,14 +462,15 @@ const styles = StyleSheet.create({
   modalDoneBtn: {
     height: 46,
     borderRadius: 13,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
   modalDoneBtnText: {
+    fontFamily: Fonts.display,
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.8,
   },

@@ -1,6 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, ViewStyle, TextStyle } from 'react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 
 interface ButtonProps {
   title: string;
@@ -80,7 +80,7 @@ export const Button: React.FC<ButtonProps> = ({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'secondary' ? Colors.textPrimary : '#000000'} />
+        <ActivityIndicator color={Colors.textPrimary} />
       ) : (
         <>
           {icon}
@@ -145,12 +145,13 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   textBase: {
-    fontWeight: '800',
+    fontFamily: Fonts.display,
+    fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   textPrimary: {
-    color: '#080C14',
+    color: '#FFFFFF',
     fontSize: 15,
   },
   textSecondary: {

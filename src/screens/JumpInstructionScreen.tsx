@@ -73,7 +73,7 @@ export const JumpInstructionScreen: React.FC = () => {
           variant="primary"
           size="large"
           onPress={() => navigate('JumpCamera')}
-          icon={<Camera size={20} color="#0F172A" strokeWidth={2.5} />}
+          icon={<Camera size={20} color="#0A0A0B" strokeWidth={2.5} />}
         />
       </View>
     </SafeAreaView>
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepNumberText: {
-    color: '#0F172A',
+    color: '#0A0A0B',
     fontWeight: '900',
     fontSize: 16,
   },

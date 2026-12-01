@@ -23,7 +23,7 @@ import {
   Play,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { fmt, getFlowsCopy } from '../services/i18n';
@@ -298,7 +298,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 activeOpacity={0.88}
               >
                 <Text style={styles.singleActionButtonText}>{copy.continueBtn}</Text>
-                <ArrowRight size={20} color="#000000" strokeWidth={3} />
+                <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
               </TouchableOpacity>
             </View>
           </View>
@@ -417,7 +417,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 activeOpacity={0.88}
               >
                 <Text style={styles.singleActionButtonText}>{copy.confirmDaysBtn}</Text>
-                <ArrowRight size={20} color="#000000" strokeWidth={3} />
+                <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
               </TouchableOpacity>
             </View>
           </View>
@@ -457,7 +457,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     padding: 16,
@@ -476,11 +476,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.38)',
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
@@ -500,8 +500,9 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
   videoAlertBannerTitle: {
+    fontFamily: Fonts.display,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
     lineHeight: 18,
@@ -521,22 +522,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     marginTop: 14,
     marginBottom: 10,
   },
   welcomePillText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.8,
   },
-  // Tutorial Hero Title (Estilo Destaque Vermelho & Preto)
+  // Tutorial Hero Title (Estilo Destaque Carmesim Cinético & Preto Carbono)
   tutorialHeroTitleBox: {
     alignItems: 'center',
     marginTop: 2,
@@ -547,12 +549,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.32)',
     marginBottom: 4,
   },
   tutorialHeroPillDot: {
@@ -566,21 +568,23 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
   tutorialHeroPillText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 1.2,
   },
   tutorialHeroTitle: {
+    fontFamily: Fonts.display,
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     textAlign: 'center',
     letterSpacing: -0.6,
   },
   tutorialHeroTitleRed: {
     color: Colors.primary,
-    textShadowColor: 'rgba(255, 30, 39, 0.45)',
+    textShadowColor: 'rgba(230, 30, 42, 0.45)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
@@ -597,8 +601,9 @@ const styles = StyleSheet.create({
   },
 
   mainTitle: {
+    fontFamily: Fonts.display,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     textAlign: 'center',
     letterSpacing: -0.4,
@@ -606,14 +611,14 @@ const styles = StyleSheet.create({
   },
   mainSubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     textAlign: 'center',
     lineHeight: 18,
     maxWidth: 480,
   },
   tutorialCard: {
     width: '100%',
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -639,22 +644,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepBadgeText: {
-    color: '#000000',
-    fontSize: 14,
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   cardHeaderTexts: {
     flex: 1,
   },
   cardCategory: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#71717A',
     letterSpacing: 0.6,
   },
   cardTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -662,23 +670,23 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardDescription: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#D4D4D8',
     lineHeight: 19,
     marginBottom: 12,
   },
   subItemsBox: {
     gap: 8,
-    backgroundColor: '#18181D',
+    backgroundColor: '#111114',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: 'rgba(255, 255, 255, 0.06)',
     marginBottom: 10,
   },
   subItem: {
@@ -696,7 +704,7 @@ const styles = StyleSheet.create({
   subItemText: {
     flex: 1,
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     lineHeight: 17,
   },
   boldText: {
@@ -704,15 +712,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   formulaPill: {
-    backgroundColor: 'rgba(255, 30, 39, 0.06)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     padding: 8,
     borderRadius: 8,
     borderLeftWidth: 3,
     borderLeftColor: Colors.primary,
   },
   formulaPillText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     lineHeight: 15,
   },
 
@@ -726,7 +735,7 @@ const styles = StyleSheet.create({
   dayButton: {
     flex: 1,
     height: 48,
-    backgroundColor: '#13182C',
+    backgroundColor: '#111114',
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -739,13 +748,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   dayButtonText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71717A',
   },
   dayButtonTextSelected: {
-    color: '#000000',
-    fontWeight: '900',
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   daySelectedDot: {
     position: 'absolute',
@@ -760,7 +770,7 @@ const styles = StyleSheet.create({
   },
   daysSummaryText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   consecutiveWarningBox: {
     flexDirection: 'row',
@@ -780,7 +790,7 @@ const styles = StyleSheet.create({
   },
   consecutiveWarningText: {
     fontSize: 11,
-    color: '#CBD5E1',
+    color: '#D4D4D8',
     lineHeight: 16,
   },
   presetsContainer: {
@@ -788,9 +798,10 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   presetsLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#71717A',
     letterSpacing: 0.5,
   },
   presetButtonsRow: {
@@ -798,7 +809,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetBtn: {
-    backgroundColor: '#18181D',
+    backgroundColor: '#111114',
     paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -807,7 +818,7 @@ const styles = StyleSheet.create({
   },
   presetBtnActive: {
     borderColor: Colors.primary,
-    backgroundColor: 'rgba(255, 30, 39, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
   },
   presetBtnText: {
     fontSize: 11,
@@ -817,11 +828,11 @@ const styles = StyleSheet.create({
 
   // Loturco Box
   loturcoHighlightBox: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     gap: 6,
   },
   loturcoHeader: {
@@ -830,13 +841,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   loturcoTitle: {
+    fontFamily: Fonts.display,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.primary,
   },
   loturcoBody: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#D4D4D8',
     lineHeight: 17,
   },
 
@@ -864,14 +876,15 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   singleActionButtonText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   ctaSubtext: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#71717A',
     textAlign: 'center',
   },
 });

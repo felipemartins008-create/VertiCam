@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Image, StyleSheet, ViewStyle } from 'react-native';
-import { VERTICAM_LOGO_BASE64 } from './verticam-logo-base64';
+import { VERTICAM_LOGO_BASE64, VERTICAM_LOGO_ASPECT_RATIO } from './verticam-logo-base64';
 
 interface VertiCamLogoProps {
   size?: 'small' | 'medium' | 'large' | 'hero';
@@ -13,13 +13,17 @@ export const VertiCamLogo: React.FC<VertiCamLogoProps> = ({
   size = 'large',
   style,
 }) => {
-  // Proporção do logotipo oficial transparente com chão: 631x215 (aspect ratio 2.9349)
-  const dimensions = {
-    small: { height: 34, width: 100 },
-    medium: { height: 48, width: 141 },
-    large: { height: 68, width: 200 },
-    hero: { height: 88, width: 258 },
+  // Proporção oficial do logotipo transparente VertiCam (aspect ratio ~4.15)
+  const heightBySize = {
+    small: 30,
+    medium: 42,
+    large: 54,
+    hero: 68,
   }[size];
+  const dimensions = {
+    height: heightBySize,
+    width: Math.round(heightBySize * VERTICAM_LOGO_ASPECT_RATIO),
+  };
 
   return (
     <View style={[styles.container, style]}>

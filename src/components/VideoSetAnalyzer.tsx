@@ -27,6 +27,7 @@ import {
   Timer,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
+import { Fonts } from '../theme/colors';
 import {
   analyzeJumpVideo,
   calculateJumpHeightCm,
@@ -778,7 +779,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
               {isAnalyzing ? (
                 <View style={styles.progressBox}>
                   <View style={styles.progressHeaderRow}>
-                    <ActivityIndicator size="small" color="#DC2626" />
+                    <ActivityIndicator size="small" color="#E61E2A" />
                     <Text style={styles.progressTitle}>
                       {isPt
                         ? `ANALISANDO A SÉRIE... ${progress}%`
@@ -976,7 +977,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                             ? '#FBBF24'
                             : peakHeight >= 17 && peakHeight <= 23.5
                             ? '#34D399'
-                            : '#DC2626',
+                            : '#E61E2A',
                         },
                       ]}
                     />
@@ -1092,7 +1093,7 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                   step={1 / Math.max(15, videoFps)}
                   value={currentTime}
                   onChange={(e) => seekTo(parseFloat(e.target.value))}
-                  style={{ flex: 1, accentColor: '#B91C1C', cursor: 'pointer' }}
+                  style={{ flex: 1, accentColor: '#E61E2A', cursor: 'pointer' }}
                 />
               </View>
 
@@ -1245,10 +1246,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   setProgressRailDone: {
-    backgroundColor: '#991B1B',
+    backgroundColor: '#A3151E',
   },
   setProgressRailActive: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   setMetaRow: {
     flexDirection: 'row',
@@ -1256,12 +1257,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   setMetaLeft: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 0.9,
   },
   setMetaRight: {
+    fontFamily: Fonts.mono,
     fontSize: 11.5,
     fontWeight: '700',
     color: '#D4D4D8',
@@ -1271,7 +1274,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   heroCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1286,9 +1289,10 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   heroExerciseName: {
+    fontFamily: Fonts.display,
     fontSize: 15,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.25,
   },
   heroTipsCue: {
@@ -1323,6 +1327,7 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   sectionHeader: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
     fontWeight: '700',
     color: '#8E8E93',
@@ -1330,7 +1335,7 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   groupedCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1361,7 +1366,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconTileHighlight: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   stepTextCol: {
     flex: 1,
@@ -1371,7 +1376,7 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   rowSub: {
@@ -1380,20 +1385,21 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   rowSpec: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '600',
     color: '#71717A',
     fontVariant: ['tabular-nums'],
   },
   rowSpecHighlight: {
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontWeight: '800',
   },
   primaryCta: {
     width: '100%',
     height: 54,
     borderRadius: 16,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1405,6 +1411,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   primaryCtaText: {
+    fontFamily: Fonts.display,
     fontSize: 13.5,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -1424,7 +1431,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
     flexDirection: 'row',
@@ -1455,7 +1462,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(251, 191, 36, 0.28)',
@@ -1476,6 +1483,7 @@ const styles = StyleSheet.create({
     color: '#E4E4E7',
   },
   liveRestClock: {
+    fontFamily: Fonts.mono,
     fontSize: 17,
     fontWeight: '800',
     color: '#FBBF24',
@@ -1486,7 +1494,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1508,7 +1516,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
   },
   changePillText: {
     fontSize: 11.5,
@@ -1516,7 +1524,7 @@ const styles = StyleSheet.create({
     color: '#E4E4E7',
   },
   fpsCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1525,7 +1533,7 @@ const styles = StyleSheet.create({
   },
   segmentedTrack: {
     flexDirection: 'row',
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderRadius: 12,
     padding: 3,
     gap: 2,
@@ -1539,9 +1547,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segBtnActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   segLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 12.5,
     fontWeight: '700',
     color: '#A1A1AA',
@@ -1560,7 +1569,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.82)',
   },
   progressBox: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 14,
     gap: 10,
@@ -1571,22 +1580,23 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   progressTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: 0.5,
     fontVariant: ['tabular-nums'],
   },
   progressTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#1C1C24',
+    backgroundColor: '#222227',
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   progressSub: {
     fontSize: 11.5,
@@ -1626,6 +1636,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   telemetryLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#8E8E93',
@@ -1637,9 +1648,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   telemetryVal: {
+    fontFamily: Fonts.display,
     fontSize: 24,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
@@ -1658,7 +1670,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
@@ -1666,12 +1678,12 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   repChipFatigue: {
-    borderColor: 'rgba(220, 38, 38, 0.45)',
-    backgroundColor: 'rgba(185, 28, 28, 0.12)',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
   },
   repChipSelected: {
-    backgroundColor: '#B91C1C',
-    borderColor: '#DC2626',
+    backgroundColor: '#E61E2A',
+    borderColor: '#E61E2A',
   },
   repChipIdx: {
     fontSize: 10.5,
@@ -1679,9 +1691,10 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   repChipVal: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   insightRow: {
@@ -1715,7 +1728,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 12,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
   },
@@ -1725,7 +1738,7 @@ const styles = StyleSheet.create({
     color: '#D4D4D8',
   },
   editorCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -1738,9 +1751,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   editorTitle: {
+    fontFamily: Fonts.display,
     fontSize: 13,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   editorTopActions: {
     flexDirection: 'row',
@@ -1754,7 +1768,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
   },
   editorMiniBtnText: {
     fontSize: 11,
@@ -1797,9 +1811,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   timeBadgeText: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   scrubberRow: {
@@ -1811,7 +1826,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1825,7 +1840,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderRadius: 10,
     paddingVertical: 9,
   },
@@ -1844,7 +1859,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 8,
@@ -1852,17 +1867,18 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   markBtnTakeoffActive: {
-    borderColor: '#DC2626',
-    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    borderColor: '#E61E2A',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
   },
   markBtnLandingActive: {
     borderColor: '#38BDF8',
     backgroundColor: 'rgba(56, 189, 248, 0.14)',
   },
   markBtnLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
 });

@@ -90,7 +90,7 @@ export const WorkoutPlayerScreen: React.FC = () => {
       <SafeAreaView style={styles.container}>
         <View style={styles.celebrationContainer}>
           <View style={styles.trophyCircle}>
-            <Award size={64} color="#0F172A" />
+            <Award size={64} color="#0A0A0B" />
           </View>
           <Text style={styles.celebrateTitle}>{t('workoutPlayer.workoutComplete')}</Text>
           <Text style={styles.celebrateSub}>{t('workoutPlayer.workoutCompleteSub')}</Text>
@@ -229,7 +229,7 @@ export const WorkoutPlayerScreen: React.FC = () => {
           variant="primary"
           size="large"
           onPress={handleCompleteSet}
-          icon={<CheckCircle size={20} color="#0F172A" strokeWidth={2.5} />}
+          icon={<CheckCircle size={20} color="#0A0A0B" strokeWidth={2.5} />}
         />
       </View>
     </SafeAreaView>
@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     marginBottom: 20,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
   },
   restHeader: {
     flexDirection: 'row',
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   skipRestText: {
-    color: '#0F172A',
+    color: '#0A0A0B',
     fontWeight: '800',
     fontSize: 13,
   },

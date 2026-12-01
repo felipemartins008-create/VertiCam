@@ -19,7 +19,7 @@ import {
   ChevronUp,
   RotateCcw,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { getAppCopy, t } from '../services/i18n';
@@ -497,7 +497,7 @@ export const EvaluationScreen: React.FC = () => {
                             </Text>
                             {item.isRecord && (
                               <View style={styles.prBadge}>
-                                <Award size={10} color="#34D399" />
+                                <Award size={10} color="#E61E2A" />
                                 <Text style={styles.prBadgeText}>PR</Text>
                               </View>
                             )}
@@ -578,7 +578,7 @@ export const EvaluationScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     padding: 16,
@@ -596,21 +596,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   eyebrow: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.4,
   },
   title: {
+    fontFamily: Fonts.display,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
 
   // Hero Metrics + EUR Card
   heroCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
@@ -632,18 +634,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   metricLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.0,
   },
   metricValue: {
-    fontSize: 22,
-    fontWeight: '900',
+    fontFamily: Fonts.display,
+    fontSize: 24,
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   metricUnit: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '600',
     color: '#71717A',
@@ -659,11 +664,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   gainPillText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#34D399',
   },
   metricSub: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '600',
     color: '#71717A',
@@ -688,8 +695,9 @@ const styles = StyleSheet.create({
     color: '#A1A1AA',
   },
   eurScaleStatus: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   eurTrack: {
     height: 6,
@@ -714,13 +722,14 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#070709',
+    borderColor: '#0A0A0B',
   },
   eurAxisRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   eurAxisLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
     fontWeight: '600',
     color: '#52525B',
@@ -733,11 +742,11 @@ const styles = StyleSheet.create({
 
   // Active Adaptive Strategy Card
   strategyCard: {
-    backgroundColor: '#111115',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(185, 28, 28, 0.45)',
+    borderColor: 'rgba(230, 30, 42, 0.42)',
     gap: 8,
   },
   strategyHeaderRow: {
@@ -748,28 +757,31 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   strategyEyebrow: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.1,
   },
   strategyBadge: {
-    backgroundColor: '#16161B',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     borderWidth: 1,
-    borderColor: '#991B1B',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 7,
   },
   strategyBadgeText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   strategyHeadline: {
-    fontSize: 14,
+    fontFamily: Fonts.display,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   strategyBody: {
     fontSize: 12,
@@ -779,7 +791,7 @@ const styles = StyleSheet.create({
 
   // Compact Next Evaluation Card
   evalActionCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
@@ -795,23 +807,26 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255, 30, 39, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   evalActionLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.0,
   },
   evalActionDate: {
+    fontFamily: Fonts.display,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 1,
   },
   evalCycleTag: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#71717A',
@@ -843,14 +858,15 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   retestCtaBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
   retestCtaBtnTextLocked: {
     color: '#71717A',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   recalibrateLinkBtn: {
     flexDirection: 'row',
@@ -875,7 +891,7 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 340,
-    backgroundColor: '#111115',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 20,
     borderWidth: 1,
@@ -883,9 +899,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   modalTitle: {
+    fontFamily: Fonts.display,
     fontSize: 17,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   modalDesc: {
     fontSize: 13,
@@ -901,7 +918,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: 10,
-    backgroundColor: '#09090C',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -921,8 +938,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalConfirmText: {
+    fontFamily: Fonts.display,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 
@@ -937,18 +955,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   historySectionTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.2,
   },
   historyCountText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '600',
     color: '#52525B',
   },
   historyGroupCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     paddingHorizontal: 18,
     paddingVertical: 6,
@@ -962,8 +982,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   historyAccordionTitle: {
+    fontFamily: Fonts.display,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   historyAccordionSub: {
@@ -1007,8 +1028,9 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   historyIndex: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#52525B',
     width: 26,
   },
@@ -1026,34 +1048,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 999,
   },
   prBadgeText: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
-    fontWeight: '900',
-    color: '#34D399',
+    fontWeight: '700',
+    color: '#E61E2A',
     letterSpacing: 0.4,
   },
   historyFlightSub: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     color: '#71717A',
     marginTop: 2,
   },
   historyItemJump: {
-    fontSize: 17,
-    fontWeight: '900',
+    fontFamily: Fonts.display,
+    fontSize: 18,
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   historyItemUnit: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '600',
     color: '#71717A',
   },
   historyCmjTag: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
     fontWeight: '700',
     color: '#71717A',
@@ -1063,7 +1090,7 @@ const styles = StyleSheet.create({
   emptyHistoryBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 28,
     borderWidth: 1,
@@ -1071,9 +1098,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyHistoryTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     marginTop: 4,
   },
   emptyHistoryDesc: {

@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { RealJumpCamera } from '../components/RealJumpCamera';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
@@ -385,7 +385,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
             activeOpacity={0.88}
           >
             <Text style={styles.mainActionBtnText}>{copy.viewPlanBtn}</Text>
-            <ArrowRight size={20} color="#000000" strokeWidth={3} />
+            <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
           </TouchableOpacity>
         </ScrollView>
       )}
@@ -396,7 +396,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     padding: 16,
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     minWidth: 64,
   },
   backBtnText: {
-    color: '#94A3B8',
+    color: '#A1A1AA',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -430,36 +430,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
   },
   topBadgeText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.6,
   },
   screenHeading: {
+    fontFamily: Fonts.display,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   screenSubheading: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     lineHeight: 18,
   },
   ruleCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 14,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -474,35 +476,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ruleNumber: {
-    color: '#000000',
-    fontSize: 15,
-    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   ruleTextContent: {
     flex: 1,
   },
   ruleTitle: {
+    fontFamily: Fonts.display,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: 4,
   },
   ruleDescription: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     lineHeight: 17,
   },
   sequenceCard: {
-    backgroundColor: '#18181D',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.2)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     gap: 10,
   },
   sequenceTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.primary,
     letterSpacing: 0.8,
   },
@@ -514,26 +519,28 @@ const styles = StyleSheet.create({
   },
   sequenceBadge: {
     flex: 1,
-    backgroundColor: '#0C0C10',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   sequenceBadgeLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#71717A',
   },
   sequenceBadgeName: {
+    fontFamily: Fonts.display,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 2,
   },
   sequenceBadgeSub: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     marginTop: 2,
   },
   mainActionBtn: {
@@ -552,15 +559,16 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   mainActionBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
 
   // Aquecimento
   warmupProgressCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',
@@ -569,37 +577,40 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   warmupCardTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.primary,
     letterSpacing: 1,
   },
   warmupCardReps: {
+    fontFamily: Fonts.display,
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   warmupCardSub: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   restTimerBox: {
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     padding: 16,
     borderRadius: 14,
     width: '100%',
     marginVertical: 8,
   },
   restTimerText: {
+    fontFamily: Fonts.mono,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.primary,
   },
   restTimerSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   warmupCompleteBtn: {
     flexDirection: 'row',
@@ -613,9 +624,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   warmupCompleteBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   warmupDotsRow: {
     flexDirection: 'row',
@@ -626,7 +638,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#27272A',
   },
   warmupDotDone: {
     backgroundColor: Colors.primary,
@@ -639,7 +651,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#18181D',
+    backgroundColor: '#18181B',
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
@@ -648,14 +660,14 @@ const styles = StyleSheet.create({
   warmupTipText: {
     flex: 1,
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#D4D4D8',
     lineHeight: 16,
   },
 
   // Câmera
   cameraWrapper: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0A0A0B',
   },
   cameraTopHeader: {
     flexDirection: 'row',
@@ -663,7 +675,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 14,
-    backgroundColor: 'rgba(5, 7, 15, 0.9)',
+    backgroundColor: 'rgba(10, 10, 11, 0.92)',
   },
   cameraTypePill: {
     flexDirection: 'row',
@@ -671,12 +683,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cameraTypeLabel: {
+    fontFamily: Fonts.display,
     fontSize: 13,
     color: '#FFFFFF',
   },
   cameraAttemptLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   fpsBadge: {
     flexDirection: 'row',
@@ -696,8 +710,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
   },
   fpsText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#10B981',
   },
   cameraViewfinder: {
@@ -713,14 +728,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   viewfinderTitle: {
+    fontFamily: Fonts.display,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: 6,
   },
   viewfinderSub: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     textAlign: 'center',
     marginBottom: 10,
   },
@@ -741,13 +757,15 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   startRecordBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   countdownNumber: {
+    fontFamily: Fonts.display,
     fontSize: 84,
-    fontWeight: '900',
+    fontWeight: '700',
     color: Colors.primary,
   },
   countdownLabel: {
@@ -759,21 +777,23 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#EF4444',
+    backgroundColor: '#E61E2A',
     marginBottom: 14,
   },
   recordingTitle: {
+    fontFamily: Fonts.display,
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: 6,
   },
   recordingSub: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     textAlign: 'center',
   },
   analyzingText: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -781,38 +801,40 @@ const styles = StyleSheet.create({
   },
   analyzingSub: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     marginTop: 4,
   },
   scrubberCard: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     gap: 16,
   },
   scrubberHeader: {
     alignItems: 'center',
   },
   scrubberResultValue: {
+    fontFamily: Fonts.display,
     fontSize: 42,
-    fontWeight: '900',
+    fontWeight: '700',
     color: Colors.primary,
     letterSpacing: -1,
   },
   scrubberResultSub: {
+    fontFamily: Fonts.mono,
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     fontWeight: '600',
   },
   timeMarkersRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#18181D',
+    backgroundColor: '#111114',
     padding: 12,
     borderRadius: 12,
   },
@@ -820,13 +842,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   timeMarkerLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#71717A',
   },
   timeMarkerValue: {
+    fontFamily: Fonts.mono,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 2,
   },
@@ -840,9 +864,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   confirmJumpBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 
   // Resultados
@@ -852,34 +877,37 @@ const styles = StyleSheet.create({
   },
   resultMetricBox: {
     flex: 1,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   resultMetricLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: '700',
+    color: '#71717A',
     letterSpacing: 0.5,
   },
   resultMetricValue: {
+    fontFamily: Fonts.display,
     fontSize: 28,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginVertical: 4,
   },
   resultMetricSub: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   eurCard: {
-    backgroundColor: '#18181D',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     gap: 8,
   },
   eurHeaderRow: {
@@ -888,12 +916,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   eurCardTitle: {
+    fontFamily: Fonts.display,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   eurBadge: {
-    backgroundColor: 'rgba(255, 30, 39, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -901,17 +930,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   eurBadgeValue: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   eurDiagnosis: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#D4D4D8',
     lineHeight: 17,
   },
   nextEvalCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
@@ -924,18 +954,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   nextEvalTitle: {
+    fontFamily: Fonts.display,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   nextEvalText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     lineHeight: 17,
   },
   warmupBanner: {
     width: '100%',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -947,15 +978,16 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   warmupEyebrow: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#34D399',
     letterSpacing: 0.7,
   },
   warmupLine: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     lineHeight: 17,
   },
   warmupSub: {

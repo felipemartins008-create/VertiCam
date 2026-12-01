@@ -26,7 +26,7 @@ import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
-import { Colors } from './src/theme/colors';
+import { Colors, Fonts } from './src/theme/colors';
 import { clearOnboardingStep } from './src/utils/sessionDraftStorage';
 
 const isWeb = Platform.OS === 'web';
@@ -102,7 +102,7 @@ const RootNavigator: React.FC = () => {
     navigate('LoturcoWorkout');
   };
 
-  // Bloqueia zoom automático do iOS Safari ao tocar em campos ou botões
+  // Bloqueia zoom automático do iOS Safari e injeta tipografia oficial VertiCam (Space Grotesk, Inter, JetBrains Mono)
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return;
     const viewportContent =
@@ -115,11 +115,20 @@ const RootNavigator: React.FC = () => {
     }
     meta.setAttribute('content', viewportContent);
 
+    if (!document.getElementById('verticam-google-fonts')) {
+      const link = document.createElement('link');
+      link.id = 'verticam-google-fonts';
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap';
+      document.head.appendChild(link);
+    }
+
     if (!document.getElementById('verticam-no-zoom-style')) {
       const style = document.createElement('style');
       style.id = 'verticam-no-zoom-style';
       style.textContent =
-        'html, body, #root { touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } input, textarea, select { font-size: 16px !important; }';
+        'html, body, #root { background-color: #0A0A0B !important; color: #FFFFFF; touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } :where(html, body, #root, [dir="auto"]) { font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; } input, textarea, select { font-size: 16px !important; font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }';
       document.head.appendChild(style);
     }
   }, []);
@@ -140,7 +149,7 @@ const RootNavigator: React.FC = () => {
     if (!isInitialDataReady) {
       return (
         <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size="small" color="#DC2626" />
+          <ActivityIndicator size="small" color={Colors.primary} />
         </View>
       );
     }
@@ -467,7 +476,7 @@ const webStyles = StyleSheet.create({
     flex: 1,
     height: '100vh' as any,
     overflowY: 'auto' as any,
-    backgroundColor: '#050507',
+    backgroundColor: '#0A0A0B',
     alignItems: 'center',
     justifyContent: 'flex-start',
     paddingVertical: 10,
@@ -480,7 +489,7 @@ const webStyles = StyleSheet.create({
     justifyContent: 'space-between',
     width: '100%',
     maxWidth: 880,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
@@ -497,8 +506,9 @@ const webStyles = StyleSheet.create({
     gap: 8,
   },
   simTitleText: {
+    fontFamily: Fonts.display,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -513,7 +523,7 @@ const webStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -546,7 +556,7 @@ const webStyles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#1A1A22',
+    backgroundColor: '#222227',
   },
   simModeToggleText: {
     fontSize: 11,
@@ -561,18 +571,19 @@ const webStyles = StyleSheet.create({
     gap: 6,
     width: '100%',
     maxWidth: 880,
-    backgroundColor: '#0E0E13',
+    backgroundColor: '#18181B',
     borderWidth: 1,
-    borderColor: 'rgba(185, 28, 28, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 7,
     marginBottom: 10,
   },
   workoutPreviewLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
-    color: '#F87171',
+    fontWeight: '700',
+    color: '#E61E2A',
     letterSpacing: 0.8,
     marginRight: 4,
   },
@@ -583,10 +594,10 @@ const webStyles = StyleSheet.create({
     height: 'calc(100vh - 76px)' as any,
     maxHeight: 800,
     minHeight: 460,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
     borderRadius: 42,
     borderWidth: 8,
-    borderColor: '#18181E',
+    borderColor: '#18181B',
     overflow: 'hidden',
     position: 'relative',
     flexShrink: 0,
@@ -616,14 +627,14 @@ const webStyles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#0C0C12',
+    backgroundColor: '#0A0A0B',
     borderWidth: 1,
-    borderColor: '#1D1D28',
+    borderColor: '#27272A',
   },
 
   phoneScreenInner: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
     paddingTop: 18,
     overflow: 'hidden' as any,
   } as any,

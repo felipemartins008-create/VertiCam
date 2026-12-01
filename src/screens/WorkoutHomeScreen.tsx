@@ -28,7 +28,7 @@ import {
   Trophy,
   Calendar,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { getAppCopy, getLanguageOption } from '../services/i18n';
@@ -372,12 +372,12 @@ export const WorkoutHomeScreen: React.FC = () => {
 
               {/* Valor Principal (atual ou do dia clicado no gráfico) + Recorde / Ganho */}
               <View style={styles.progressHeroRow}>
-                <View>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.progressHeroValue}>
                     {displayJumpCm.toFixed(1)}{' '}
                     <Text style={styles.progressHeroUnit}>cm</Text>
                   </Text>
-                  <Text style={styles.progressHeroSub}>
+                  <Text style={styles.progressHeroSub} numberOfLines={1}>
                     {inspectedPoint
                       ? `${inspectedPoint.label} • SJ ${inspectedPoint.sj.toFixed(1)} cm • EUR ${inspectedPoint.eur.toFixed(2)}`
                       : `CMJ • SJ ${displaySjCm > 0 ? displaySjCm.toFixed(1) : '--'} cm • ${Math.max(1, officialPointsSource.length)} ${officialPointsSource.length > 1 ? copy.recordsPlural : copy.recordSingular}`}
@@ -423,7 +423,7 @@ export const WorkoutHomeScreen: React.FC = () => {
                 <View style={styles.chartScaleRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <View style={{ width: 8, height: 2.5, borderRadius: 2, backgroundColor: '#FF1E27' }} />
+                      <View style={{ width: 8, height: 2.5, borderRadius: 2, backgroundColor: '#E61E2A' }} />
                       <Text style={styles.chartScaleText}>CMJ</Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -470,8 +470,8 @@ export const WorkoutHomeScreen: React.FC = () => {
                         x2="0%"
                         y2="100%"
                       >
-                        <Stop offset="0%" stopColor="#FF1E27" stopOpacity="0.32" />
-                        <Stop offset="100%" stopColor="#FF1E27" stopOpacity="0.0" />
+                        <Stop offset="0%" stopColor="#E61E2A" stopOpacity="0.32" />
+                        <Stop offset="100%" stopColor="#E61E2A" stopOpacity="0.0" />
                       </SvgLinearGradient>
                     </Defs>
 
@@ -515,10 +515,10 @@ export const WorkoutHomeScreen: React.FC = () => {
                       strokeLinejoin="round"
                       strokeDasharray="4,3"
                     />
-                    {/* Linha 1: CMJ (Vermelho / Elástico) */}
+                    {/* Linha 1: CMJ (Carmesim Cinético / Elástico) */}
                     <Path
                       d={sparklinePath}
-                      stroke="#FF1E27"
+                      stroke="#E61E2A"
                       strokeWidth={2.6}
                       fill="none"
                       strokeLinecap="round"
@@ -544,7 +544,7 @@ export const WorkoutHomeScreen: React.FC = () => {
                             cx={pt.x}
                             cy={pt.y}
                             r={isSelected ? 5.5 : isLast ? 4.2 : 2.8}
-                            fill={isSelected || isLast ? '#FF1E27' : '#FFFFFF'}
+                            fill={isSelected || isLast ? '#E61E2A' : '#FFFFFF'}
                             stroke="#FFFFFF"
                             strokeWidth={isSelected ? 2 : isLast ? 1.5 : 0}
                           />
@@ -694,7 +694,7 @@ export const WorkoutHomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070709',
+    backgroundColor: '#0A0A0B',
   },
   scrollContent: {
     padding: 16,
@@ -718,8 +718,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   greetingText: {
+    fontFamily: Fonts.display,
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
@@ -740,11 +741,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   langHeaderToggleText: {
+    fontFamily: Fonts.mono,
     color: '#A1A1AA',
     fontSize: 11,
     fontWeight: '700',
@@ -753,7 +755,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -772,7 +774,7 @@ const styles = StyleSheet.create({
 
   // Progress Card (Seu Progresso)
   progressCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
@@ -790,8 +792,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   progressCardTitle: {
+    fontFamily: Fonts.display,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -814,17 +817,20 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   gaugeValue: {
+    fontFamily: Fonts.display,
     fontSize: 32,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.8,
   },
   gaugeUnit: {
+    fontFamily: Fonts.mono,
     fontSize: 15,
     fontWeight: '700',
     color: '#71717A',
   },
   progressCategoryLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
@@ -834,27 +840,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
+    gap: 10,
     marginTop: 2,
   },
   progressHeroValue: {
+    fontFamily: Fonts.display,
     fontSize: 36,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -1.0,
   },
   progressHeroUnit: {
+    fontFamily: Fonts.mono,
     fontSize: 16,
     fontWeight: '700',
     color: '#71717A',
   },
   progressHeroSub: {
-    fontSize: 11,
+    fontFamily: Fonts.body,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#71717A',
     marginTop: 2,
   },
   progressHeroRight: {
     alignItems: 'flex-end',
+    flexShrink: 0,
     gap: 5,
   },
   progressDeltaPill: {
@@ -864,17 +875,19 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   progressDeltaPillNeg: {
-    backgroundColor: 'rgba(248, 113, 113, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
   },
   progressDeltaText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#34D399',
   },
   progressPrLabel: {
-    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontSize: 10,
     fontWeight: '700',
-    color: '#A1A1AA',
+    color: '#E61E2A',
   },
   resetInspectPill: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
@@ -892,14 +905,17 @@ const styles = StyleSheet.create({
   chartScaleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
     width: '100%',
     paddingHorizontal: 4,
     marginBottom: 4,
   },
   chartScaleText: {
+    fontFamily: Fonts.body,
     fontSize: 10,
     fontWeight: '600',
-    color: '#52525B',
+    color: '#71717A',
   },
   sparklineContainer: {
     alignItems: 'center',
@@ -916,6 +932,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   chartLabelText: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
     fontWeight: '700',
     color: '#52525B',
@@ -925,7 +942,7 @@ const styles = StyleSheet.create({
   statsUnifiedCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 22,
     paddingVertical: 16,
     paddingHorizontal: 8,
@@ -943,8 +960,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   statNumberDark: {
+    fontFamily: Fonts.display,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
@@ -957,7 +975,7 @@ const styles = StyleSheet.create({
 
   // Today Workout Card
   todayCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
@@ -979,13 +997,15 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   statusBadgeText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 1.0,
   },
   exerciseMainName: {
+    fontFamily: Fonts.display,
     fontSize: 21,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
@@ -1014,6 +1034,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   specLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
     fontWeight: '700',
     color: '#71717A',
@@ -1021,8 +1042,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   specValue: {
+    fontFamily: Fonts.mono,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     textAlign: 'center',
   },
@@ -1053,15 +1075,16 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   startWorkoutButtonText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
 
   // Routine (Premium Minimalist Calendar)
   routineCard: {
-    backgroundColor: '#121216',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 20,
     borderWidth: 1,
@@ -1075,14 +1098,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   routineCategory: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 1.4,
   },
   routineTitle: {
+    fontFamily: Fonts.display,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 4,
     letterSpacing: -0.3,
@@ -1091,8 +1116,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   routineProgressRatio: {
+    fontFamily: Fonts.mono,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#52525B',
     letterSpacing: -0.5,
   },
@@ -1143,9 +1169,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   calDateRingWorkout: {
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 30, 39, 0.55)',
+    borderColor: 'rgba(230, 30, 42, 0.55)',
   },
   calDateRingTodayWorkout: {
     backgroundColor: Colors.primary,
@@ -1161,17 +1187,18 @@ const styles = StyleSheet.create({
     borderColor: '#FFFFFF',
   },
   calDateNumber: {
+    fontFamily: Fonts.mono,
     fontSize: 13,
     fontWeight: '600',
     color: '#71717A',
   },
   calDateNumberWorkout: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   calDateNumberToday: {
     color: '#FFFFFF',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   calIndicatorSlot: {
     height: 6,
@@ -1224,6 +1251,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   routineFreqBadge: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#71717A',
@@ -1232,10 +1260,10 @@ const styles = StyleSheet.create({
 
   // Onboarding Uncalibrated
   newAthleteCard: {
-    backgroundColor: 'rgba(255, 30, 39, 0.06)',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     padding: 18,
     gap: 12,
   },
@@ -1253,14 +1281,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   newAthleteCategory: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.primary,
     letterSpacing: 0.5,
   },
   newAthleteTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 2,
   },
@@ -1280,9 +1310,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   firstTestButtonText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
 });

@@ -27,7 +27,7 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { RealJumpCamera } from '../components/RealJumpCamera';
 import { LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
 import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
@@ -877,7 +877,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             : 'No high impact · -1 OPL set + Wall Sit',
         }
       : {
-          color: '#B91C1C',
+          color: '#E61E2A',
           textColor: '#F87171',
           headline: isPt ? 'Saltos pausados' : 'Jumps paused',
           desc: isPt
@@ -1055,7 +1055,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       <Text
                         style={[
                           styles.appleRowLoad,
-                          active && { color: '#FAFAFA' },
+                          active && { color: '#FFFFFF' },
                         ]}
                       >
                         {preview.kg === 0
@@ -1105,7 +1105,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((val) => {
                   const selected = kneePain === val;
                   const activeBg =
-                    val <= 3 ? '#059669' : val <= 6 ? '#D97706' : '#B91C1C';
+                    val <= 3 ? '#059669' : val <= 6 ? '#D97706' : '#E61E2A';
                   return (
                     <TouchableOpacity
                       key={val}
@@ -1363,7 +1363,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                       activeOpacity={0.8}
                     >
                       {!isTimerActiveForItem && (
-                        <Play size={10} color="#FAFAFA" fill="#FAFAFA" />
+                        <Play size={10} color="#FFFFFF" fill="#FFFFFF" />
                       )}
                       <Text
                         style={[
@@ -1393,7 +1393,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 >
                   <Check
                     size={14}
-                    color={activeItem.done ? '#34D399' : '#FAFAFA'}
+                    color={activeItem.done ? '#34D399' : '#FFFFFF'}
                     strokeWidth={2.8}
                   />
                   <Text
@@ -1503,7 +1503,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             ? '#059669'
             : plan.readinessZone === 'YELLOW'
             ? '#D97706'
-            : '#B91C1C';
+            : '#E61E2A';
         const zoneTitle =
           plan.readinessZone === 'GREEN'
             ? isPt
@@ -1900,7 +1900,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                         styles.appleReadinessFill,
                         {
                           width: `${Math.max(4, pctRestElapsed)}%` as any,
-                          backgroundColor: restFinished ? '#059669' : '#B91C1C',
+                          backgroundColor: restFinished ? '#059669' : '#E61E2A',
                         },
                       ]}
                     />
@@ -2119,7 +2119,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                   onPress={() => setActivationMobilityDone((prev) => !prev)}
                   activeOpacity={0.82}
                 >
-                  <Check size={14} color={activationMobilityDone ? '#34D399' : '#FAFAFA'} />
+                  <Check size={14} color={activationMobilityDone ? '#34D399' : '#FFFFFF'} />
                   <Text
                     style={[
                       styles.heroStepBtnText,
@@ -2206,7 +2206,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                           style={[
                             styles.segBarPiece,
                             done && { backgroundColor: '#10B981' },
-                            curr && { backgroundColor: '#DC2626' },
+                            curr && { backgroundColor: '#E61E2A' },
                           ]}
                         />
                       );
@@ -2479,7 +2479,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                           <TouchableOpacity
                             style={[
                               styles.cleanPlayPill,
-                              isoRunning && { backgroundColor: '#1E1E26' },
+                              isoRunning && { backgroundColor: '#222227' },
                             ]}
                             onPress={() => {
                               if (isoPhase === 'ready') {
@@ -2493,7 +2493,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                             activeOpacity={0.85}
                           >
                             {isoRunning ? (
-                              <Pause size={13} color="#FAFAFA" />
+                              <Pause size={13} color="#FFFFFF" />
                             ) : (
                               <Play size={13} color="#FFFFFF" fill="#FFFFFF" />
                             )}
@@ -2718,7 +2718,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07070A',
+    backgroundColor: '#0A0A0B',
   },
   topBar: {
     flexDirection: 'row',
@@ -2742,25 +2742,27 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   eyebrow: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#8A8A95',
     letterSpacing: 1.4,
   },
   topBarTitle: {
+    fontFamily: Fonts.display,
     fontSize: 20,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#131318',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -2786,10 +2788,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.09)',
   },
   stepperRailDone: {
-    backgroundColor: '#991B1B',
+    backgroundColor: '#A3151E',
   },
   stepperRailCurrent: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#E61E2A',
   },
   stepperLabelsRow: {
     flexDirection: 'row',
@@ -2797,6 +2799,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   stepperMetaText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#71717A',
@@ -2824,7 +2827,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -2841,7 +2844,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   telemetryStrategyText: {
     fontSize: 12,
@@ -2853,7 +2856,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     paddingHorizontal: 9,
@@ -2861,15 +2864,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   telemetryCmjLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 0.8,
   },
   telemetryCmjVal: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
 
@@ -2902,7 +2907,7 @@ const styles = StyleSheet.create({
   },
 
   cardBox: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     padding: 20,
     borderWidth: 1,
@@ -2918,19 +2923,21 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 7,
-    backgroundColor: '#1B1B22',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepNumText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '800',
     color: '#D4D4D8',
     fontVariant: ['tabular-nums'],
   },
   sectionLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#8A8A95',
@@ -2942,9 +2949,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardHeaderTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.25,
   },
   cardBodyText: {
@@ -2961,7 +2969,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     paddingVertical: 11,
     paddingHorizontal: 12,
@@ -2969,22 +2977,22 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.065)',
   },
   equipRowCardActive: {
-    backgroundColor: '#181316',
-    borderColor: '#B91C1C',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    borderColor: '#E61E2A',
   },
   equipIconTile: {
     width: 42,
     height: 42,
     borderRadius: 11,
-    backgroundColor: '#131319',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   equipIconTileActive: {
-    backgroundColor: 'rgba(185, 28, 28, 0.18)',
-    borderColor: 'rgba(185, 28, 28, 0.55)',
+    backgroundColor: 'rgba(230, 30, 42, 0.18)',
+    borderColor: 'rgba(230, 30, 42, 0.55)',
   },
   equipTextCol: {
     flex: 1,
@@ -3009,7 +3017,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   equipLoadPill: {
-    backgroundColor: '#131319',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
     paddingHorizontal: 8,
@@ -3017,10 +3025,11 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   equipLoadPillActive: {
-    backgroundColor: 'rgba(185, 28, 28, 0.16)',
-    borderColor: 'rgba(185, 28, 28, 0.45)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
+    borderColor: 'rgba(230, 30, 42, 0.45)',
   },
   equipLoadText: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#8A8A95',
@@ -3039,8 +3048,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioOuterActive: {
-    backgroundColor: '#B91C1C',
-    borderColor: '#DC2626',
+    backgroundColor: '#E61E2A',
+    borderColor: '#E61E2A',
   },
 
   // Knee Pain Scale (Semantic Emerald / Amber / Crimson)
@@ -3065,13 +3074,14 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   painStatusText: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.6,
     fontVariant: ['tabular-nums'],
   },
   painRailShell: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 8,
     borderWidth: 1,
@@ -3087,7 +3097,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 38,
     borderRadius: 9,
-    backgroundColor: '#131319',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.055)',
     alignItems: 'center',
@@ -3095,6 +3105,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   painPillText: {
+    fontFamily: Fonts.mono,
     fontSize: 11.5,
     fontWeight: '600',
     color: '#8A8A95',
@@ -3143,7 +3154,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -3164,9 +3175,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cmjTagPill: {
-    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.42)',
+    borderColor: 'rgba(230, 30, 42, 0.42)',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
@@ -3200,7 +3211,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 7,
-    backgroundColor: '#16161B',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
   },
@@ -3211,18 +3222,19 @@ const styles = StyleSheet.create({
     borderColor: '#D97706',
   },
   zoneTagRed: {
-    borderColor: '#B91C1C',
+    borderColor: '#E61E2A',
   },
   zoneTagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: 0.4,
   },
   readinessPctText: {
+    fontFamily: Fonts.mono,
     fontSize: 16,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   kneeWarnText: {
@@ -3250,7 +3262,7 @@ const styles = StyleSheet.create({
   planBlockName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     marginTop: 2,
   },
   planBlockCue: {
@@ -3260,9 +3272,10 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   planBlockRx: {
+    fontFamily: Fonts.mono,
     fontSize: 14,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
 
@@ -3275,7 +3288,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -3293,14 +3306,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#121217',
+    backgroundColor: '#18181B',
   },
   activationCheckboxDone: {
     borderColor: '#10B981',
     backgroundColor: '#059669',
   },
   accordionCard: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -3331,14 +3344,14 @@ const styles = StyleSheet.create({
     gap: 7,
     height: 42,
     borderRadius: 11,
-    backgroundColor: '#15151C',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   accordionDoneBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   techniqueLinkBtn: {
     flexDirection: 'row',
@@ -3359,6 +3372,7 @@ const styles = StyleSheet.create({
     color: '#D4D4D8',
   },
   setFractionText: {
+    fontFamily: Fonts.mono,
     fontSize: 11.5,
     fontWeight: '700',
     color: '#A1A1AA',
@@ -3371,7 +3385,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 11,
     borderRadius: 10,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
   },
@@ -3392,13 +3406,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   setPillChipActive: {
-    borderColor: '#B91C1C',
-    backgroundColor: 'rgba(185, 28, 28, 0.14)',
+    borderColor: '#E61E2A',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
   },
   setPillChipIsoActive: {
     borderColor: '#10B981',
@@ -3420,18 +3434,19 @@ const styles = StyleSheet.create({
     gap: 7,
     height: 46,
     borderRadius: 12,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   setActionBtnText: {
+    fontFamily: Fonts.display,
     fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.6,
   },
   inlineTimerBox: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 13,
     borderWidth: 1,
@@ -3445,9 +3460,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   inlineTimerClock: {
+    fontFamily: Fonts.mono,
     fontSize: 22,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   timerProgressTrack: {
@@ -3470,7 +3486,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 12,
-    backgroundColor: '#15151C',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -3489,7 +3505,7 @@ const styles = StyleSheet.create({
 
   // ── LUXURY FULL-BLEED WORKOUT CARDS (Apple Fitness+ / Whoop Aesthetic) ──
   heroMediaCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 22,
     overflow: 'hidden',
     borderWidth: 1,
@@ -3506,13 +3522,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   heroExerciseTitle: {
+    fontFamily: Fonts.display,
     flex: 1,
     fontSize: 16,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   heroExerciseRx: {
+    fontFamily: Fonts.mono,
     fontSize: 13.5,
     fontWeight: '800',
     color: '#A1A1AA',
@@ -3525,18 +3543,18 @@ const styles = StyleSheet.create({
     gap: 7,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   heroStepBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   iosSegmentedShell: {
     flexDirection: 'row',
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 4,
     borderWidth: 1,
@@ -3554,7 +3572,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   iosSegmentTabActive: {
-    backgroundColor: '#22222B',
+    backgroundColor: '#27272A',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.35,
@@ -3594,6 +3612,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   appleSectionHeader: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#8E8E93',
@@ -3601,7 +3620,7 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   appleGroupedCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -3623,12 +3642,12 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#1C1C24',
+    backgroundColor: '#222227',
     alignItems: 'center',
     justifyContent: 'center',
   },
   appleEquipIconActive: {
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
   },
   appleRowTitle: {
     fontSize: 14.5,
@@ -3642,6 +3661,7 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
   },
   appleRowLoad: {
+    fontFamily: Fonts.mono,
     fontSize: 13,
     fontWeight: '700',
     color: '#71717A',
@@ -3653,7 +3673,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   appleKneeCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -3667,6 +3687,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   appleKneeStatus: {
+    fontFamily: Fonts.display,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: -0.2,
@@ -3677,6 +3698,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   appleScoreNum: {
+    fontFamily: Fonts.display,
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: -0.8,
@@ -3690,7 +3712,7 @@ const styles = StyleSheet.create({
   applePainTrack: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderRadius: 12,
     padding: 3,
     height: 40,
@@ -3703,6 +3725,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   applePainCellText: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '600',
     color: '#8E8E93',
@@ -3739,7 +3762,7 @@ const styles = StyleSheet.create({
   appleReadinessTrack: {
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#1C1C24',
+    backgroundColor: '#222227',
     overflow: 'hidden',
   },
   appleReadinessFill: {
@@ -3776,6 +3799,7 @@ const styles = StyleSheet.create({
     marginLeft: 78,
   },
   appleLineupRole: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.7,
@@ -3801,9 +3825,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   appleRestDigits: {
+    fontFamily: Fonts.display,
     fontSize: 52,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -2,
     fontVariant: ['tabular-nums'],
   },
@@ -3849,9 +3874,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   appleSummaryTitle: {
+    fontFamily: Fonts.display,
     fontSize: 20,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.4,
     textAlign: 'center',
   },
@@ -3878,6 +3904,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   appleSummaryStatLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
     color: '#8E8E93',
@@ -3885,9 +3912,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   appleSummaryStatNum: {
+    fontFamily: Fonts.display,
     fontSize: 28,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
@@ -3902,7 +3930,7 @@ const styles = StyleSheet.create({
 
   // Compact Prescription Playlist
   readinessCompactCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
@@ -3915,9 +3943,10 @@ const styles = StyleSheet.create({
     color: '#A1A1AA',
   },
   readinessBigPct: {
+    fontFamily: Fonts.display,
     fontSize: 28,
     fontWeight: '900',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.8,
     fontVariant: ['tabular-nums'],
   },
@@ -3936,7 +3965,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   playlistCard: {
-    backgroundColor: '#111116',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -3963,7 +3992,7 @@ const styles = StyleSheet.create({
   playlistName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   playlistSub: {
@@ -3997,6 +4026,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.09)',
   },
   segBarCount: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
     color: '#71717A',
@@ -4018,7 +4048,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -4029,15 +4059,17 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   cleanTimerLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9.5,
     fontWeight: '800',
     color: '#71717A',
     letterSpacing: 0.9,
   },
   cleanTimerDigits: {
+    fontFamily: Fonts.mono,
     fontSize: 24,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
@@ -4045,7 +4077,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -4054,7 +4086,7 @@ const styles = StyleSheet.create({
   cleanSkipPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   cleanPlayPill: {
     flexDirection: 'row',
@@ -4074,7 +4106,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 11,
-    backgroundColor: '#16161D',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -4088,14 +4120,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   restClockText: {
+    fontFamily: Fonts.display,
     fontSize: 44,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
   },
   adjustCard: {
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
@@ -4103,12 +4136,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   adjustCardHighlight: {
-    borderColor: '#B91C1C',
+    borderColor: '#E61E2A',
   },
   adjustCardTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
   adjustBtnsRow: {
     gap: 8,
@@ -4117,7 +4150,7 @@ const styles = StyleSheet.create({
   rxPillLine: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
   },
 
   // Executive Matte Crimson CTA & Secondary Buttons
@@ -4126,7 +4159,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: '#B91C1C',
+    backgroundColor: '#E61E2A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
     height: 54,
@@ -4134,10 +4167,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   primaryCtaProtective: {
-    backgroundColor: '#991B1B',
+    backgroundColor: '#A3151E',
     borderColor: 'rgba(248, 113, 113, 0.35)',
   },
   primaryCtaText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
@@ -4156,7 +4190,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     height: 46,
@@ -4177,7 +4211,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: '#16161B',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: '#059669',
     paddingHorizontal: 10,
@@ -4191,9 +4225,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   summaryTitle: {
+    fontFamily: Fonts.display,
     fontSize: 20,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   summaryStatsGrid: {
@@ -4202,7 +4237,7 @@ const styles = StyleSheet.create({
   },
   summaryStatItem: {
     flex: 1,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
@@ -4210,9 +4245,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   summaryStatValue: {
+    fontFamily: Fonts.display,
     fontSize: 22,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
 
@@ -4222,7 +4258,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -4237,12 +4273,14 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   activationRestKicker: {
+    fontFamily: Fonts.mono,
     fontSize: 9.5,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 0.8,
   },
   activationRestSub: {
+    fontFamily: Fonts.mono,
     fontSize: 12.5,
     fontWeight: '600',
     color: '#E4E4E7',
@@ -4254,7 +4292,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 30,
     borderRadius: 9,
-    backgroundColor: '#181820',
+    backgroundColor: '#222227',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -4265,9 +4303,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(52, 211, 153, 0.35)',
   },
   activationRestBtnText: {
+    fontFamily: Fonts.mono,
     fontSize: 12,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
 
@@ -4275,7 +4314,7 @@ const styles = StyleSheet.create({
   compMetricsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0A0A0E',
+    backgroundColor: '#111114',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
@@ -4293,15 +4332,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   compMetricLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 9.5,
     fontWeight: '700',
     color: '#71717A',
     letterSpacing: 0.7,
   },
   compMetricVal: {
+    fontFamily: Fonts.mono,
     fontSize: 17,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#FFFFFF',
     letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
   },
@@ -4322,7 +4363,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#13131A',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     height: 48,

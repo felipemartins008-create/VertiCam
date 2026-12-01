@@ -19,7 +19,7 @@ import {
   Flame,
   CheckCircle2,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { Button } from '../components/Button';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
@@ -145,7 +145,7 @@ export const WelcomeScreen: React.FC = () => {
               onPress={() => navigate('Quiz')}
             >
               <Text style={styles.betterMeButtonText}>{copy.startFreeTest}</Text>
-              <ArrowRight size={20} color="#080C14" strokeWidth={3} />
+              <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
             </TouchableOpacity>
 
             <Text style={styles.ctaFootnote}>{copy.ctaFootnote}</Text>
@@ -167,7 +167,7 @@ export const WelcomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080C14',
+    backgroundColor: '#0A0A0B',
     position: 'relative',
     overflow: 'hidden',
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     width: 240,
     height: 240,
     borderRadius: 120,
-    backgroundColor: 'rgba(255, 30, 39, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
   },
   ambientBottomGlow: {
     position: 'absolute',
@@ -222,6 +222,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   ratingText: {
+    fontFamily: Fonts.mono,
     color: Colors.textSecondary,
     fontSize: 10,
     fontWeight: '700',
@@ -236,23 +237,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 30, 39, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 30, 39, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 14,
     marginBottom: 12,
   },
   heroPillText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.8,
   },
   mainHeadline: {
+    fontFamily: Fonts.display,
     fontSize: 27,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     lineHeight: 33,
     letterSpacing: -0.5,
@@ -269,9 +272,9 @@ const styles = StyleSheet.create({
 
   // Hero Card de Transformação
   heroCard: {
-    backgroundColor: '#0F1726',
+    backgroundColor: '#18181B',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 30, 39, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.28)',
     borderRadius: 20,
     padding: 18,
     marginBottom: 16,
@@ -287,9 +290,10 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   heroCardHeaderText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 1,
   },
   metricsPillsRow: {
@@ -303,7 +307,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#080C14',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: 12,
@@ -311,9 +315,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   metricPillNumber: {
+    fontFamily: Fonts.mono,
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   metricPillLabel: {
     color: Colors.textMuted,
@@ -323,7 +328,7 @@ const styles = StyleSheet.create({
 
   // Barra de progressão
   progressionBarWrap: {
-    backgroundColor: '#080C14',
+    backgroundColor: '#111114',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
@@ -346,7 +351,7 @@ const styles = StyleSheet.create({
   },
   progressionTrack: {
     height: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#27272A',
     borderRadius: 4,
     position: 'relative',
     overflow: 'hidden',
@@ -369,7 +374,7 @@ const styles = StyleSheet.create({
 
   // Review
   reviewCard: {
-    backgroundColor: '#0F1726',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: 16,
@@ -391,9 +396,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#080C14',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   reviewAuthor: {
     color: '#FFFFFF',
@@ -405,7 +411,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
   },
   reviewGainTag: {
-    backgroundColor: 'rgba(255, 30, 39, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     borderWidth: 1,
     borderColor: Colors.primary,
     paddingHorizontal: 8,
@@ -413,9 +419,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   reviewGainText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 11,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   reviewBody: {
     color: Colors.textSecondary,
@@ -446,9 +453,10 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   betterMeButtonText: {
-    color: '#080C14',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   ctaFootnote: {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView } from 'react-native';
 import { Camera, CheckCircle, Zap, Sparkles, Video } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
 import { Header } from '../components/Header';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -73,7 +73,7 @@ export const CameraIntroScreen: React.FC = () => {
           variant="primary"
           size="large"
           onPress={() => navigate('JumpInstruction')}
-          icon={<Camera size={20} color="#0F172A" strokeWidth={2.5} />}
+          icon={<Camera size={20} color="#0A0A0B" strokeWidth={2.5} />}
         />
       </View>
     </SafeAreaView>
@@ -111,6 +111,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   title: {
+    fontFamily: Fonts.display,
     fontSize: 26,
     fontWeight: '900',
     color: Colors.textPrimary,
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   mathBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0A0A0B',
     borderRadius: 12,
     paddingVertical: 18,
     alignItems: 'center',
