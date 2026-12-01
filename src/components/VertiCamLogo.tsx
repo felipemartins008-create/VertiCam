@@ -1,19 +1,29 @@
 import React from 'react';
 import { View, Image, StyleSheet, ViewStyle } from 'react-native';
-import { VERTICAM_LOGO_BASE64, VERTICAM_LOGO_ASPECT_RATIO } from './verticam-logo-base64';
+import {
+  VERTICAM_LOGO_BASE64,
+  VERTICAM_LOGO_ASPECT_RATIO,
+  VERTICAM_WORDMARK_BASE64,
+  VERTICAM_WORDMARK_ASPECT_RATIO,
+} from './verticam-logo-base64';
 
 interface VertiCamLogoProps {
   size?: 'xs' | 'small' | 'medium' | 'large' | 'hero';
   showSubtitle?: boolean;
   style?: ViewStyle;
-  variant?: 'image' | 'text' | 'badge';
+  variant?: 'full' | 'wordmark' | 'image' | 'text' | 'badge';
 }
 
 export const VertiCamLogo: React.FC<VertiCamLogoProps> = ({
   size = 'large',
   style,
+  variant = 'full',
 }) => {
-  // Proporção oficial do logotipo transparente VertiCam (aspect ratio ~4.15)
+  const isWordmark = variant === 'wordmark';
+  const ratio = isWordmark ? VERTICAM_WORDMARK_ASPECT_RATIO : VERTICAM_LOGO_ASPECT_RATIO;
+  const sourceUri = isWordmark ? VERTICAM_WORDMARK_BASE64 : VERTICAM_LOGO_BASE64;
+
+  // Proporção oficial do logotipo transparente VertiCam
   const heightBySize = {
     xs: 22,
     small: 30,
@@ -23,13 +33,13 @@ export const VertiCamLogo: React.FC<VertiCamLogoProps> = ({
   }[size];
   const dimensions = {
     height: heightBySize,
-    width: Math.round(heightBySize * VERTICAM_LOGO_ASPECT_RATIO),
+    width: Math.round(heightBySize * ratio),
   };
 
   return (
     <View style={[styles.container, style]}>
       <Image
-        source={{ uri: VERTICAM_LOGO_BASE64 }}
+        source={{ uri: sourceUri }}
         style={[
           styles.logoImage,
           { width: dimensions.width, height: dimensions.height },

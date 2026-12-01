@@ -899,6 +899,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </TouchableOpacity>
             )}
             <VertiCamLogo
+              variant="wordmark"
               size={currentStep > 0 ? 'xs' : 'small'}
             />
           </View>
