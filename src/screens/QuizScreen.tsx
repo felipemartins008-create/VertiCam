@@ -18,6 +18,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
 import { getPricingForRegion } from '../config/pricing';
+import { applyBasketballQuizCopy, detectSportFromUrl } from '../locales/basketballQuizOverrides';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import {
   ChevronRight,
@@ -96,7 +97,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setLanguage,
     countryCode,
   } = useApp();
-  const q = getQuizCopy(language);
+  const sport = detectSportFromUrl();
+  const isBasketball = sport === 'basketball';
+  const baseQuizCopy = getQuizCopy(language);
+  const q = isBasketball ? applyBasketballQuizCopy(baseQuizCopy, language) : baseQuizCopy;
   const pricing = getPricingForRegion(language, countryCode);
   const activeLangOption = getLanguageOption(language);
   const { width } = useWindowDimensions();
@@ -488,7 +492,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const potentialJumpProjected = currentJumpEstimated + potentialGain;
   const standingReach = estimateStandingReach(heightNum);
   const totalAttackReach = standingReach + Math.round(potentialJumpProjected);
-  const netHeight = gender === 'female' ? 224 : 243;
+  const netHeight = isBasketball ? 305 : (gender === 'female' ? 224 : 243);
   const clearanceOverNet = totalAttackReach - netHeight;
 
   // ── CALCOLO DINAMICO DEL TEMPO PER STEP 5 IN BASE AL TARGET GAIN (MAX 4 MESI A 60 CM) ──
@@ -1132,7 +1136,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
             <View style={[styles.proofImageCard, !isDesktop && styles.proofImageCardMobile]}>
               <Image
-                source={require('../../assets/proof-jump.webp')}
+                source={
+                  isBasketball
+                    ? require('../../assets/bball-proof-jump.jpg')
+                    : require('../../assets/proof-jump.webp')
+                }
                 style={styles.proofImage}
                 resizeMode="cover"
                 fadeDuration={0}
@@ -1235,38 +1243,71 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <Text style={[styles.mainSubtitle, !isDesktop && styles.mainSubtitleMobile]}>{q.step3.subtitle}</Text>
 
             {renderBetterMeCards(
-              [
-                {
-                  id: 'middle',
-                  pillTitle: q.step3.positions.middle,
-                  imageSource: require('../../assets/pos-centrale.webp'),
-                },
-                {
-                  id: 'opposite',
-                  pillTitle: q.step3.positions.opposite,
-                  imageSource: require('../../assets/pos-opposto.webp'),
-                },
-                {
-                  id: 'outside',
-                  pillTitle: q.step3.positions.outside,
-                  imageSource: require('../../assets/pos-schiacciatore.webp'),
-                },
-                {
-                  id: 'setter',
-                  pillTitle: q.step3.positions.setter,
-                  imageSource: require('../../assets/pos-palleggiatore.webp'),
-                },
-                {
-                  id: 'libero',
-                  pillTitle: q.step3.positions.libero,
-                  imageSource: require('../../assets/pos-libero.webp'),
-                },
-                {
-                  id: 'beach',
-                  pillTitle: q.step3.positions.beach,
-                  imageSource: require('../../assets/pos-beach.webp'),
-                },
-              ],
+              isBasketball
+                ? [
+                    {
+                      id: 'setter',
+                      pillTitle: q.step3.positions.setter,
+                      imageSource: require('../../assets/bball-pos-pg.jpg'),
+                    },
+                    {
+                      id: 'libero',
+                      pillTitle: q.step3.positions.libero,
+                      imageSource: require('../../assets/bball-pos-sg.jpg'),
+                    },
+                    {
+                      id: 'outside',
+                      pillTitle: q.step3.positions.outside,
+                      imageSource: require('../../assets/bball-pos-sf.jpg'),
+                    },
+                    {
+                      id: 'opposite',
+                      pillTitle: q.step3.positions.opposite,
+                      imageSource: require('../../assets/bball-pos-pf.jpg'),
+                    },
+                    {
+                      id: 'middle',
+                      pillTitle: q.step3.positions.middle,
+                      imageSource: require('../../assets/bball-pos-c.jpg'),
+                    },
+                    {
+                      id: 'beach',
+                      pillTitle: q.step3.positions.beach,
+                      imageSource: require('../../assets/bball-pos-3x3.jpg'),
+                    },
+                  ]
+                : [
+                    {
+                      id: 'middle',
+                      pillTitle: q.step3.positions.middle,
+                      imageSource: require('../../assets/pos-centrale.webp'),
+                    },
+                    {
+                      id: 'opposite',
+                      pillTitle: q.step3.positions.opposite,
+                      imageSource: require('../../assets/pos-opposto.webp'),
+                    },
+                    {
+                      id: 'outside',
+                      pillTitle: q.step3.positions.outside,
+                      imageSource: require('../../assets/pos-schiacciatore.webp'),
+                    },
+                    {
+                      id: 'setter',
+                      pillTitle: q.step3.positions.setter,
+                      imageSource: require('../../assets/pos-palleggiatore.webp'),
+                    },
+                    {
+                      id: 'libero',
+                      pillTitle: q.step3.positions.libero,
+                      imageSource: require('../../assets/pos-libero.webp'),
+                    },
+                    {
+                      id: 'beach',
+                      pillTitle: q.step3.positions.beach,
+                      imageSource: require('../../assets/pos-beach.webp'),
+                    },
+                  ],
               selectedSport,
               (id) => {
                 setSelectedSport(id);
