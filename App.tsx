@@ -26,6 +26,8 @@ import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
+import { LegalDocumentView } from './src/components/LegalDocumentModal';
+import { detectLegalDocFromUrl, LegalDocTab } from './src/locales/legalTranslations';
 import { Colors, Fonts } from './src/theme/colors';
 import { clearOnboardingStep } from './src/utils/sessionDraftStorage';
 
@@ -73,6 +75,9 @@ const RootNavigator: React.FC = () => {
 
   // No desktop web, padrão é tela cheia nativa (simulador iPhone disponível apenas via toggle em localhost / ?dev=true)
   const [useMobileFrame, setUseMobileFrame] = useState(false);
+  const [standaloneLegalTab, setStandaloneLegalTab] = useState<LegalDocTab | null>(() =>
+    isWeb ? detectLegalDocFromUrl() : null
+  );
   const [workoutPreviewStep, setWorkoutPreviewStep] = useState<
     | 'pre_setup'
     | 'neural_activation'
@@ -205,6 +210,22 @@ const RootNavigator: React.FC = () => {
         return <DashboardScreen />;
     }
   };
+
+  // Páginas legais diretas (/privacy, /terms, /refund, /informativa-privacy, /termini, etc.)
+  if (standaloneLegalTab) {
+    return (
+      <LegalDocumentView
+        standalone
+        initialTab={standaloneLegalTab}
+        onClose={() => {
+          setStandaloneLegalTab(null);
+          if (isWeb && typeof window !== 'undefined') {
+            window.history.replaceState({}, '', `/${window.location.search || ''}`);
+          }
+        }}
+      />
+    );
+  }
 
   // 1. Layout Desktop: em produção sempre tela cheia; simulador iPhone apenas quando ativado em localhost / ?dev=true
   if (isDesktop) {

@@ -26,13 +26,17 @@ import { Card } from '../components/Card';
 import { useApp } from '../context/AppContext';
 import { fmt, getAuthPaywallCopy } from '../services/i18n';
 import { getPricingForRegion } from '../config/pricing';
+import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
+import { LegalDocumentModal } from '../components/LegalDocumentModal';
 
 export const PaywallScreen: React.FC = () => {
   const { navigate, setSubscribed, language, countryCode } = useApp();
   const copy = getAuthPaywallCopy(language).paywall;
+  const legalCopy = getLegalCopy(language);
   const pricing = getPricingForRegion(language, countryCode);
   const [selectedPlan, setSelectedPlan] = useState<'6m' | '1m'>('6m');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
 
   const benefitIcons = [
     <Lock key="lock" size={20} color={Colors.primary} />,
@@ -173,7 +177,35 @@ export const PaywallScreen: React.FC = () => {
           icon={<Zap size={20} color="#FFFFFF" fill="#FFFFFF" />}
         />
         <Text style={styles.termsText}>{copy.terms}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+          <Text
+            style={{ fontSize: 11, color: '#A1A1AA', textDecorationLine: 'underline' }}
+            onPress={() => setLegalModalTab('privacy')}
+          >
+            {legalCopy.footerLinks.privacy}
+          </Text>
+          <Text style={{ fontSize: 11, color: '#52525B' }}>•</Text>
+          <Text
+            style={{ fontSize: 11, color: '#A1A1AA', textDecorationLine: 'underline' }}
+            onPress={() => setLegalModalTab('terms')}
+          >
+            {legalCopy.footerLinks.terms}
+          </Text>
+          <Text style={{ fontSize: 11, color: '#52525B' }}>•</Text>
+          <Text
+            style={{ fontSize: 11, color: '#A1A1AA', textDecorationLine: 'underline' }}
+            onPress={() => setLegalModalTab('refund')}
+          >
+            {legalCopy.footerLinks.refund}
+          </Text>
+        </View>
       </View>
+
+      <LegalDocumentModal
+        visible={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      />
     </SafeAreaView>
   );
 };

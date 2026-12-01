@@ -1,0 +1,821 @@
+import { SupportedLanguage } from './appTranslations';
+
+export type LegalDocTab = 'privacy' | 'terms' | 'refund';
+
+export interface LegalSection {
+  title: string;
+  body: string;
+}
+
+export interface LegalDictionary {
+  backToApp: string;
+  lastUpdated: string;
+  contactLabel: string;
+  tabs: {
+    privacy: string;
+    terms: string;
+    refund: string;
+  };
+  footerLinks: {
+    privacy: string;
+    terms: string;
+    refund: string;
+  };
+  profileCardTitle: string;
+  profileCardSubtitle: string;
+  docs: Record<LegalDocTab, {
+    heading: string;
+    intro: string;
+    sections: LegalSection[];
+  }>;
+}
+
+export const SUPPORT_EMAIL = 'support@verticam.app';
+
+export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
+  pt: {
+    backToApp: 'Voltar ao VertiCam',
+    lastUpdated: 'Última atualização: Dezembro de 2026',
+    contactLabel: 'Contato do Encarregado de Dados (DPO) e Suporte:',
+    tabs: {
+      privacy: 'Privacidade',
+      terms: 'Termos',
+      refund: 'Cancelamento',
+    },
+    footerLinks: {
+      privacy: 'Política de Privacidade',
+      terms: 'Termos de Uso',
+      refund: 'Cancelamento e Reembolso',
+    },
+    profileCardTitle: 'Legal & Privacidade',
+    profileCardSubtitle: 'GDPR / LGPD, Termos de Uso e Política de Cancelamento',
+    docs: {
+      privacy: {
+        heading: 'Política de Privacidade (LGPD & GDPR)',
+        intro:
+          'A VertiCam respeita a sua privacidade e protege os seus dados pessoais em conformidade com a Lei Geral de Proteção de Dados (LGPD — Brasil) e o Regulamento Geral sobre a Proteção de Dados da União Europeia (GDPR — Reg. UE 2016/679).',
+        sections: [
+          {
+            title: '1. Dados que Coletamos',
+            body: 'Coletamos apenas os dados estritamente necessários para personalizar seu programa de impulsão vertical: e-mail de cadastro, idade, altura, peso, posição esportiva, metas de salto e histórico de avaliações/treinos. Também detectamos o idioma do navegador e o país aproximado via endereço IP exclusivamente para exibir a moeda local correta.',
+          },
+          {
+            title: '2. Uso da Câmera e Processamento Local',
+            body: 'A análise de salto vertical pela câmera do dispositivo é processada localmente no seu aparelho para calcular tempo de voo e altura do salto. Não vendemos nem compartilhamos vídeos ou imagens da sua câmera com terceiros.',
+          },
+          {
+            title: '3. Pagamentos Seguros (Stripe)',
+            body: 'Todos os pagamentos são processados de forma criptografada pela Stripe (certificação PCI-DSS Nível 1). A VertiCam nunca armazena o número completo do seu cartão de crédito ou código de segurança.',
+          },
+          {
+            title: '4. Cookies, Armazenamento Local e Métricas',
+            body: 'Utilizamos armazenamento local do navegador para manter sua sessão ativa, salvar seu idioma preferido e preservar o progresso do quiz/treino. Podemos utilizar ferramentas de medição de desempenho e campanhas para melhorar a experiência do aplicativo.',
+          },
+          {
+            title: '5. Seus Direitos (Acesso, Exclusão e Portabilidade)',
+            body: 'Você tem o direito de solicitar acesso, correção, portabilidade ou exclusão definitiva da sua conta e de todos os seus dados pessoais a qualquer momento, bem como revogar o consentimento, enviando um e-mail para support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Termos e Condições de Uso',
+        intro:
+          'Ao acessar ou assinar o VertiCam, você concorda com os presentes Termos e Condições de Uso do aplicativo web e móvel.',
+        sections: [
+          {
+            title: '1. Objeto do Serviço',
+            body: 'O VertiCam oferece avaliação de salto vertical assistida por visão computacional e programas digitais adaptativos de treinamento físico voltados ao desenvolvimento de potência e impulsão vertical.',
+          },
+          {
+            title: '2. Assinatura e Renovação Automática',
+            body: 'Os planos pagos (mensal, trimestral ou semestral) são cobrados de forma recorrente conforme a periodicidade escolhida no checkout, renovando-se automaticamente ao final de cada ciclo até que sejam cancelados pelo usuário antes da data de renovação.',
+          },
+          {
+            title: '3. Aviso de Saúde e Atividade Física',
+            body: 'O VertiCam é uma ferramenta educacional e de treinamento esportivo e não substitui orientação médica ou fisioterapêutica. Consulte um profissional de saúde antes de iniciar treinos intensos, especialmente em caso de lesões prévias.',
+          },
+          {
+            title: '4. Propriedade Intelectual',
+            body: 'Todo o conteúdo, código, algoritmos, textos e ilustrações do VertiCam são protegidos por direitos autorais e destinam-se exclusivamente ao uso pessoal e intransferível do assinante.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Política de Cancelamento e Reembolso',
+        intro:
+          'Transparência total para que você tenha controle completo sobre sua assinatura VertiCam.',
+        sections: [
+          {
+            title: '1. Cancelamento a Qualquer Momento',
+            body: 'Você pode cancelar a renovação automática da sua assinatura a qualquer momento, sem multas ou taxas ocultas, antes da próxima data de cobrança. O acesso permanece ativo até o fim do período já pago.',
+          },
+          {
+            title: '2. Direito de Arrependimento e Garantia',
+            body: 'Respeitamos integralmente o prazo legal de arrependimento aplicável (7 dias no Brasil pelo CDC e 14 dias na União Europeia) e oferecemos suporte ágil caso você tenha qualquer problema com sua assinatura.',
+          },
+          {
+            title: '3. Como Solicitar Cancelamento ou Reembolso',
+            body: 'Basta enviar um e-mail para support@verticam.app informando o e-mail utilizado na compra. Nossa equipe responde em até 24 horas úteis.',
+          },
+        ],
+      },
+    },
+  },
+
+  it: {
+    backToApp: 'Torna a VertiCam',
+    lastUpdated: 'Ultimo aggiornamento: Dicembre 2026',
+    contactLabel: 'Contatto Titolare del Trattamento (GDPR) e Supporto:',
+    tabs: {
+      privacy: 'Privacy',
+      terms: 'Termini',
+      refund: 'Rimborsi',
+    },
+    footerLinks: {
+      privacy: 'Informativa sulla Privacy',
+      terms: 'Termini e Condizioni',
+      refund: 'Cancellazione e Rimborsi',
+    },
+    profileCardTitle: 'Legale & Privacy (GDPR)',
+    profileCardSubtitle: 'Informativa sulla Privacy, Termini e Cancellazione',
+    docs: {
+      privacy: {
+        heading: 'Informativa sulla Privacy (GDPR — Reg. UE 2016/679)',
+        intro:
+          'VertiCam tutela i tuoi dati personali nel pieno rispetto del Regolamento Generale sulla Protezione dei Dati dell’Unione Europea (GDPR — Regolamento UE 2016/679) e della normativa italiana vigente.',
+        sections: [
+          {
+            title: '1. Dati Personali Raccolti',
+            body: 'Raccogliamo esclusivamente i dati necessari per personalizzare il tuo piano di elevazione verticale: indirizzo e-mail, età, altezza, peso, ruolo sportivo, obiettivi di salto e storico dei test e degli allenamenti. Rileviamo inoltre la lingua del browser e il Paese approssimativo tramite indirizzo IP al solo scopo di mostrare la valuta corretta (€ EUR in Italia e UE).',
+          },
+          {
+            title: '2. Fotocamera e Elaborazione Locale sul Dispositivo',
+            body: 'L’analisi del salto verticale tramite fotocamera avviene localmente sul tuo dispositivo per stimare il tempo di volo e l’altezza del salto. Non vendiamo né condividiamo video o immagini della tua fotocamera con terze parti.',
+          },
+          {
+            title: '3. Pagamenti Sicuri tramite Stripe',
+            body: 'Tutti i pagamenti (Carta, PostePay, Apple Pay, Google Pay, PayPal/Satispay ove disponibili) sono elaborati in modo crittografato tramite Stripe (certificazione PCI-DSS Livello 1). VertiCam non memorizza mai i dati completi della tua carta di pagamento.',
+          },
+          {
+            title: '4. Cookie, Archivio Locale e Misurazione',
+            body: 'Utilizziamo la memoria locale del browser per mantenere attiva la sessione, salvare la lingua selezionata e conservare i progressi del quiz e degli allenamenti. Possiamo utilizzare strumenti di analisi delle prestazioni e delle campagne pubblicitarie nel rispetto delle preferenze dell’utente.',
+          },
+          {
+            title: '5. Diritti dell’Interessato (Artt. 15–22 GDPR)',
+            body: 'Hai il diritto di accedere ai tuoi dati, chiederne la rettifica, la portabilità, la limitazione o la cancellazione definitiva (“diritto all’oblio”), nonché revocare il consenso in qualsiasi momento scrivendo a support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Termini e Condizioni di Servizio',
+        intro:
+          'Accedendo o sottoscrivendo un abbonamento su VertiCam, accetti i presenti Termini e Condizioni di utilizzo della piattaforma digitale.',
+        sections: [
+          {
+            title: '1. Descrizione del Servizio',
+            body: 'VertiCam è una piattaforma digitale di analisi del salto verticale e programmazione atletica adattiva pensata per aiutare atleti di pallavolo, basket e altri sport a migliorare l’elevazione.',
+          },
+          {
+            title: '2. Abbonamento e Rinnovo Automatico',
+            body: 'I piani in abbonamento (1, 3 o 6 mesi) prevedono il rinnovo automatico alla scadenza del periodo selezionato, al prezzo indicato al momento del checkout, salvo disdetta effettuata prima della data di rinnovo successivo.',
+          },
+          {
+            title: '3. Esclusione di Responsabilità Medica',
+            body: 'I contenuti e i piani di allenamento di VertiCam hanno finalità sportive ed educative e non sostituiscono il parere di un medico o fisioterapista. Consulta un professionista sanitario prima di iniziare attività intense o in presenza di infortuni.',
+          },
+          {
+            title: '4. Proprietà Intellettuale',
+            body: 'Tutti i contenuti, algoritmi, grafiche e programmi di VertiCam sono protetti da diritto d’autore e concessi esclusivamente per uso personale e non commerciale.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Politica di Cancellazione e Rimborso',
+        intro:
+          'Gestisci il tuo abbonamento VertiCam in totale trasparenza, senza vincoli nascosti.',
+        sections: [
+          {
+            title: '1. Disdetta in Qualsiasi Momento',
+            body: 'Puoi annullare il rinnovo automatico in qualsiasi momento prima della scadenza del ciclo di fatturazione corrente, senza alcuna penale. Continuerai ad avere accesso completo fino al termine del periodo già pagato.',
+          },
+          {
+            title: '2. Diritto di Recesso UE (14 Giorni)',
+            body: 'In conformità con la Direttiva Europea sui diritti dei consumatori (2011/83/UE) e il Codice del Consumo italiano, rispettiamo il diritto di recesso di 14 giorni e forniamo assistenza rapida per qualsiasi richiesta relativa agli addebiti.',
+          },
+          {
+            title: '3. Come Richiedere Assistenza o Cancellazione',
+            body: 'Scrivi a support@verticam.app indicando l’indirizzo e-mail utilizzato in fase di acquisto. Il nostro supporto risponde entro 24 ore lavorative.',
+          },
+        ],
+      },
+    },
+  },
+
+  en: {
+    backToApp: 'Back to VertiCam',
+    lastUpdated: 'Last updated: December 2026',
+    contactLabel: 'Data Protection (GDPR) & Support Contact:',
+    tabs: {
+      privacy: 'Privacy',
+      terms: 'Terms',
+      refund: 'Refunds',
+    },
+    footerLinks: {
+      privacy: 'Privacy Policy',
+      terms: 'Terms of Service',
+      refund: 'Cancellation & Refunds',
+    },
+    profileCardTitle: 'Legal & Privacy',
+    profileCardSubtitle: 'GDPR Privacy Policy, Terms of Service & Refunds',
+    docs: {
+      privacy: {
+        heading: 'Privacy Policy (GDPR & Global Standards)',
+        intro:
+          'VertiCam respects your privacy and processes personal data in compliance with the EU General Data Protection Regulation (GDPR — Regulation (EU) 2016/679) and applicable international privacy laws.',
+        sections: [
+          {
+            title: '1. Information We Collect',
+            body: 'We collect only the information required to personalize your vertical jump program: account email, age, height, weight, sport position, jump goals, and evaluation/workout history. We also read browser language and approximate IP country solely to display accurate local currency pricing.',
+          },
+          {
+            title: '2. Camera & On-Device Processing',
+            body: 'Vertical jump camera analysis runs locally on your device to calculate flight time and jump height. We never sell or share your camera video or images with third parties.',
+          },
+          {
+            title: '3. Secure Payments (Stripe)',
+            body: 'All payments are processed securely by Stripe (PCI-DSS Level 1 certified). VertiCam never stores your full payment card number or security code.',
+          },
+          {
+            title: '4. Cookies & Local Storage',
+            body: 'We use local browser storage to keep you signed in, remember your selected language, and preserve quiz/training progress. We may use privacy-conscious analytics to improve app performance.',
+          },
+          {
+            title: '5. Your Data Rights',
+            body: 'You may request access, correction, data portability, or permanent deletion of your account and personal data at any time by emailing support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Terms of Service',
+        intro:
+          'By accessing or subscribing to VertiCam, you agree to these Terms of Service governing your use of the web and mobile application.',
+        sections: [
+          {
+            title: '1. Scope of Service',
+            body: 'VertiCam provides computer-vision vertical jump assessment and adaptive digital athletic training programs designed to improve jumping power.',
+          },
+          {
+            title: '2. Subscription & Auto-Renewal',
+            body: 'Paid subscriptions (1, 3, or 6 months) automatically renew at the end of each billing cycle at the rate disclosed at checkout unless cancelled prior to the renewal date.',
+          },
+          {
+            title: '3. Health & Fitness Disclaimer',
+            body: 'VertiCam is an athletic training and educational tool and does not provide medical advice. Consult a qualified physician before beginning high-intensity jump training, especially if you have prior injuries.',
+          },
+          {
+            title: '4. Intellectual Property',
+            body: 'All software, training plans, visuals, and content within VertiCam are protected by copyright and licensed strictly for personal, non-commercial use.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Cancellation & Refund Policy',
+        intro:
+          'Clear, fair subscription management with zero hidden lock-ins.',
+        sections: [
+          {
+            title: '1. Cancel Anytime',
+            body: 'You may cancel auto-renewal at any time before your next billing date with no penalty. Access continues through the end of the current paid period.',
+          },
+          {
+            title: '2. Consumer Withdrawal & Guarantee',
+            body: 'We honor applicable statutory cooling-off periods (including the 14-day EU consumer right of withdrawal) and resolve billing requests promptly.',
+          },
+          {
+            title: '3. How to Request Cancellation or Refund',
+            body: 'Email support@verticam.app with the email address used at checkout. Our team responds within 24 business hours.',
+          },
+        ],
+      },
+    },
+  },
+
+  es: {
+    backToApp: 'Volver a VertiCam',
+    lastUpdated: 'Última actualización: Diciembre de 2026',
+    contactLabel: 'Contacto de Privacidad (RGPD) y Soporte:',
+    tabs: {
+      privacy: 'Privacidad',
+      terms: 'Términos',
+      refund: 'Reembolsos',
+    },
+    footerLinks: {
+      privacy: 'Política de Privacidad',
+      terms: 'Términos de Uso',
+      refund: 'Cancelación y Reembolsos',
+    },
+    profileCardTitle: 'Legal y Privacidad',
+    profileCardSubtitle: 'Privacidad RGPD, Términos de Uso y Reembolsos',
+    docs: {
+      privacy: {
+        heading: 'Política de Privacidad (RGPD — Reg. UE 2016/679)',
+        intro:
+          'VertiCam protege tus datos personales de acuerdo con el Reglamento General de Protección de Datos de la Unión Europea (RGPD) y la normativa vigente.',
+        sections: [
+          {
+            title: '1. Datos que Recopilamos',
+            body: 'Recopilamos únicamente los datos necesarios para personalizar tu plan de salto vertical: correo electrónico, edad, altura, peso, posición, objetivos e historial de saltos y entrenamientos, además del idioma y país aproximado por IP para mostrar la moneda local.',
+          },
+          {
+            title: '2. Cámara y Procesamiento Local',
+            body: 'El análisis de salto con la cámara se ejecuta localmente en tu dispositivo. Nunca vendemos ni compartimos vídeos o imágenes de tu cámara con terceros.',
+          },
+          {
+            title: '3. Pagos Seguros (Stripe)',
+            body: 'Todos los pagos se procesan de forma cifrada a través de Stripe (PCI-DSS Nivel 1). VertiCam nunca almacena los datos completos de tu tarjeta.',
+          },
+          {
+            title: '4. Cookies y Almacenamiento Local',
+            body: 'Utilizamos almacenamiento local para mantener tu sesión activa, guardar el idioma elegido y conservar el progreso del entrenamiento.',
+          },
+          {
+            title: '5. Tus Derechos',
+            body: 'Puedes solicitar acceso, rectificación, portabilidad o eliminación total de tus datos en cualquier momento escribiendo a support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Términos y Condiciones de Uso',
+        intro:
+          'Al utilizar o suscribirte a VertiCam, aceptas estos Términos y Condiciones del servicio.',
+        sections: [
+          {
+            title: '1. Servicio',
+            body: 'VertiCam ofrece evaluación del salto vertical y programas digitales adaptativos de entrenamiento físico.',
+          },
+          {
+            title: '2. Suscripción y Renovación Automática',
+            body: 'Los planes de 1, 3 o 6 meses se renuevan automáticamente al finalizar cada periodo salvo cancelación previa a la fecha de renovación.',
+          },
+          {
+            title: '3. Aviso de Salud',
+            body: 'VertiCam tiene fines deportivos y educativos y no sustituye consejo médico. Consulta a un profesional antes de iniciar entrenamientos exigentes.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Política de Cancelación y Reembolso',
+        intro: 'Control total y transparente sobre tu suscripción VertiCam.',
+        sections: [
+          {
+            title: '1. Cancela Cuando Quieras',
+            body: 'Puedes cancelar la renovación automática en cualquier momento sin penalizaciones antes del próximo cobro.',
+          },
+          {
+            title: '2. Derecho de Desistimiento (14 días UE)',
+            body: 'Respetamos el derecho legal de desistimiento de 14 días en la UE y atendemos solicitudes rápidamente en support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  fr: {
+    backToApp: 'Retour à VertiCam',
+    lastUpdated: 'Dernière mise à jour : Décembre 2026',
+    contactLabel: 'Contact Protection des Données (RGPD) & Support :',
+    tabs: {
+      privacy: 'Confidentialité',
+      terms: 'Conditions',
+      refund: 'Remboursement',
+    },
+    footerLinks: {
+      privacy: 'Politique de Confidentialité',
+      terms: 'Conditions d’Utilisation',
+      refund: 'Annulation & Remboursement',
+    },
+    profileCardTitle: 'Légal & Confidentialité',
+    profileCardSubtitle: 'RGPD, Conditions d’Utilisation et Annulation',
+    docs: {
+      privacy: {
+        heading: 'Politique de Confidentialité (RGPD — Règl. UE 2016/679)',
+        intro:
+          'VertiCam protège vos données personnelles conformément au Règlement Général sur la Protection des Données (RGPD).',
+        sections: [
+          {
+            title: '1. Données Collectées',
+            body: 'Nous collectons uniquement les données nécessaires à la personnalisation de votre programme de détente verticale : e-mail, âge, taille, poids, poste, objectifs et historique d’entraînement, ainsi que le pays approximatif via IP pour afficher la devise locale.',
+          },
+          {
+            title: '2. Caméra et Traitement Local',
+            body: 'L’analyse vidéo de votre saut s’effectue localement sur votre appareil. Vos vidéos ne sont jamais vendues ni partagées avec des tiers.',
+          },
+          {
+            title: '3. Paiements Sécurisés (Stripe)',
+            body: 'Les paiements sont traités par Stripe (certifié PCI-DSS Niveau 1). VertiCam ne stocke jamais vos numéros de carte bancaire.',
+          },
+          {
+            title: '4. Vos Droits RGPD',
+            body: 'Vous pouvez demander l’accès, la rectification, la portabilité ou la suppression de vos données à tout moment via support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Conditions Générales d’Utilisation',
+        intro: 'En utilisant ou en vous abonnant à VertiCam, vous acceptez les présentes conditions.',
+        sections: [
+          {
+            title: '1. Service & Abonnement',
+            body: 'VertiCam propose une évaluation du saut vertical et un programme d’entraînement adaptatif. Les abonnements (1, 3 ou 6 mois) se renouvellent automatiquement sauf résiliation avant l’échéance.',
+          },
+          {
+            title: '2. Avertissement Santé',
+            body: 'VertiCam est un outil d’entraînement sportif et ne remplace pas un avis médical. Consultez un médecin en cas de doute ou de blessure.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Politique d’Annulation et de Remboursement',
+        intro: 'Gestion simple et transparente de votre abonnement.',
+        sections: [
+          {
+            title: '1. Résiliation à Tout Moment & Droit de Rétractation (14 jours UE)',
+            body: 'Vous pouvez annuler le renouvellement automatique à tout moment sans frais. Conformément au droit européen, nous respectons le délai légal de rétractation de 14 jours. Contact : support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  de: {
+    backToApp: 'Zurück zu VertiCam',
+    lastUpdated: 'Stand: Dezember 2026',
+    contactLabel: 'Datenschutz (DSGVO) & Support:',
+    tabs: {
+      privacy: 'Datenschutz',
+      terms: 'AGB',
+      refund: 'Widerruf',
+    },
+    footerLinks: {
+      privacy: 'Datenschutzerklärung',
+      terms: 'Nutzungsbedingungen',
+      refund: 'Kündigung & Widerruf',
+    },
+    profileCardTitle: 'Rechtliches & Datenschutz',
+    profileCardSubtitle: 'DSGVO, Nutzungsbedingungen und Widerrufsrecht',
+    docs: {
+      privacy: {
+        heading: 'Datenschutzerklärung (DSGVO — VO (EU) 2016/679)',
+        intro:
+          'VertiCam schützt Ihre personenbezogenen Daten gemäß der Datenschutz-Grundverordnung (DSGVO).',
+        sections: [
+          {
+            title: '1. Erhobene Daten',
+            body: 'Wir verarbeiten nur die Daten, die für Ihren Sprungkraft-Trainingsplan erforderlich sind: E-Mail, Alter, Größe, Gewicht, Position, Ziele und Trainingsverlauf sowie das ungefähre IP-Land zur Anzeige der lokalen Währung.',
+          },
+          {
+            title: '2. Kamera & Lokale Verarbeitung',
+            body: 'Die Sprunganalyse per Kamera erfolgt lokal auf Ihrem Gerät. Kameravideos werden niemals verkauft oder an Dritte weitergegeben.',
+          },
+          {
+            title: '3. Sichere Zahlungen (Stripe)',
+            body: 'Alle Zahlungen werden verschlüsselt über Stripe (PCI-DSS Level 1) abgewickelt. VertiCam speichert keine vollständigen Kartendaten.',
+          },
+          {
+            title: '4. Ihre DSGVO-Rechte',
+            body: 'Sie haben jederzeit das Recht auf Auskunft, Berichtigung, Datenübertragbarkeit und Löschung Ihrer Daten über support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Allgemeine Nutzungsbedingungen',
+        intro: 'Mit der Nutzung oder Buchung von VertiCam akzeptieren Sie diese Bedingungen.',
+        sections: [
+          {
+            title: '1. Abonnement & Verlängerung',
+            body: 'Abos (1, 3 oder 6 Monate) verlängern sich automatisch, sofern sie nicht vor dem nächsten Abrechnungsdatum gekündigt werden.',
+          },
+          {
+            title: '2. Gesundheitshinweis',
+            body: 'VertiCam dient dem sportlichen Training und ersetzt keine ärztliche Beratung.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Kündigungs- & Widerrufsbelehrung',
+        intro: 'Transparente Kündigung ohne versteckte Bindung.',
+        sections: [
+          {
+            title: '1. Jederzeit kündbar & 14 Tage EU-Widerrufsrecht',
+            body: 'Sie können die automatische Verlängerung jederzeit vor dem nächsten Abrechnungszeitraum kündigen. Es gilt das gesetzliche 14-tägige EU-Widerrufsrecht. Kontakt: support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  pl: {
+    backToApp: 'Powrót do VertiCam',
+    lastUpdated: 'Ostatnia aktualizacja: Grudzień 2026',
+    contactLabel: 'Kontakt RODO i Wsparcie:',
+    tabs: {
+      privacy: 'Prywatność',
+      terms: 'Regulamin',
+      refund: 'Zwroty',
+    },
+    footerLinks: {
+      privacy: 'Polityka Prywatności',
+      terms: 'Regulamin',
+      refund: 'Anulowanie i Zwroty',
+    },
+    profileCardTitle: 'Prawne i Prywatność',
+    profileCardSubtitle: 'RODO, Regulamin i Polityka Anulowania',
+    docs: {
+      privacy: {
+        heading: 'Polityka Prywatności (RODO — Rozp. UE 2016/679)',
+        intro: 'VertiCam chroni Twoje dane osobowe zgodnie z rozporządzeniem RODO.',
+        sections: [
+          {
+            title: '1. Zakres Danych i Kamera',
+            body: 'Przetwarzamy wyłącznie dane potrzebne do personalizacji planu wyskoku (e-mail, parametry fizyczne, wyniki treningów). Analiza kamery działa lokalnie na urządzeniu i nie jest sprzedawana osobom trzecim.',
+          },
+          {
+            title: '2. Płatności Stripe i Twoje Prawa',
+            body: 'Płatności obsługuje Stripe (PCI-DSS Poziom 1). Możesz w każdej chwili zażądać dostępu lub usunięcia danych pod adresem support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Regulamin Usługi',
+        intro: 'Korzystając z VertiCam, akceptujesz niniejszy regulamin.',
+        sections: [
+          {
+            title: '1. Subskrypcja i Zdrowie',
+            body: 'Plany (1, 3 lub 6 miesięcy) odnawiają się automatycznie do momentu anulowania. Aplikacja ma charakter treningowy i nie zastępuje porady lekarskiej.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Polityka Anulowania i Zwrotów',
+        intro: 'Pełna kontrola nad subskrypcją.',
+        sections: [
+          {
+            title: '1. Anulowanie w Dowolnym Momencie (14 dni UE)',
+            body: 'Możesz anulować subskrypcję w dowolnym momencie przed kolejnym okresem rozliczeniowym. Szanujemy 14-dniowe prawo odstąpienia UE. Kontakt: support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  tr: {
+    backToApp: 'VertiCam’e Dön',
+    lastUpdated: 'Son güncelleme: Aralık 2026',
+    contactLabel: 'Gizlilik ve Destek İletişim:',
+    tabs: {
+      privacy: 'Gizlilik',
+      terms: 'Koşullar',
+      refund: 'İptal & İade',
+    },
+    footerLinks: {
+      privacy: 'Gizlilik Politikası',
+      terms: 'Kullanım Koşulları',
+      refund: 'İptal ve İade',
+    },
+    profileCardTitle: 'Yasal & Gizlilik',
+    profileCardSubtitle: 'Gizlilik Politikası, Koşullar ve İptal',
+    docs: {
+      privacy: {
+        heading: 'Gizlilik Politikası (KVKK & GDPR)',
+        intro: 'VertiCam, kişisel verilerinizi KVKK ve AB GDPR standartlarına uygun şekilde korur.',
+        sections: [
+          {
+            title: '1. Toplanan Veriler ve Kamera',
+            body: 'Yalnızca sıçrama programınızı kişiselleştirmek için gerekli bilgileri (e-posta, fiziksel ölçümler, antrenman geçmişi) işliyoruz. Kamera analizi cihazınızda yerel olarak çalışır ve üçüncü taraflarla paylaşılmaz.',
+          },
+          {
+            title: '2. Güvenli Ödemeler (Stripe) ve Haklarınız',
+            body: 'Ödemeler Stripe (PCI-DSS Seviye 1) üzerinden şifreli olarak işlenir. Verilerinizin silinmesini istediğiniz zaman support@verticam.app adresinden talep edebilirsiniz.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Kullanım Koşulları',
+        intro: 'VertiCam’i kullanarak bu kullanım koşullarını kabul etmiş olursunuz.',
+        sections: [
+          {
+            title: '1. Abonelik ve Sağlık Uyarısı',
+            body: 'Abonelikler (1, 3 veya 6 ay) iptal edilmedikçe dönem sonunda yenilenir. Uygulama sportif eğitim amaçlıdır, tıbbi tavsiye yerine geçmez.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'İptal ve İade Politikası',
+        intro: 'Aboneliğiniz üzerinde tam kontrol.',
+        sections: [
+          {
+            title: '1. İstediğiniz Zaman İptal Edin',
+            body: 'Bir sonraki fatura tarihinden önce istediğiniz zaman cezasız iptal edebilirsiniz. Destek ve iade talepleri için: support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  ru: {
+    backToApp: 'Вернуться в VertiCam',
+    lastUpdated: 'Последнее обновление: Декабрь 2026',
+    contactLabel: 'Поддержка и защита данных (GDPR):',
+    tabs: {
+      privacy: 'Конфиденциальность',
+      terms: 'Условия',
+      refund: 'Возврат',
+    },
+    footerLinks: {
+      privacy: 'Политика конфиденциальности',
+      terms: 'Условия использования',
+      refund: 'Отмена и возврат',
+    },
+    profileCardTitle: 'Правовая информация',
+    profileCardSubtitle: 'Конфиденциальность, Условия и Отмена подписки',
+    docs: {
+      privacy: {
+        heading: 'Политика конфиденциальности (GDPR)',
+        intro: 'VertiCam защищает ваши персональные данные в соответствии с международными стандартами и GDPR.',
+        sections: [
+          {
+            title: '1. Сбор данных и локальная работа камеры',
+            body: 'Мы собираем только данные, необходимые для персонализации программы прыжка (e-mail, параметры тела, история тренировок). Анализ прыжка с камеры выполняется локально на устройстве и не передаётся третьим лицам.',
+          },
+          {
+            title: '2. Безопасные платежи (Stripe) и ваши права',
+            body: 'Оплата обрабатывается через Stripe (PCI-DSS Level 1). Вы можете запросить доступ или удаление своих данных в любое время по адресу support@verticam.app.',
+          },
+        ],
+      },
+      terms: {
+        heading: 'Условия использования',
+        intro: 'Используя VertiCam, вы соглашаетесь с настоящими условиями.',
+        sections: [
+          {
+            title: '1. Подписка и здоровье',
+            body: 'Подписка (1, 3 или 6 месяцев) продлевается автоматически до отмены. Приложение предназначено для спортивных тренировок и не заменяет консультацию врача.',
+          },
+        ],
+      },
+      refund: {
+        heading: 'Политика отмены и возврата',
+        intro: 'Прозрачное управление подпиской без скрытых условий.',
+        sections: [
+          {
+            title: '1. Отмена в любой момент',
+            body: 'Вы можете отменить автопродление в любое время до следующей даты списания. По вопросам отмены и возврата пишите на support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+
+  ja: {
+    backToApp: 'VertiCamに戻る',
+    lastUpdated: '最終更新日：2026年12月',
+    contactLabel: 'プライバシー・サポート窓口：',
+    tabs: {
+      privacy: 'プライバシー',
+      terms: '利用規約',
+      refund: '解約・返金',
+    },
+    footerLinks: {
+      privacy: 'プライバシーポリシー',
+      terms: '利用規約',
+      refund: '解約・返金ポリシー',
+    },
+    profileCardTitle: '法的情報・プライバシー',
+    profileCardSubtitle: 'プライバシーポリシー・利用規約・解約案内',
+    docs: {
+      privacy: {
+        heading: 'プライバシーポリシー（GDPR準拠）',
+        intro: 'VertiCamはお客様の個人情報を適切に保護し、GDPRおよび関連法令を遵守します。',
+        sections: [
+          {
+            title: '1. 収集する情報とカメラのローカル処理',
+            body: 'トレーニング計画の最適化に必要な最小限の情報（メールアドレス、体格データ、ジャンプ履歴）のみを収集します。カメラによるジャンプ解析は端末内でローカル処理され、第三者へ販売・共有されません。',
+          },
+          {
+            title: '2. 安全な決済（Stripe）とお客様の権利',
+            body: '決済はStripe（PCI-DSS準拠）で暗号化処理されます。データの開示・削除はいつでも support@verticam.app までご依頼いただけます。',
+          },
+        ],
+      },
+      terms: {
+        heading: '利用規約',
+        intro: 'VertiCamのご利用をもって本規約に同意したものとみなします。',
+        sections: [
+          {
+            title: '1. サブスクリプションと健康上の注意',
+            body: '有料プラン（1・3・6ヶ月）は次回更新日前に解約されない限り自動更新されます。本アプリは運動指導を目的としており、医療行為ではありません。',
+          },
+        ],
+      },
+      refund: {
+        heading: '解約・返金ポリシー',
+        intro: 'いつでも安心して管理できるサブスクリプション。',
+        sections: [
+          {
+            title: '1. いつでも解約可能',
+            body: '次回請求日前であればいつでも違約金なしで自動更新を停止できます。お問い合わせは support@verticam.app までご連絡ください。',
+          },
+        ],
+      },
+    },
+  },
+
+  ko: {
+    backToApp: 'VertiCam으로 돌아가기',
+    lastUpdated: '최종 업데이트: 2026년 12월',
+    contactLabel: '개인정보 보호 및 고객지원:',
+    tabs: {
+      privacy: '개인정보',
+      terms: '이용약관',
+      refund: '취소/환불',
+    },
+    footerLinks: {
+      privacy: '개인정보 처리방침',
+      terms: '이용약관',
+      refund: '취소 및 환불 정책',
+    },
+    profileCardTitle: '법적 고지 및 개인정보',
+    profileCardSubtitle: '개인정보 처리방침, 이용약관 및 구독 취소',
+    docs: {
+      privacy: {
+        heading: '개인정보 처리방침 (GDPR 준수)',
+        intro: 'VertiCam은 국제 개인정보 보호 기준 및 GDPR을 준수하여 회원님의 정보를 안전하게 보호합니다.',
+        sections: [
+          {
+            title: '1. 수집 항목 및 카메라 로컬 처리',
+            body: '맞춤형 점프 프로그램 제공에 필요한 최소한의 정보(이메일, 신체 측정치, 훈련 기록)만 수집합니다. 카메라 점프 분석은 기기 내에서 로컬로 처리되며 제3자에게 판매되거나 공유되지 않습니다.',
+          },
+          {
+            title: '2. 안전한 결제(Stripe) 및 이용자 권리',
+            body: '모든 결제는 Stripe(PCI-DSS 레벨 1)를 통해 암호화 처리됩니다. 언제든지 support@verticam.app 으로 데이터 열람 또는 삭제를 요청할 수 있습니다.',
+          },
+        ],
+      },
+      terms: {
+        heading: '이용약관',
+        intro: 'VertiCam 이용 시 본 약관에 동의하는 것으로 간주됩니다.',
+        sections: [
+          {
+            title: '1. 구독 및 건강 안내',
+            body: '유료 플랜(1, 3, 6개월)은 다음 결제일 전 취소하지 않으면 자동 갱신됩니다. 본 앱은 스포츠 트레이닝 목적이며 의학적 진단을 대체하지 않습니다.',
+          },
+        ],
+      },
+      refund: {
+        heading: '취소 및 환불 정책',
+        intro: '숨겨진 약정 없이 투명하게 관리되는 구독.',
+        sections: [
+          {
+            title: '1. 언제든지 취소 가능',
+            body: '다음 결제일 전 언제든지 위약금 없이 자동 갱신을 취소할 수 있습니다. 문의: support@verticam.app.',
+          },
+        ],
+      },
+    },
+  },
+};
+
+export function getLegalCopy(language: SupportedLanguage): LegalDictionary {
+  return LEGAL_TRANSLATIONS[language] || LEGAL_TRANSLATIONS.en;
+}
+
+export function detectLegalDocFromUrl(): LegalDocTab | null {
+  if (typeof window === 'undefined') return null;
+  const path = (window.location.pathname || '').toLowerCase().replace(/\/+$/, '');
+  if (
+    path === '/privacy' ||
+    path === '/privacy-policy' ||
+    path === '/informativa-privacy' ||
+    path === '/privacidade'
+  ) {
+    return 'privacy';
+  }
+  if (
+    path === '/terms' ||
+    path === '/terms-of-service' ||
+    path === '/termini' ||
+    path === '/termos'
+  ) {
+    return 'terms';
+  }
+  if (
+    path === '/refund' ||
+    path === '/refunds' ||
+    path === '/rimborsi' ||
+    path === '/reembolso' ||
+    path === '/cancel'
+  ) {
+    return 'refund';
+  }
+  return null;
+}

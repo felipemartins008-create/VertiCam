@@ -19,6 +19,8 @@ import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
 import { getPricingForRegion } from '../config/pricing';
 import { applyBasketballQuizCopy, detectSportFromUrl } from '../locales/basketballQuizOverrides';
+import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
+import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import {
   ChevronRight,
@@ -124,6 +126,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   // 13: Offerta e Diagnostica Finale (Landing Page di conversione)
   // ═════════════════════════════════════════════════════════════════════
   const [currentStep, setCurrentStep] = useState<number>(0);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
+  const legalCopy = getLegalCopy(language);
 
   // Form State
   const [gender, setGender] = useState<'female' | 'male'>('female');
@@ -2654,6 +2658,30 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </Text>
                 </View>
               </View>
+
+              {/* Links Legais GDPR / UE na Oferta */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 14, paddingBottom: 8 }}>
+                <Text
+                  style={styles.legalLink}
+                  onPress={() => setLegalModalTab('privacy')}
+                >
+                  {legalCopy.footerLinks.privacy}
+                </Text>
+                <Text style={styles.legalDisclaimer}>•</Text>
+                <Text
+                  style={styles.legalLink}
+                  onPress={() => setLegalModalTab('terms')}
+                >
+                  {legalCopy.footerLinks.terms}
+                </Text>
+                <Text style={styles.legalDisclaimer}>•</Text>
+                <Text
+                  style={styles.legalLink}
+                  onPress={() => setLegalModalTab('refund')}
+                >
+                  {legalCopy.footerLinks.refund}
+                </Text>
+              </View>
             </View>
           </View>
         )}
@@ -2663,8 +2691,26 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           <View style={styles.betterMeFooter}>
             <Text style={styles.legalDisclaimer}>
               {q.footer.legalPrefix}{' '}
-              <Text style={styles.legalLink}>{q.footer.termsLink}</Text> |{' '}
-              <Text style={styles.legalLink}>{q.footer.privacyLink}</Text>
+              <Text
+                style={styles.legalLink}
+                onPress={() => setLegalModalTab('terms')}
+              >
+                {q.footer.termsLink}
+              </Text>{' '}
+              |{' '}
+              <Text
+                style={styles.legalLink}
+                onPress={() => setLegalModalTab('privacy')}
+              >
+                {q.footer.privacyLink}
+              </Text>{' '}
+              |{' '}
+              <Text
+                style={styles.legalLink}
+                onPress={() => setLegalModalTab('refund')}
+              >
+                {legalCopy.footerLinks.refund}
+              </Text>
             </Text>
             <Text style={styles.readBeforeNotice}>{q.footer.readBefore}</Text>
           </View>
@@ -2809,6 +2855,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* Modal Legal (Privacy GDPR, Termos e Cancelamento) */}
+      <LegalDocumentModal
+        visible={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      />
 
       {/* Modal di Accesso / Login Rapido con Email e Password */}
       <Modal

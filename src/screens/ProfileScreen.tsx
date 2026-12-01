@@ -34,14 +34,18 @@ import {
   SUPPORTED_LANGUAGES,
   SupportedLanguage,
 } from '../services/i18n';
+import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
+import { LegalDocumentModal } from '../components/LegalDocumentModal';
 
 export const ProfileScreen: React.FC = () => {
   const { userProfile, updateProfile, logout, language, setLanguage } = useApp();
   const copy = getAppCopy(language).profile;
+  const legalCopy = getLegalCopy(language);
   const activeLangOption = getLanguageOption(language);
 
   const [isEditingBiometrics, setIsEditingBiometrics] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [weight, setWeight] = useState<string>(userProfile.weightKg ? String(userProfile.weightKg) : '');
   const [height, setHeight] = useState<string>(userProfile.heightCm ? String(userProfile.heightCm) : '');
   const [legLength, setLegLength] = useState<string>(
@@ -337,7 +341,49 @@ export const ProfileScreen: React.FC = () => {
             <ExternalLink size={13} color="#71717A" />
           </TouchableOpacity>
         </View>
+
+        {/* ── LEGAL & PRIVACIDADE (GDPR / LGPD) ── */}
+        <View style={styles.sectionCard}>
+          <View style={styles.subCardTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionCategory}>GDPR</Text>
+              <Text style={styles.sectionTitle}>{legalCopy.profileCardTitle}</Text>
+              <Text style={styles.subPlanCadence}>{legalCopy.profileCardSubtitle}</Text>
+            </View>
+            <ShieldCheck size={20} color={Colors.accentGreen} />
+          </View>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <TouchableOpacity
+              style={[styles.stripePortalBtn, { flex: 1, minWidth: 120, marginTop: 0 }]}
+              onPress={() => setLegalModalTab('privacy')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.privacy}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.stripePortalBtn, { flex: 1, minWidth: 120, marginTop: 0 }]}
+              onPress={() => setLegalModalTab('terms')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.terms}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.stripePortalBtn, { flex: 1, minWidth: 120, marginTop: 0 }]}
+              onPress={() => setLegalModalTab('refund')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.refund}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </ScrollView>
+
+      <LegalDocumentModal
+        visible={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      />
 
       {/* ── MODAL PREMIUM DE SELEÇÃO DE IDIOMA (11 IDIOMAS) ── */}
       <Modal
