@@ -23,7 +23,8 @@ import {
   CreditCard,
   ChevronRight,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
+import { VertiCamLogo } from './VertiCamLogo';
 import { createEmbeddedCheckoutSession, getStripeCheckoutUrl, STRIPE_PUBLISHABLE_KEY } from '../config/stripe';
 
 interface StripeEmbeddedCheckoutModalProps {
@@ -239,9 +240,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       {/* Brand & Security Header */}
       <View style={styles.brandRow}>
         <View style={styles.brandBadge}>
-          <Text style={styles.brandTitle}>
-            Verti<Text style={{ color: Colors.primary }}>Cam</Text>
-          </Text>
+          <VertiCamLogo size="small" />
           <View style={styles.proPill}>
             <Text style={styles.proPillText}>PRO</Text>
           </View>
@@ -262,7 +261,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
           </View>
           {planInfo.savings && (
             <View style={styles.savingsBadge}>
-              <Sparkles size={11} color="#00E5FF" strokeWidth={2.5} />
+              <Sparkles size={11} color="#E61E2A" strokeWidth={2.5} />
               <Text style={styles.savingsBadgeText}>{planInfo.savings}</Text>
             </View>
           )}
@@ -282,7 +281,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.featureItemRow}>
           <View style={styles.featureCheckCircle}>
-            <Check size={11} color="#00E5FF" strokeWidth={3} />
+            <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
             <Text style={styles.featureItemBold}>Misurazione IA del salto:</Text> precisione millimetrica via fotocamera
@@ -291,7 +290,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.featureItemRow}>
           <View style={styles.featureCheckCircle}>
-            <Check size={11} color="#00E5FF" strokeWidth={3} />
+            <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
             <Text style={styles.featureItemBold}>Algoritmo neurale SNC:</Text> autoregolazione del carico su affaticamento
@@ -300,7 +299,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.featureItemRow}>
           <View style={styles.featureCheckCircle}>
-            <Check size={11} color="#00E5FF" strokeWidth={3} />
+            <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
             <Text style={styles.featureItemBold}>Protocollo tendineo:</Text> prevenzione infortuni e tendinopatia rotulea
@@ -309,7 +308,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
         <View style={styles.featureItemRow}>
           <View style={styles.featureCheckCircle}>
-            <Check size={11} color="#00E5FF" strokeWidth={3} />
+            <Check size={11} color="#E61E2A" strokeWidth={3} />
           </View>
           <Text style={styles.featureItemText}>
             <Text style={styles.featureItemBold}>Attivazione istantanea:</Text> accesso immediato all'app post-checkout
@@ -343,9 +342,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       {/* 1. Header Bar: Brand on Left, Sleek Integrated Close Button on Right */}
       <View style={styles.mobileTopBar}>
         <View style={styles.mobileBrandWrap}>
-          <Text style={styles.mobileBrandTitle}>
-            Verti<Text style={{ color: Colors.primary }}>Cam</Text>
-          </Text>
+          <VertiCamLogo size="small" />
           <View style={styles.mobileProBadge}>
             <Text style={styles.mobileProText}>PRO</Text>
           </View>
@@ -357,7 +354,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
           activeOpacity={0.75}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <X size={15} color="#94A3B8" strokeWidth={2.5} />
+          <X size={15} color="#A1A1AA" strokeWidth={2.5} />
         </TouchableOpacity>
       </View>
 
@@ -368,7 +365,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
             <Text style={styles.mobilePlanTitle}>{planInfo.title}</Text>
             {planInfo.savings && (
               <View style={styles.mobileSavingsPill}>
-                <Sparkles size={9} color="#00E5FF" strokeWidth={2.5} />
+                <Sparkles size={9} color="#E61E2A" strokeWidth={2.5} />
                 <Text style={styles.mobileSavingsPillText}>{planInfo.savings}</Text>
               </View>
             )}
@@ -382,20 +379,20 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         </View>
       </View>
 
-      {/* 3. Subtle unified trust strip (cyan & soft slate) */}
+      {/* 3. Subtle unified trust strip (Kinetic Crimson & neutral slate) */}
       <View style={styles.mobileTrustLine}>
         <View style={styles.mobileTrustItem}>
-          <Lock size={10} color="#00E5FF" strokeWidth={2.5} />
+          <Lock size={10} color="#E61E2A" strokeWidth={2.5} />
           <Text style={styles.mobileTrustText}>SSL 256-Bit</Text>
         </View>
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
-          <RotateCcw size={10} color="#00E5FF" strokeWidth={2.5} />
+          <RotateCcw size={10} color="#E61E2A" strokeWidth={2.5} />
           <Text style={styles.mobileTrustText}>7gg Garanzia</Text>
         </View>
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
-          <ShieldCheck size={10} color="#00E5FF" strokeWidth={2.5} />
+          <ShieldCheck size={10} color="#E61E2A" strokeWidth={2.5} />
           <Text style={styles.mobileTrustText}>Stripe Sicuro</Text>
         </View>
       </View>
@@ -406,7 +403,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     <View style={[styles.paymentHeader, !isDesktop && styles.paymentHeaderMobile]}>
       <View style={styles.paymentHeaderLeft}>
         <View style={[styles.lockBadgeSolid, !isDesktop && styles.lockBadgeSolidMobile]}>
-          <Lock size={isDesktop ? 15 : 12} color="#0F172A" strokeWidth={2.5} />
+          <Lock size={isDesktop ? 15 : 12} color="#0A0A0B" strokeWidth={2.5} />
         </View>
         <View>
           <Text style={[styles.paymentHeaderTitle, !isDesktop && styles.paymentHeaderTitleMobile]}>
@@ -433,7 +430,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         onPress={() => setPaymentMethod('card')}
         activeOpacity={0.85}
       >
-        <CreditCard size={isDesktop ? 15 : 14} color={paymentMethod === 'card' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+        <CreditCard size={isDesktop ? 15 : 14} color={paymentMethod === 'card' ? '#0A0A0B' : '#71717A'} strokeWidth={2.2} />
         <Text
           style={[
             styles.paymentMethodTabText,
@@ -587,7 +584,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         <>
           {loading && (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#0F172A" />
+              <ActivityIndicator size="large" color="#E61E2A" />
               <Text style={styles.loadingMainText}>Connessione sicura a Stripe...</Text>
               <Text style={styles.loadingSubText}>Inizializzazione del gateway bancario crittografato</Text>
             </View>
@@ -712,7 +709,7 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(3, 7, 18, 0.88)',
+    backgroundColor: 'rgba(10, 10, 11, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 12,
@@ -780,9 +777,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
 
-  // ── COLONNA SINISTRA MOBILE MINIMAL (Fintech Clean & Luxury) ──
+  // ── COLONNA SINISTRA MOBILE MINIMAL (VertiCam Preto Carbono + Carmesim Cinético) ──
   mobileSummaryContainer: {
-    backgroundColor: '#090D1A',
+    backgroundColor: '#0A0A0B',
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 14,
@@ -801,42 +798,44 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   mobileBrandTitle: {
+    fontFamily: Fonts.display,
     fontSize: 17,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   mobileProBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.4)',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 5,
   },
   mobileProText: {
-    color: '#00E5FF',
+    fontFamily: Fonts.mono,
+    color: '#E61E2A',
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   mobileCloseBtn: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#18181B',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   mobilePlanHeroCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    backgroundColor: '#18181B',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -854,42 +853,46 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   mobilePlanTitle: {
+    fontFamily: Fonts.display,
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   mobileSavingsPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(0, 229, 255, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
   },
   mobileSavingsPillText: {
-    color: '#00E5FF',
+    fontFamily: Fonts.mono,
+    color: '#E61E2A',
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   mobilePlanCadence: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#A1A1AA',
   },
   mobilePriceColumn: {
     alignItems: 'flex-end',
   },
   mobilePriceValue: {
+    fontFamily: Fonts.display,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
   mobilePriceCadence: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
-    color: '#64748B',
+    color: '#71717A',
     fontWeight: '600',
   },
   mobileTrustLine: {
@@ -905,8 +908,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   mobileTrustText: {
+    fontFamily: Fonts.mono,
     fontSize: 10.5,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     fontWeight: '600',
   },
   mobileTrustDot: {
@@ -914,15 +918,15 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.2)',
   },
 
-  // ── COLONNA SINISTRA DESKTOP (Dark Luxury Authority) ──
+  // ── COLONNA SINISTRA DESKTOP (VertiCam Preto Carbono Authority) ──
   leftSummaryColumn: {
-    backgroundColor: '#090D1A',
+    backgroundColor: '#0A0A0B',
     padding: 24,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   leftSummaryColumnMobile: {
-    backgroundColor: '#090D1A',
+    backgroundColor: '#0A0A0B',
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 20,
@@ -932,7 +936,7 @@ const styles = StyleSheet.create({
   leftSummaryColumnDesktop: {
     width: 380,
     maxWidth: 380,
-    backgroundColor: '#090D1A',
+    backgroundColor: '#0A0A0B',
     borderRightWidth: 1,
     borderRightColor: 'rgba(255, 255, 255, 0.08)',
     height: '100%',
@@ -957,23 +961,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   brandTitle: {
+    fontFamily: Fonts.display,
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   proPill: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     borderWidth: 1,
-    borderColor: '#00E5FF',
+    borderColor: '#E61E2A',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
   },
   proPillText: {
-    color: '#00E5FF',
+    fontFamily: Fonts.mono,
+    color: '#E61E2A',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.5,
   },
   securityLiveBadge: {
@@ -988,13 +994,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(16, 185, 129, 0.25)',
   },
   securityLiveText: {
+    fontFamily: Fonts.mono,
     color: '#10B981',
     fontSize: 11,
     fontWeight: '700',
   },
 
   planOverviewCard: {
-    backgroundColor: '#12172A',
+    backgroundColor: '#18181B',
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
@@ -1008,14 +1015,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   planCategoryLabel: {
+    fontFamily: Fonts.mono,
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#71717A',
     letterSpacing: 0.6,
   },
   planMainTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     marginTop: 2,
   },
@@ -1023,15 +1032,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(0, 229, 255, 0.14)',
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
   },
   savingsBadgeText: {
-    color: '#00E5FF',
+    fontFamily: Fonts.mono,
+    color: '#E61E2A',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -1041,19 +1051,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   priceHighlightValue: {
+    fontFamily: Fonts.display,
     fontSize: 26,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
   priceHighlightCadence: {
+    fontFamily: Fonts.mono,
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#A1A1AA',
     fontWeight: '500',
   },
   cadenceExplainer: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#71717A',
     marginTop: 4,
   },
 
@@ -1062,9 +1074,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   featuresSectionTitle: {
+    fontFamily: Fonts.mono,
     fontSize: 11,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: '#A1A1AA',
     letterSpacing: 0.8,
     marginBottom: 4,
   },
@@ -1077,7 +1090,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -1188,9 +1201,10 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   paymentHeaderTitle: {
+    fontFamily: Fonts.display,
     fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: '700',
+    color: '#0A0A0B',
     letterSpacing: -0.2,
   },
   paymentHeaderTitleMobile: {
@@ -1279,7 +1293,7 @@ const styles = StyleSheet.create({
   },
   paymentMethodTabActive: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#0F172A',
+    borderColor: '#0A0A0B',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
@@ -1304,7 +1318,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
   },
   paymentMethodTabTextActive: {
-    color: '#0F172A',
+    color: '#0A0A0B',
     fontWeight: '800',
   },
   paymentMethodTabTextActivePaypal: {
@@ -1388,15 +1402,17 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   paypalOrderPlanName: {
+    fontFamily: Fonts.display,
     fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: '700',
+    color: '#0A0A0B',
     marginTop: 2,
   },
   paypalOrderTotal: {
+    fontFamily: Fonts.display,
     fontSize: 22,
-    fontWeight: '900',
-    color: '#0F172A',
+    fontWeight: '700',
+    color: '#0A0A0B',
   },
 
   paypalMainBtn: {
@@ -1487,7 +1503,7 @@ const styles = StyleSheet.create({
   },
   boldDark: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#0A0A0B',
   },
 
   paymentScroll: {
@@ -1514,9 +1530,10 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingMainText: {
+    fontFamily: Fonts.display,
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#0A0A0B',
     marginTop: 8,
   },
   loadingSubText: {
@@ -1552,12 +1569,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#E61E2A',
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 10,
   },
   errorFallbackBtnText: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 13,

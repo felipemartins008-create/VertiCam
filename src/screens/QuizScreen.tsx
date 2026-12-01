@@ -48,7 +48,8 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react-native';
-import { Colors } from '../theme/colors';
+import { Colors, Fonts } from '../theme/colors';
+import { VertiCamLogo } from '../components/VertiCamLogo';
 import { useApp } from '../context/AppContext';
 import { AuthService } from '../services/supabase';
 import { VolleyballPosition } from '../types';
@@ -874,14 +875,14 @@ export const QuizScreen: React.FC = () => {
                 <ArrowLeft size={18} color="#FFFFFF" />
               </TouchableOpacity>
             )}
-            <Text style={[styles.betterMeLogoText, !isDesktop && styles.betterMeLogoTextMobile]}>
-              Verti<Text style={{ color: Colors.primary }}>Cam</Text>
-            </Text>
+            <VertiCamLogo
+              size={currentStep > 0 ? 'xs' : 'small'}
+            />
           </View>
 
           {/* Nome da categoria no centro (Estilo BetterMe Steps 1 a 11) */}
           {currentStep > 0 && currentStep < 12 && (
-            <Text style={styles.headerCategoryText}>
+            <Text style={styles.headerCategoryText} numberOfLines={1}>
               {currentStep <= 3
                 ? 'Profilo & Ruolo'
                 : currentStep <= 6
@@ -1532,22 +1533,22 @@ export const QuizScreen: React.FC = () => {
                 {
                   id: 'power_spike',
                   title: 'Attaccare con molta più potenza a rete',
-                  icon: (sel: boolean) => <Zap size={20} color={sel ? Colors.primary : '#D6D1C7'} strokeWidth={2} />,
+                  icon: (sel: boolean) => <Zap size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'dominant_block',
                   title: 'Dominare a rete con un muro invalicabile',
-                  icon: (sel: boolean) => <Flame size={20} color={sel ? Colors.primary : '#D6D1C7'} strokeWidth={2} />,
+                  icon: (sel: boolean) => <Flame size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'competitive_team',
                   title: 'Entrare in squadra e giocare i campionati',
-                  icon: (sel: boolean) => <Award size={20} color={sel ? Colors.primary : '#D6D1C7'} strokeWidth={2} />,
+                  icon: (sel: boolean) => <Award size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
                 {
                   id: 'team_standout',
                   title: 'Essere il giocatore decisivo della squadra',
-                  icon: (sel: boolean) => <TrendingUp size={20} color={sel ? Colors.primary : '#D6D1C7'} strokeWidth={2} />,
+                  icon: (sel: boolean) => <TrendingUp size={20} color={sel ? Colors.primary : '#A1A1AA'} strokeWidth={2} />,
                 },
               ].map((opt) => {
                 const isSelected = selectedImpacts.includes(opt.id);
@@ -1584,7 +1585,7 @@ export const QuizScreen: React.FC = () => {
                       ]}
                     >
                       {isSelected && (
-                        <Check size={14} color="#000000" strokeWidth={3} />
+                        <Check size={14} color="#FFFFFF" strokeWidth={3} />
                       )}
                     </View>
                   </TouchableOpacity>
@@ -2048,7 +2049,7 @@ export const QuizScreen: React.FC = () => {
                     cx="70"
                     cy="70"
                     r="56"
-                    stroke="#EBE5D8"
+                    stroke="#E61E2A"
                     strokeWidth="7"
                     strokeDasharray={2 * Math.PI * 56}
                     strokeDashoffset={
@@ -2131,7 +2132,7 @@ export const QuizScreen: React.FC = () => {
                 </View>
                 <View style={styles.offerTabDividerVertical} />
                 <View style={styles.offerTabHalf}>
-                  <Text style={[styles.offerTabLabel, { color: '#EBE5D8' }]}>Il tuo obiettivo</Text>
+                  <Text style={[styles.offerTabLabel, { color: '#E61E2A' }]}>Il tuo obiettivo</Text>
                 </View>
               </View>
 
@@ -2169,12 +2170,12 @@ export const QuizScreen: React.FC = () => {
                 {/* Colonna Destra (Il tuo obiettivo) */}
                 <View style={styles.offerMetricCol}>
                   <Text style={styles.offerMetricCategory}>Elevazione obiettivo</Text>
-                  <Text style={[styles.offerMetricValue, { color: '#EBE5D8' }]}>
+                  <Text style={[styles.offerMetricValue, { color: '#E61E2A' }]}>
                     {potentialJumpProjected.toFixed(0)} cm (+{potentialGain.toFixed(0)} cm)
                   </Text>
 
                   <Text style={[styles.offerMetricCategory, { marginTop: 14 }]}>Reattività neuromuscolare</Text>
-                  <Text style={[styles.offerMetricValue, { color: '#EBE5D8' }]}>Avanzato (Serie A)</Text>
+                  <Text style={[styles.offerMetricValue, { color: '#E61E2A' }]}>Avanzato (Serie A)</Text>
                   <View style={styles.offerLevelBarRow}>
                     <View style={[styles.offerLevelSegment, styles.offerLevelSegmentActiveCream]} />
                     <View style={[styles.offerLevelSegment, styles.offerLevelSegmentActiveCream]} />
@@ -2206,7 +2207,7 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 1 Mese</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '1_month' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '1_month' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '1_month' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={styles.planDurationBadge}>
@@ -2220,7 +2221,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2244,11 +2245,11 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 3 Mesi</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '3_months' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '3_months' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '3_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
-                    <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(235, 229, 216, 0.15)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#EBE5D8' }]}>RISPARMIA 37%</Text>
+                    <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
+                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>RISPARMIA 37%</Text>
                     </View>
                     <Text style={styles.planTotalPriceText}>€37.99 (€12.66/mese)</Text>
                   </View>
@@ -2258,7 +2259,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2278,7 +2279,7 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 6 Mesi</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '6_months' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '6_months' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '6_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
@@ -2292,7 +2293,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2318,7 +2319,7 @@ export const QuizScreen: React.FC = () => {
               {/* Selos de Segurança Bancária */}
               <View style={styles.securityBadgesRow}>
                 <View style={styles.securityBadgeItem}>
-                  <Lock size={12} color="#00E5FF" />
+                  <Lock size={12} color="#E61E2A" />
                   <Text style={styles.securityBadgeText}>SECURED SSL ENCRYPTION</Text>
                 </View>
                 <Text style={styles.securityBrandBadge}>VISA</Text>
@@ -2463,7 +2464,7 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 1 Mese</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '1_month' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '1_month' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '1_month' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={styles.planDurationBadge}>
@@ -2477,7 +2478,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2501,11 +2502,11 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 3 Mesi</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '3_months' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '3_months' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '3_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
-                    <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(235, 229, 216, 0.15)' }]}>
-                      <Text style={[styles.planDurationBadgeText, { color: '#EBE5D8' }]}>RISPARMIA 37%</Text>
+                    <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(230, 30, 42, 0.15)' }]}>
+                      <Text style={[styles.planDurationBadgeText, { color: '#E61E2A' }]}>RISPARMIA 37%</Text>
                     </View>
                     <Text style={styles.planTotalPriceText}>€37.99 (€12.66/mese)</Text>
                   </View>
@@ -2515,7 +2516,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2535,7 +2536,7 @@ export const QuizScreen: React.FC = () => {
                     <View style={styles.pricingCardHeader}>
                       <Text style={styles.pricingPlanName}>Piano 6 Mesi</Text>
                       <View style={[styles.planRadioCircle, selectedPlan === '6_months' && styles.planRadioCircleActive]}>
-                        {selectedPlan === '6_months' && <Check size={13} color="#000000" strokeWidth={3.5} />}
+                        {selectedPlan === '6_months' && <Check size={13} color="#FFFFFF" strokeWidth={3.5} />}
                       </View>
                     </View>
                     <View style={[styles.planDurationBadge, { backgroundColor: 'rgba(0, 230, 118, 0.12)' }]}>
@@ -2549,7 +2550,7 @@ export const QuizScreen: React.FC = () => {
                       <Text style={styles.planDailySubText}>al giorno</Text>
                     </View>
                     <View style={styles.planGiftBox}>
-                      <Check size={13} color="#00E5FF" strokeWidth={3} />
+                      <Check size={13} color="#E61E2A" strokeWidth={3} />
                       <Text style={styles.planGiftText}>Accesso completo a VertiCam</Text>
                     </View>
                   </View>
@@ -2634,7 +2635,7 @@ export const QuizScreen: React.FC = () => {
       {/* Floating Help Button (oculto nos steps com barra flutuante, no loader 12 e na oferta 13) */}
       {![4, 5, 6, 7, 8, 10, 11, 12, 13].includes(currentStep) && (
         <TouchableOpacity style={styles.floatingHelpBtn} activeOpacity={0.8}>
-          <HelpCircle size={15} color="#000000" />
+          <HelpCircle size={15} color="#FFFFFF" />
           <Text style={styles.floatingHelpText}>Aiuto</Text>
         </TouchableOpacity>
       )}
@@ -2742,11 +2743,11 @@ export const QuizScreen: React.FC = () => {
               activeOpacity={0.88}
             >
               {loginLoading ? (
-                <ActivityIndicator size="small" color="#000000" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
                   <Text style={styles.loginPrimaryBtnText}>ACCEDI ORA</Text>
-                  <ArrowRight size={18} color="#000000" strokeWidth={3} />
+                  <ArrowRight size={18} color="#FFFFFF" strokeWidth={3} />
                 </>
               )}
             </TouchableOpacity>
@@ -2768,7 +2769,7 @@ export const QuizScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screenWrapper: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0A0A0B',
     position: 'relative',
     minHeight: '100%' as any,
   },
@@ -2776,7 +2777,7 @@ const styles = StyleSheet.create({
   // ── HEADER & BARRA DE PROGRESSO ESTILO BETTERME ──
   headerContainer: {
     width: '100%',
-    backgroundColor: '#000000',
+    backgroundColor: '#0A0A0B',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.06)',
     zIndex: 100,
@@ -2802,6 +2803,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerCategoryText: {
+    fontFamily: Fonts.mono,
     color: '#9E9E9E',
     fontSize: 12.5,
     fontWeight: '700',
@@ -2852,7 +2854,7 @@ const styles = StyleSheet.create({
   // ── MODAL DI ACCESSO RAPIDO ──
   loginModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(3, 7, 18, 0.88)',
+    backgroundColor: 'rgba(10, 10, 11, 0.88)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -2860,12 +2862,12 @@ const styles = StyleSheet.create({
   loginModalCard: {
     width: '100%',
     maxWidth: 440,
-    backgroundColor: '#0D111F',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     padding: 24,
-    shadowColor: '#00E5FF',
+    shadowColor: '#E61E2A',
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.1,
     shadowRadius: 32,
@@ -2892,21 +2894,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     marginBottom: 10,
   },
   loginBadgeText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   loginTitle: {
+    fontFamily: Fonts.display,
     fontSize: 20,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -2922,7 +2926,7 @@ const styles = StyleSheet.create({
   loginInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#12172A',
+    backgroundColor: '#111114',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -2940,10 +2944,10 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   loginErrorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     paddingVertical: 8,
     paddingHorizontal: 12,
     marginBottom: 14,
@@ -2968,7 +2972,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   loginPrimaryBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '900',
     letterSpacing: 0.4,
@@ -2999,7 +3004,7 @@ const styles = StyleSheet.create({
   },
   segmentFill: {
     height: '100%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#E61E2A',
     borderRadius: 2,
   },
 
@@ -3026,9 +3031,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 20,
@@ -3049,6 +3054,7 @@ const styles = StyleSheet.create({
 
   // ── TÍTULOS CENTRALIZADOS ESTILO BETTERME ──
   mainTitle: {
+    fontFamily: Fonts.display,
     fontSize: 24,
     lineHeight: 30,
     fontWeight: '700',
@@ -3059,6 +3065,7 @@ const styles = StyleSheet.create({
     textTransform: 'none',
   },
   mainTitleMobile: {
+    fontFamily: Fonts.display,
     fontSize: 22,
     lineHeight: 28,
     letterSpacing: -0.2,
@@ -3088,7 +3095,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     aspectRatio: 1,
-    backgroundColor: '#0F121B',
+    backgroundColor: '#111114',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     borderRadius: 22,
@@ -3112,7 +3119,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     height: 60,
-    backgroundColor: '#F3F4ED',
+    backgroundColor: '#E61E2A',
     borderRadius: 30,
     flexDirection: 'row',
     alignItems: 'center',
@@ -3126,7 +3133,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   startPillButtonText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 19,
     fontWeight: '900',
     letterSpacing: 1.2,
@@ -3135,7 +3143,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#000000',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3191,7 +3199,7 @@ const styles = StyleSheet.create({
 
   // ── O CARD BETTERME COM ATLETA & PÍLULA EMBAIXO ──
   betterMeCard: {
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 2,
@@ -3271,7 +3279,9 @@ const styles = StyleSheet.create({
   // ── PÍLULA CLARA EMBAIXO DO CARD ──
   cardBottomPill: {
     height: 52,
-    backgroundColor: '#F3F4ED',
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -3299,12 +3309,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
   },
   cardBottomPillSelected: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#E61E2A',
     borderWidth: 1.5,
-    borderColor: Colors.primary,
+    borderColor: '#E61E2A',
   },
   cardPillText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
     flex: 1,
@@ -3336,7 +3347,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#000000',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -3377,7 +3388,7 @@ const styles = StyleSheet.create({
   },
   rulerControlsCard: {
     width: '100%',
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -3410,7 +3421,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#262D3D',
+    backgroundColor: '#27272A',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
@@ -3419,7 +3430,7 @@ const styles = StyleSheet.create({
   rulerHeroValueBox: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    backgroundColor: '#0A0C12',
+    backgroundColor: '#0A0A0B',
     borderWidth: 1.5,
     borderColor: Colors.primary,
     borderRadius: 12,
@@ -3449,9 +3460,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     paddingVertical: 3,
     paddingHorizontal: 9,
     borderRadius: 6,
@@ -3465,7 +3476,7 @@ const styles = StyleSheet.create({
   rulerBoxContainer: {
     width: '100%',
     height: 54,
-    backgroundColor: '#0F121B',
+    backgroundColor: '#111114',
     borderRadius: 12,
     overflow: 'hidden',
     position: 'relative',
@@ -3537,7 +3548,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   quickChip: {
-    backgroundColor: '#1E2330',
+    backgroundColor: '#18181B',
     paddingVertical: 5,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -3545,7 +3556,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   quickChipActive: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.15)',
     borderColor: Colors.primary,
   },
   quickChipText: {
@@ -3561,7 +3572,7 @@ const styles = StyleSheet.create({
   // ── PALCO DO ATLETA ──
   athleteStageCard: {
     width: '100%',
-    backgroundColor: '#10131C',
+    backgroundColor: '#111114',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -3694,7 +3705,7 @@ const styles = StyleSheet.create({
   },
   groundRedLine: {
     height: 2,
-    backgroundColor: '#FF1744',
+    backgroundColor: '#E61E2A',
     width: '100%',
   },
   groundFloorBar: {
@@ -3726,19 +3737,19 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   choiceRowCard: {
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     padding: 20,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   choiceRowCardHighlight: {
-    borderColor: 'rgba(0, 229, 255, 0.35)',
-    backgroundColor: 'rgba(0, 229, 255, 0.03)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
+    backgroundColor: 'rgba(230, 30, 42, 0.03)',
   },
   choiceRowCardSelected: {
     borderColor: Colors.primary,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
   },
   choiceRowTop: {
     flexDirection: 'row',
@@ -3753,7 +3764,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   choiceBadgeHighlight: {
-    backgroundColor: 'rgba(0, 229, 255, 0.2)',
+    backgroundColor: 'rgba(230, 30, 42, 0.2)',
   },
   choiceBadgeText: {
     color: '#AAAAAA',
@@ -3765,6 +3776,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   choiceRowTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 20,
     fontWeight: '900',
@@ -3806,6 +3818,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   cleanHeroTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 22,
     fontWeight: '800',
@@ -3814,18 +3827,19 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   cleanHeroTitleDesktop: {
+    fontFamily: Fonts.display,
     fontSize: 28,
     lineHeight: 36,
     marginBottom: 16,
   },
   heroTimeCard: {
-    backgroundColor: '#0F131D',
+    backgroundColor: '#111114',
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     padding: 14,
     marginBottom: 12,
-    shadowColor: '#00E5FF',
+    shadowColor: '#E61E2A',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 14,
@@ -3879,7 +3893,7 @@ const styles = StyleSheet.create({
   // Coluna Direita (Prova Social Clean com Foto em Destaque)
   proofCardWrapper: {
     width: '100%',
-    backgroundColor: '#10131C',
+    backgroundColor: '#111114',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.09)',
@@ -3911,11 +3925,11 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
   },
   proofAthleteName: {
     color: '#FFFFFF',
@@ -3952,7 +3966,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#0A0C12',
+    backgroundColor: '#0A0A0B',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4005,7 +4019,7 @@ const styles = StyleSheet.create({
 
   // ── PERSONAS CARD (STEP 6 - ESTILO BETTERME) ──
   personaChoiceCard: {
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -4017,7 +4031,7 @@ const styles = StyleSheet.create({
     minHeight: 62,
   },
   personaChoiceCardSelected: {
-    backgroundColor: '#1A2130',
+    backgroundColor: '#18181B',
     borderColor: Colors.primary,
   },
   personaIconContainer: {
@@ -4030,7 +4044,7 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   personaIconContainerSelected: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
   },
   personaCardTitle: {
     flex: 1,
@@ -4070,13 +4084,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(10, 12, 18, 0.94)',
+    backgroundColor: 'rgba(10, 10, 11, 0.94)',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.08)',
     zIndex: 999,
   },
   betterMeFloatingBtn: {
-    backgroundColor: '#F3F4ED',
+    backgroundColor: '#E61E2A',
     borderRadius: 30,
     height: 54,
     width: '100%',
@@ -4092,7 +4106,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   betterMeFloatingBtnText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 15.5,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -4132,21 +4147,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
     paddingVertical: 5,
     paddingHorizontal: 13,
     borderRadius: 20,
     marginBottom: 16,
   },
   solutionAiBadgeText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 11.5,
     fontWeight: '800',
     letterSpacing: 0.9,
   },
   solutionHeadline: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 27,
     fontWeight: '900',
@@ -4163,7 +4180,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 14,
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.07)',
     borderRadius: 16,
@@ -4206,10 +4223,10 @@ const styles = StyleSheet.create({
     maxWidth: 480,
   },
   techDashboardCard: {
-    backgroundColor: '#12141C',
+    backgroundColor: '#18181B',
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     padding: 20,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 6 },
@@ -4243,12 +4260,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   techAccuracyBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
   },
   techAccuracyText: {
+    fontFamily: Fonts.mono,
     color: Colors.primary,
     fontSize: 10,
     fontWeight: '800',
@@ -4294,7 +4312,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   compareTable: {
-    backgroundColor: '#0C0E14',
+    backgroundColor: '#0A0A0B',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
@@ -4374,6 +4392,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   solutionSubHeadline: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 22,
     fontWeight: '900',
@@ -4392,9 +4411,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
+    borderColor: 'rgba(230, 30, 42, 0.3)',
     paddingVertical: 5,
     paddingHorizontal: 12,
     borderRadius: 20,
@@ -4407,6 +4426,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   solutionPhoneTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 24,
     fontWeight: '900',
@@ -4433,7 +4453,7 @@ const styles = StyleSheet.create({
     width: 260,
     height: 260,
     borderRadius: 130,
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    backgroundColor: 'rgba(230, 30, 42, 0.15)',
     filter: 'blur(60px)' as any,
     alignSelf: 'center',
   },
@@ -4469,7 +4489,7 @@ const styles = StyleSheet.create({
   floatingBadgeRight: {
     right: 8,
     top: 220,
-    borderColor: 'rgba(0, 229, 255, 0.35)',
+    borderColor: 'rgba(230, 30, 42, 0.35)',
   },
   telemetryDotGreen: {
     width: 8,
@@ -4500,18 +4520,18 @@ const styles = StyleSheet.create({
   transitionCard: {
     width: '100%',
     maxWidth: 580,
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
   },
   transitionIconRing: {
     width: 76,
     height: 76,
     borderRadius: 38,
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
     borderWidth: 2,
     borderColor: Colors.primary,
     alignItems: 'center',
@@ -4519,6 +4539,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   transitionTitle: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 24,
     fontWeight: '900',
@@ -4544,7 +4565,7 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: 10,
     marginBottom: 24,
-    backgroundColor: '#0F121B',
+    backgroundColor: '#111114',
     padding: 16,
     borderRadius: 14,
   },
@@ -4564,7 +4585,7 @@ const styles = StyleSheet.create({
   biometricInputCard: {
     width: '100%',
     maxWidth: 520,
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     padding: 26,
     alignItems: 'center',
@@ -4601,9 +4622,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0D1017',
+    backgroundColor: '#111114',
     borderWidth: 1.5,
-    borderColor: 'rgba(0, 229, 255, 0.4)',
+    borderColor: 'rgba(230, 30, 42, 0.4)',
     borderRadius: 20,
     paddingHorizontal: 20,
     height: 64,
@@ -4611,6 +4632,7 @@ const styles = StyleSheet.create({
     maxWidth: 190,
   },
   biometricNumberInput: {
+    fontFamily: Fonts.display,
     fontSize: 38,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -4631,9 +4653,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(0, 229, 255, 0.06)',
+    backgroundColor: 'rgba(230, 30, 42, 0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
+    borderColor: 'rgba(230, 30, 42, 0.2)',
     borderRadius: 14,
     padding: 16,
     marginBottom: 24,
@@ -4647,9 +4669,9 @@ const styles = StyleSheet.create({
   reachEstimateBox: {
     flexDirection: 'row',
     gap: 12,
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+    backgroundColor: 'rgba(230, 30, 42, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
+    borderColor: 'rgba(230, 30, 42, 0.25)',
     borderRadius: 14,
     padding: 16,
     alignItems: 'center',
@@ -4668,7 +4690,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: 14,
     paddingHorizontal: 20,
-    backgroundColor: '#F3F4ED',
+    backgroundColor: '#E61E2A',
     borderRadius: 28,
     flexDirection: 'row',
     alignItems: 'center',
@@ -4683,7 +4705,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   continuePillText: {
-    color: '#000000',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -4763,7 +4786,7 @@ const styles = StyleSheet.create({
   loaderTestimonialCard: {
     width: '100%',
     maxWidth: 460,
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     padding: 22,
     borderWidth: 1,
@@ -4841,6 +4864,7 @@ const styles = StyleSheet.create({
     minWidth: 20,
   },
   betterMeTimerDigits: {
+    fontFamily: Fonts.mono,
     color: '#FFFFFF',
     fontSize: 26,
     fontWeight: '900',
@@ -4877,7 +4901,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   headerOfferCtaBtn: {
-    backgroundColor: '#EBE5D8',
+    backgroundColor: '#E61E2A',
     borderRadius: 22,
     paddingVertical: 9,
     paddingHorizontal: 20,
@@ -4890,7 +4914,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   headerOfferCtaText: {
-    color: '#1C1C1E',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '900',
     letterSpacing: 0.6,
@@ -4910,6 +4935,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   offerHeadline: {
+    fontFamily: Fonts.display,
     fontSize: 22,
     fontWeight: '800',
     color: '#FFFFFF',
@@ -4920,6 +4946,7 @@ const styles = StyleSheet.create({
     lineHeight: 28,
   },
   offerHeadlineDesktop: {
+    fontFamily: Fonts.display,
     fontSize: 28,
     fontWeight: '900',
     letterSpacing: -0.5,
@@ -4929,7 +4956,7 @@ const styles = StyleSheet.create({
   offerComparisonCard: {
     width: '100%',
     maxWidth: 680,
-    backgroundColor: '#161922',
+    backgroundColor: '#18181B',
     borderRadius: 24,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -4966,7 +4993,7 @@ const styles = StyleSheet.create({
   offerAthleteImageWrap: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: '#0F121A',
+    backgroundColor: '#111114',
     overflow: 'hidden',
   },
   offerAthleteImage: {
@@ -4976,7 +5003,7 @@ const styles = StyleSheet.create({
   offerMetricsComparisonRow: {
     flexDirection: 'row',
     padding: 20,
-    backgroundColor: '#11141C',
+    backgroundColor: '#111114',
   },
   offerMetricsComparisonRowMobile: {
     padding: 14,
@@ -4990,12 +5017,14 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   offerMetricCategory: {
+    fontFamily: Fonts.mono,
     color: '#8A8D9B',
     fontSize: 11.5,
     fontWeight: '700',
     marginBottom: 3,
   },
   offerMetricValue: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '900',
@@ -5016,7 +5045,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   offerLevelSegmentActiveCream: {
-    backgroundColor: '#EBE5D8',
+    backgroundColor: '#E61E2A',
   },
 
   // ── SEZIONE PREZZI & PIANI ──
@@ -5027,6 +5056,7 @@ const styles = StyleSheet.create({
     marginBottom: 44,
   },
   offerSectionTitle: {
+    fontFamily: Fonts.display,
     fontSize: 26,
     fontWeight: '900',
     color: '#FFFFFF',
@@ -5053,7 +5083,7 @@ const styles = StyleSheet.create({
   pricingCardItem: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#222224',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     paddingVertical: 24,
     paddingHorizontal: 20,
@@ -5076,18 +5106,18 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
   },
   pricingCardPopular: {
-    borderColor: '#EBE5D8',
+    borderColor: '#E61E2A',
     paddingTop: 36,
   },
   pricingCardItemSelected: {
-    borderColor: '#EBE5D8',
+    borderColor: '#E61E2A',
   },
   popularTopBadge: {
     position: 'absolute',
     top: -2,
     left: -2,
     right: -2,
-    backgroundColor: '#EBE5D8',
+    backgroundColor: '#E61E2A',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     paddingVertical: 7,
@@ -5095,7 +5125,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   popularTopBadgeText: {
-    color: '#1C1C1E',
+    fontFamily: Fonts.mono,
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.8,
@@ -5107,6 +5138,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   pricingPlanName: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 22,
     fontWeight: '800',
@@ -5123,8 +5155,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   planRadioCircleActive: {
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#E61E2A',
+    backgroundColor: '#E61E2A',
   },
   planDurationBadge: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
@@ -5135,12 +5167,14 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   planDurationBadgeText: {
+    fontFamily: Fonts.mono,
     color: '#A0A0A5',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   planTotalPriceText: {
+    fontFamily: Fonts.mono,
     color: '#8E8E93',
     fontSize: 14,
     fontWeight: '500',
@@ -5153,12 +5187,14 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   planDailyPriceDigits: {
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 32,
     fontWeight: '900',
     letterSpacing: -0.5,
   },
   planDailySubText: {
+    fontFamily: Fonts.mono,
     color: '#8E8E93',
     fontSize: 12,
     fontWeight: '600',
@@ -5167,7 +5203,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#2A2A2E',
+    backgroundColor: '#222227',
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -5181,7 +5217,7 @@ const styles = StyleSheet.create({
   },
 
   offerPrimaryCtaBtn: {
-    backgroundColor: '#EBE5D8',
+    backgroundColor: '#E61E2A',
     borderRadius: 34,
     paddingVertical: 18,
     paddingHorizontal: 48,
@@ -5199,7 +5235,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   offerPrimaryCtaText: {
-    color: '#1C1C1E',
+    fontFamily: Fonts.display,
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '900',
     letterSpacing: 0.8,
@@ -5207,7 +5244,7 @@ const styles = StyleSheet.create({
   subscriptionTermsBox: {
     width: '100%',
     maxWidth: 580,
-    backgroundColor: '#0E1017',
+    backgroundColor: '#111114',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
     borderRadius: 14,
@@ -5334,16 +5371,16 @@ const styles = StyleSheet.create({
     left: '4%',
     right: '4%',
     borderRadius: 999,
-    backgroundColor: 'rgba(0, 229, 255, 0.45)',
+    backgroundColor: 'rgba(230, 30, 42, 0.45)',
     ...(Platform.OS === 'web' && {
       filter: 'blur(38px)',
     }),
     ...(Platform.OS !== 'web' && {
-      shadowColor: '#00E5FF',
+      shadowColor: '#E61E2A',
       shadowOffset: { width: 0, height: 0 },
       shadowOpacity: 0.8,
       shadowRadius: 40,
-      backgroundColor: 'rgba(0, 229, 255, 0.18)',
+      backgroundColor: 'rgba(230, 30, 42, 0.18)',
     }),
   },
   // Il drop-shadow segue la sagoma trasparente del PNG (niente rettangolo)
@@ -5359,7 +5396,7 @@ const styles = StyleSheet.create({
     height: 285,
     transform: [{ translateY: -6 }],
     ...(Platform.OS === 'web' && {
-      filter: 'drop-shadow(0px 0px 4px rgba(0, 229, 255, 0.35))',
+      filter: 'drop-shadow(0px 0px 4px rgba(230, 30, 42, 0.35))',
     }),
   },
   phoneMockupImageHighlightMobile: {
@@ -5390,12 +5427,12 @@ const styles = StyleSheet.create({
   showcaseBottomBanner: {
     width: '100%',
     maxWidth: 760,
-    backgroundColor: '#141721',
+    backgroundColor: '#18181B',
     borderRadius: 18,
     paddingVertical: 18,
     paddingHorizontal: 22,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.28)',
+    borderColor: 'rgba(230, 30, 42, 0.28)',
     marginTop: 8,
   },
   showcaseBottomTitle: {
@@ -5474,7 +5511,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 24,
     right: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: 20,
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -5489,7 +5528,7 @@ const styles = StyleSheet.create({
     zIndex: 99,
   },
   floatingHelpText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },
