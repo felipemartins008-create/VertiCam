@@ -950,7 +950,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {isDesktop ? (
                 <Text style={styles.headerOfferTimerLabel}>{q.header.offerTimerLabel}</Text>
               ) : (
-                <Flame size={13} color="#FF9100" />
+                <Flame size={18} color="#FF9100" />
               )}
               <View style={[styles.betterMeTimerWidget, !isDesktop && styles.betterMeTimerWidgetMobile]}>
                 <View style={[styles.timerDigitUnitCol, !isDesktop && styles.timerDigitUnitColMobile]}>
@@ -1002,15 +1002,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </TouchableOpacity>
               )}
 
-              <TouchableOpacity
-                style={[styles.headerLangBtn, !isDesktop && styles.headerLangBtnMobile]}
-                activeOpacity={0.75}
-                onPress={() => setIsLangModalVisible(true)}
-                accessibilityLabel={q.header.selectLanguageTitle}
-              >
-                <Globe size={isDesktop ? 14 : 13} color="#FFFFFF" />
-                <Text style={styles.headerLangBtnText}>{activeLangOption.badge}</Text>
-              </TouchableOpacity>
+              {currentStep !== 13 && (
+                <TouchableOpacity
+                  style={[styles.headerLangBtn, !isDesktop && styles.headerLangBtnMobile]}
+                  activeOpacity={0.75}
+                  onPress={() => setIsLangModalVisible(true)}
+                  accessibilityLabel={q.header.selectLanguageTitle}
+                >
+                  <Globe size={isDesktop ? 14 : 13} color="#FFFFFF" />
+                  <Text style={styles.headerLangBtnText}>{activeLangOption.badge}</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>
@@ -5243,92 +5245,102 @@ const styles = StyleSheet.create({
   headerOfferTimerBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 14,
+    backgroundColor: 'rgba(230, 30, 42, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.28)',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
   headerOfferTimerBoxMobile: {
-    gap: 6,
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
   headerOfferTimerLabel: {
-    color: '#FFFFFF',
+    color: '#E4E4E7',
     fontSize: TypeScale.body.fontSize,
-    fontWeight: '500',
+    fontWeight: '600',
     letterSpacing: -0.2,
   },
   betterMeTimerWidget: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 4,
+    gap: 5,
   },
   betterMeTimerWidgetMobile: {
-    gap: 2,
+    gap: 3,
   },
   timerDigitUnitCol: {
     alignItems: 'center',
-    minWidth: 32,
+    minWidth: 38,
   },
   timerDigitUnitColMobile: {
-    minWidth: 20,
+    minWidth: 30,
   },
   betterMeTimerDigits: {
     fontFamily: Fonts.mono,
     color: '#FFFFFF',
-    fontSize: TypeScale.h1Mobile.fontSize,
+    fontSize: 30,
     fontWeight: '900',
-    lineHeight: 24,
-    letterSpacing: 0.4,
+    lineHeight: 32,
+    letterSpacing: 0.5,
   },
   betterMeTimerDigitsMobile: {
-    fontSize: TypeScale.bodyLg.fontSize,
-    lineHeight: 17,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontSize: 24,
+    lineHeight: 26,
+    fontWeight: '900',
+    letterSpacing: 0.3,
   },
   betterMeTimerColon: {
-    color: '#FFFFFF',
-    fontSize: TypeScale.h1Mobile.fontSize,
+    color: '#E61E2A',
+    fontSize: 28,
     fontWeight: '900',
-    lineHeight: 24,
+    lineHeight: 30,
     marginHorizontal: 1,
   },
   betterMeTimerColonMobile: {
-    fontSize: TypeScale.bodyLg.fontSize,
-    lineHeight: 17,
+    fontSize: 22,
+    lineHeight: 24,
     marginHorizontal: 0,
   },
   betterMeTimerUnitText: {
     fontFamily: Fonts.mono,
     color: '#A1A1AA',
-    fontSize: TypeScale.micro.fontSize,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
     marginTop: 1,
-    textTransform: 'lowercase',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   betterMeTimerUnitTextMobile: {
-    fontSize: TypeScale.micro.fontSize,
+    fontSize: 9,
     marginTop: 0,
   },
   headerOfferCtaBtn: {
-    height: Buttons.compactHeight,
+    height: 44,
     backgroundColor: '#E61E2A',
-    borderRadius: Buttons.compactRadius,
-    paddingHorizontal: 16,
+    borderRadius: 11,
+    paddingHorizontal: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerOfferCtaBtnMobile: {
-    height: Buttons.compactHeightMobile,
-    paddingHorizontal: 10,
-    borderRadius: Buttons.compactRadius,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 11,
   },
   headerOfferCtaText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
-    fontSize: TypeScale.caption.fontSize,
+    fontSize: TypeScale.body.fontSize,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
   },
   headerOfferCtaTextMobile: {
-    fontSize: TypeScale.micro.fontSize,
+    fontSize: TypeScale.caption.fontSize,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
