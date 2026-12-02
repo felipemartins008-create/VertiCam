@@ -21,12 +21,13 @@ import {
   Sparkles,
   AlertTriangle,
   Play,
+  LogOut,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { Colors, Fonts } from '../theme/colors';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
-import { fmt, getFlowsCopy } from '../services/i18n';
+import { fmt, getAppCopy, getFlowsCopy } from '../services/i18n';
 import { loadOnboardingStep, saveOnboardingStep } from '../utils/sessionDraftStorage';
 
 const DAY_CYCLE = [1, 2, 3, 4, 5, 6, 0]; // Seg, Ter, Qua, Qui, Sex, Sáb, Dom
@@ -43,6 +44,7 @@ const areDaysConsecutive = (dayA: number, dayB: number): boolean => {
 export const OnboardingTutorialScreen: React.FC = () => {
   const {
     navigate,
+    logout,
     userProfile,
     updateProfile,
     updateBaseline,
@@ -51,6 +53,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
     language,
   } = useApp();
   const copy = getFlowsCopy(language).onboarding;
+  const logoutLabel = getAppCopy(language).profile.logout;
 
   // Wizard passo a passo: 1 = Dados/Boas-vindas, 2 = Dias de Treino, 3 = Protocolo de Avaliação
   // Ao fechar o app do histórico (sessionStorage limpo), sempre inicia no Passo 1 de 4.
@@ -207,7 +210,30 @@ export const OnboardingTutorialScreen: React.FC = () => {
               <View style={{ width: 64 }} />
             )}
             <VertiCamLogo size="large" />
-            <View style={{ width: 64 }} />
+            <TouchableOpacity
+              onPress={() => {
+                logout();
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 5,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                borderRadius: 10,
+                backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.1)',
+                minWidth: 64,
+              }}
+              activeOpacity={0.8}
+            >
+              <LogOut size={14} color="#A1A1AA" />
+              <Text style={{ color: '#D4D4D8', fontSize: 12, fontWeight: '700' }}>
+                {logoutLabel}
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Barra de Progresso Didática */}
