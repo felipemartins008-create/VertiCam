@@ -21,7 +21,6 @@ import { getPricingForRegion } from '../config/pricing';
 import { applyBasketballQuizCopy, detectSportFromUrl } from '../locales/basketballQuizOverrides';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
-import { VertiCamAppMockup, VertiCamMockupVariant } from '../components/VertiCamAppMockup';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import {
   ChevronRight,
@@ -594,31 +593,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const showcaseFeatures = React.useMemo(
     () => [
       {
-        variant: 'camera' as VertiCamMockupVariant,
+        image: require('../../assets/showcase-real-1-camera.jpg'),
         title: q.step13.showcase[0].title,
         subtitle: q.step13.showcase[0].subtitle,
         isHighlight: false,
       },
       {
-        variant: 'readiness' as VertiCamMockupVariant,
+        image: require('../../assets/showcase-real-2-home.png'),
         title: q.step13.showcase[1].title,
         subtitle: q.step13.showcase[1].subtitle,
         isHighlight: true,
       },
       {
-        variant: 'workout' as VertiCamMockupVariant,
+        image: require('../../assets/showcase-real-3-eval.png'),
         title: q.step13.showcase[2].title,
         subtitle: q.step13.showcase[2].subtitle,
         isHighlight: false,
       },
       {
-        variant: 'evaluation' as VertiCamMockupVariant,
+        image: require('../../assets/showcase-real-4-activation.png'),
         title: q.step13.showcase[3].title,
         subtitle: q.step13.showcase[3].subtitle,
         isHighlight: false,
       },
       {
-        variant: 'recovery' as VertiCamMockupVariant,
+        image: require('../../assets/showcase-real-5-tendon.png'),
         title: q.step13.showcase[4].title,
         subtitle: q.step13.showcase[4].subtitle,
         isHighlight: false,
@@ -2421,12 +2420,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <View key={idx} style={styles.screenMockupCard}>
                       <View style={[styles.phoneFrameContainer, feat.isHighlight && styles.phoneFrameHighlight]}>
                         {feat.isHighlight && <View pointerEvents="none" style={styles.phoneGlowBlob} />}
-                        <VertiCamAppMockup
-                          variant={feat.variant}
-                          language={language}
-                          width={feat.isHighlight ? Media.mockupDesktopHighlight.width : Media.mockupDesktop.width}
-                          height={feat.isHighlight ? Media.mockupDesktopHighlight.height : Media.mockupDesktop.height}
-                          isHighlight={feat.isHighlight}
+                        <Image
+                          source={feat.image}
+                          style={[
+                            styles.phoneMockupImage,
+                            feat.isHighlight && styles.phoneMockupImageHighlight,
+                          ]}
+                          resizeMode="contain"
                         />
                       </View>
                       <Text style={[styles.mockupCardTitle, feat.isHighlight && { color: Colors.primary }]}>
@@ -2470,12 +2470,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         >
                           <View style={[styles.phoneFrameContainer, feat.isHighlight && styles.phoneFrameHighlight]}>
                             {feat.isHighlight && <View pointerEvents="none" style={styles.phoneGlowBlob} />}
-                            <VertiCamAppMockup
-                              variant={feat.variant}
-                              language={language}
-                              width={feat.isHighlight ? Media.mockupMobileHighlight.width : Media.mockupMobile.width}
-                              height={feat.isHighlight ? Media.mockupMobileHighlight.height : Media.mockupMobile.height}
-                              isHighlight={feat.isHighlight || isActive}
+                            <Image
+                              source={feat.image}
+                              style={[
+                                styles.phoneMockupImageMobile,
+                                feat.isHighlight && styles.phoneMockupImageHighlightMobile,
+                              ]}
+                              resizeMode="contain"
                             />
                           </View>
                           <Text style={[styles.mockupCardTitle, (feat.isHighlight || isActive) && { color: Colors.primary }]}>
