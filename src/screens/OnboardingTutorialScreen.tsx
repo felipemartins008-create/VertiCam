@@ -216,9 +216,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
             ) : (
               <View style={{ width: 38 }} />
             )}
-            <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 12 }}>
-              <VertiCamLogo size={isDesktop ? 'medium' : 'small'} />
-            </View>
+            <VertiCamLogo size="large" />
             <TouchableOpacity
               onPress={() => {
                 logout();
@@ -564,6 +562,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   topHeader: {
+    width: '100%',
     alignItems: 'center',
     textAlign: 'center',
     paddingTop: 6,
