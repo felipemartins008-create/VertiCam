@@ -198,16 +198,23 @@ export const OnboardingTutorialScreen: React.FC = () => {
             {step > 1 ? (
               <TouchableOpacity
                 onPress={() => setStep((step - 1) as 1 | 2)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 8, minWidth: 64 }}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: '#18181B',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255, 255, 255, 0.1)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                accessibilityLabel={copy.back}
                 activeOpacity={0.8}
               >
-                <ArrowLeft size={16} color="#94A3B8" />
-                <Text style={{ color: '#94A3B8', fontSize: 13, fontWeight: '700' }}>
-                  {copy.back}
-                </Text>
+                <ArrowLeft size={16} color="#D4D4D8" />
               </TouchableOpacity>
             ) : (
-              <View style={{ width: 64 }} />
+              <View style={{ width: 38 }} />
             )}
             <VertiCamLogo size="large" />
             <TouchableOpacity
@@ -215,24 +222,19 @@ export const OnboardingTutorialScreen: React.FC = () => {
                 logout();
               }}
               style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: 5,
-                paddingVertical: 6,
-                paddingHorizontal: 10,
-                borderRadius: 10,
-                backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                backgroundColor: '#18181B',
                 borderWidth: 1,
                 borderColor: 'rgba(255, 255, 255, 0.1)',
-                minWidth: 64,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
+              accessibilityLabel={logoutLabel}
               activeOpacity={0.8}
             >
-              <LogOut size={14} color="#A1A1AA" />
-              <Text style={{ color: '#D4D4D8', fontSize: 12, fontWeight: '700' }}>
-                {logoutLabel}
-              </Text>
+              <LogOut size={16} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
