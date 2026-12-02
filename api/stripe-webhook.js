@@ -114,17 +114,28 @@ async function fetchStripeCustomerEmail(customerId) {
   return null;
 }
 
+function buildSupabaseAdminHeaders(extra = {}) {
+  const headers = {
+    apikey: SUPABASE_SERVICE_ROLE_KEY,
+    'Content-Type': 'application/json',
+    ...extra,
+  };
+  // New Supabase opaque secret keys (sb_secret_...) must NOT be sent as Bearer JWT;
+  // legacy JWT service_role keys (eyJ...) require Authorization: Bearer.
+  if (SUPABASE_SERVICE_ROLE_KEY && !SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+  }
+  return headers;
+}
+
 async function recordWebhookEvent(eventRow) {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return;
   try {
     await httpsJsonRequest(`${SUPABASE_URL}/rest/v1/stripe_webhook_events`, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-        'Content-Type': 'application/json',
+      headers: buildSupabaseAdminHeaders({
         Prefer: 'resolution=ignore-duplicates,return=minimal',
-      },
+      }),
       body: eventRow,
     });
   } catch {
@@ -146,12 +157,9 @@ async function updateSupabaseProfile({
     return { updated: false, reason: 'missing_supabase_env' };
   }
 
-  const baseHeaders = {
-    apikey: SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
-    'Content-Type': 'application/json',
+  const baseHeaders = buildSupabaseAdminHeaders({
     Prefer: 'return=representation',
-  };
+  });
 
   const fullPatch = {
     is_subscribed: Boolean(isSubscribed),
