@@ -22,6 +22,7 @@ import { applyBasketballQuizCopy, detectSportFromUrl } from '../locales/basketba
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
+import { trackInitiateCheckout, trackOfferView, trackQuizStart } from '../services/metaPixel';
 import {
   ChevronRight,
   ArrowLeft,
@@ -755,12 +756,51 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   };
 
+  const getPlanNumericValue = (plan: '1_month' | '3_months' | '6_months') => {
+    const unit = pricing.plans[plan]?.unitAmount ?? 3799;
+    const isZeroDecimal = pricing.currency === 'jpy' || pricing.currency === 'krw';
+    return isZeroDecimal ? unit : Math.round(unit) / 100;
+  };
+
+  // Dispara ViewContent ao iniciar o quiz (Step 1) e ao entrar na página de oferta (Step 13)
+  const trackedQuizStartRef = useRef(false);
+  const trackedOfferViewRef = useRef(false);
+  useEffect(() => {
+    const sportTag = isBasketball ? 'basketball' : 'volleyball';
+    if (currentStep === 1 && !trackedQuizStartRef.current) {
+      trackedQuizStartRef.current = true;
+      trackQuizStart(sportTag);
+    }
+    if (currentStep === 13 && !trackedOfferViewRef.current) {
+      trackedOfferViewRef.current = true;
+      trackOfferView({
+        sport: sportTag,
+        currency: pricing.currency,
+        value: getPlanNumericValue(selectedPlan),
+      });
+    }
+  }, [currentStep]);
+
   const handleCheckout = () => {
+    trackInitiateCheckout({
+      planId: selectedPlan,
+      value: getPlanNumericValue(selectedPlan),
+      currency: pricing.currency,
+      sport: isBasketball ? 'basketball' : 'volleyball',
+      email: userProfile?.email || undefined,
+    });
     setIsCheckoutModalVisible(true);
   };
 
   const handleSelectPlanAndCheckout = (plan: '1_month' | '3_months' | '6_months') => {
     setSelectedPlan(plan);
+    trackInitiateCheckout({
+      planId: plan,
+      value: getPlanNumericValue(plan),
+      currency: pricing.currency,
+      sport: isBasketball ? 'basketball' : 'volleyball',
+      email: userProfile?.email || undefined,
+    });
     setIsCheckoutModalVisible(true);
   };
 

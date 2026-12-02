@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const https = require('https');
+const { sendMetaCapiEvent } = require('./meta-capi');
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY || '';
@@ -289,6 +290,28 @@ const handler = async (req, res) => {
           subscriptionStatus: 'active',
           subscriptionPlan: planId,
           subscriptionCurrency: currency,
+        });
+
+        // Dispara Purchase server-side na Meta CAPI (desduplicado via event_id = purchase_<session_id>)
+        const isZeroDecimal = currency === 'jpy' || currency === 'krw';
+        const purchaseValue =
+          typeof amountTotal === 'number'
+            ? isZeroDecimal
+              ? amountTotal
+              : Math.round(amountTotal) / 100
+            : undefined;
+        await sendMetaCapiEvent({
+          eventName: 'Purchase',
+          eventId: obj.id ? `purchase_${obj.id}` : `purchase_${event.id}`,
+          eventSourceUrl: obj.success_url || 'https://verticam.vercel.app',
+          email,
+          country: (obj.metadata && obj.metadata.country) || (obj.customer_details && obj.customer_details.address && obj.customer_details.address.country) || undefined,
+          customData: {
+            currency: (currency || 'eur').toUpperCase(),
+            value: purchaseValue ?? 0,
+            content_name: planId ? `VertiCam Pro (${planId})` : 'VertiCam Pro',
+            content_type: 'product',
+          },
         });
       }
     } else if (eventType === 'invoice.paid') {

@@ -30,6 +30,7 @@ import { LegalDocumentView } from './src/components/LegalDocumentModal';
 import { detectLegalDocFromUrl, LegalDocTab } from './src/locales/legalTranslations';
 import { Colors, Fonts } from './src/theme/colors';
 import { clearOnboardingStep } from './src/utils/sessionDraftStorage';
+import { initMetaPixel, trackPurchaseFromReturnUrl } from './src/services/metaPixel';
 
 const isWeb = Platform.OS === 'web';
 
@@ -114,6 +115,19 @@ const RootNavigator: React.FC = () => {
     setWorkoutPreviewNonce((n) => n + 1);
     navigate('LoturcoWorkout');
   };
+
+  // Inicializa Meta Pixel (PageView + CAPI) e captura retorno de compra (?payment=success&session_id=...)
+  useEffect(() => {
+    if (!isWeb || typeof window === 'undefined') return;
+    initMetaPixel();
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get('session_id');
+      if (params.get('payment') === 'success' && sessionId) {
+        trackPurchaseFromReturnUrl(sessionId);
+      }
+    } catch {}
+  }, []);
 
   // Bloqueia zoom automático do iOS Safari e injeta tipografia oficial VertiCam (Space Grotesk, Inter, JetBrains Mono)
   useEffect(() => {
