@@ -216,7 +216,9 @@ export const OnboardingTutorialScreen: React.FC = () => {
             ) : (
               <View style={{ width: 38 }} />
             )}
-            <VertiCamLogo size="large" />
+            <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 12 }}>
+              <VertiCamLogo size={isDesktop ? 'medium' : 'small'} />
+            </View>
             <TouchableOpacity
               onPress={() => {
                 logout();
