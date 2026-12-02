@@ -927,7 +927,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             )}
             <VertiCamLogo
               variant="wordmark"
-              size={currentStep === 0 || currentStep === 12 ? 'small' : 'xs'}
+              size={currentStep === 0 || currentStep === 12 ? 'medium' : isDesktop ? 'medium' : 'small'}
             />
           </View>
 
@@ -977,7 +977,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           )}
 
           {currentStep !== 12 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 10 : 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: isDesktop ? 10 : 8 }}>
               {currentStep === 13 && (
                 <TouchableOpacity
                   style={[styles.headerOfferCtaBtn, !isDesktop && styles.headerOfferCtaBtnMobile]}
@@ -2990,23 +2990,28 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   headerBar: {
-    height: 60,
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    height: 74,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
+    paddingHorizontal: 28,
   },
   headerBarMobile: {
-    height: 52,
-    paddingHorizontal: 14,
+    height: 68,
+    paddingHorizontal: 20,
+    paddingTop: 6,
   },
   headerBarOffer: {
-    height: 70,
-    paddingHorizontal: 20,
+    height: 76,
+    paddingHorizontal: 24,
   },
   headerBarOfferMobile: {
-    height: 56,
-    paddingHorizontal: 12,
+    height: 68,
+    paddingHorizontal: 16,
+    paddingTop: 4,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -3014,7 +3019,7 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerLeftMobile: {
-    gap: 8,
+    gap: 10,
     flexShrink: 1,
   },
   headerCategoryText: {
@@ -3027,15 +3032,17 @@ const styles = StyleSheet.create({
   headerBackBtn: {
     width: Buttons.iconSize,
     height: Buttons.iconSize,
-    borderRadius: Radii.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 11,
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerBackBtnMobile: {
     width: Buttons.iconSizeMobile,
     height: Buttons.iconSizeMobile,
-    borderRadius: Radii.sm,
+    borderRadius: 11,
   },
   betterMeLogoText: {
     fontSize: TypeScale.h1Mobile.fontSize,
@@ -3048,18 +3055,18 @@ const styles = StyleSheet.create({
   },
   headerLoginBtn: {
     height: Buttons.iconSize,
-    paddingHorizontal: 12,
-    borderRadius: Radii.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 14,
+    borderRadius: 11,
+    backgroundColor: '#18181B',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerLoginBtnMobile: {
     height: Buttons.iconSizeMobile,
-    paddingHorizontal: 10,
-    borderRadius: Radii.sm,
+    paddingHorizontal: 12,
+    borderRadius: 11,
   },
   headerLoginText: {
     color: '#FFFFFF',
@@ -3072,11 +3079,11 @@ const styles = StyleSheet.create({
   },
   headerLangBtn: {
     height: Buttons.iconSize,
-    paddingHorizontal: 10,
-    borderRadius: Radii.sm,
+    paddingHorizontal: 12,
+    borderRadius: 11,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: '#18181B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -3084,9 +3091,9 @@ const styles = StyleSheet.create({
   },
   headerLangBtnMobile: {
     height: Buttons.iconSizeMobile,
-    paddingHorizontal: 8,
-    borderRadius: Radii.sm,
-    gap: 4,
+    paddingHorizontal: 10,
+    borderRadius: 11,
+    gap: 5,
   },
   headerLangBtnText: {
     fontFamily: Fonts.mono,
@@ -3343,24 +3350,26 @@ const styles = StyleSheet.create({
   },
   segmentedProgressBarContainer: {
     width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 6,
-    gap: 6,
+    paddingHorizontal: 28,
+    paddingBottom: 8,
+    gap: 7,
   },
   segmentedProgressBarContainerMobile: {
-    paddingHorizontal: 14,
-    paddingBottom: 6,
-    gap: 5,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+    gap: 6,
   },
   mobileCategoryBar: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingBottom: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
   },
   mobileCategoryText: {
     fontFamily: Fonts.mono,
@@ -3379,8 +3388,8 @@ const styles = StyleSheet.create({
   },
   segmentTrack: {
     flex: 1,
-    height: 3.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    height: 4.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: Radii.xs,
     overflow: 'hidden',
   },
