@@ -41,7 +41,15 @@ const areDaysConsecutive = (dayA: number, dayB: number): boolean => {
 };
 
 export const OnboardingTutorialScreen: React.FC = () => {
-  const { navigate, userProfile, updateProfile, updateBaseline, language } = useApp();
+  const {
+    navigate,
+    userProfile,
+    updateProfile,
+    updateBaseline,
+    jumpHistory,
+    officialEvaluations,
+    language,
+  } = useApp();
   const copy = getFlowsCopy(language).onboarding;
 
   // Wizard passo a passo: 1 = Dados/Boas-vindas, 2 = Dias de Treino, 3 = Protocolo de Avaliação
@@ -146,6 +154,19 @@ export const OnboardingTutorialScreen: React.FC = () => {
   const handleStep2Continue = async () => {
     if (selectedDays.length === 0) {
       setConsecutiveWarning(copy.selectAtLeastOne);
+      return;
+    }
+    const alreadyEvaluated = Boolean(
+      userProfile.hasCompletedInitialEvaluation ||
+        officialEvaluations.length > 0 ||
+        jumpHistory.length > 0
+    );
+    if (alreadyEvaluated) {
+      await updateProfile({
+        workoutDays: selectedDays,
+        hasCompletedInitialEvaluation: true,
+      });
+      navigate('Dashboard');
       return;
     }
     await updateProfile({ workoutDays: selectedDays });

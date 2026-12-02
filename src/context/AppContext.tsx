@@ -83,7 +83,7 @@ interface AppContextType {
   setSubscribed: (status: boolean) => void;
   startWorkout: (module: WorkoutModule) => void;
   runDailyCheckin: (dailyCMJHeightCm: number) => PrescriptionOutput;
-  reloadUserData: () => Promise<{ profile: UserProfile | null; history: JumpTestResult[] }>;
+  reloadUserData: () => Promise<{ profile: UserProfile | null; history: JumpTestResult[]; evals: OfficialEvaluationRecord[] }>;
   logout: () => Promise<void>;
   seedDemoJumpHistory: () => void;
   language: SupportedLanguage;
@@ -341,7 +341,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setI18nLanguage(newLang);
   };
 
-  const reloadUserData = async (): Promise<{ profile: UserProfile | null; history: JumpTestResult[] }> => {
+  const reloadUserData = async (): Promise<{
+    profile: UserProfile | null;
+    history: JumpTestResult[];
+    evals: OfficialEvaluationRecord[];
+  }> => {
     try {
       const [profile, history, evals, savedAudit] = await Promise.all([
         JumpService.getUserProfile(),
@@ -351,8 +355,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         TrainingSupabaseService.flushPendingSets(),
       ]);
 
+      const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
+      const hasAnyEvaluation = Boolean(
+        profile?.hasCompletedInitialEvaluation || history.length > 0 || evals.length > 0
+      );
+
       if (profile) {
-        setUserProfile(profile);
+        const hydratedProfile: UserProfile = {
+          ...profile,
+          hasCompletedInitialEvaluation: hasAnyEvaluation,
+          initialJumpCm: profile.initialJumpCm || lastEval?.cmjBestCm,
+          currentJumpCm: profile.currentJumpCm || lastEval?.cmjBestCm,
+        };
+        setUserProfile(hydratedProfile);
         setCompletedSessionsCount(profile.completedSessionsCount ?? 0);
         setActiveStrategy(
           AdaptiveStrategyService.resolveEffectiveStrategy(
@@ -361,7 +376,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           )
         );
       } else {
-        setUserProfile(INITIAL_USER_PROFILE);
+        setUserProfile({
+          ...INITIAL_USER_PROFILE,
+          hasCompletedInitialEvaluation: hasAnyEvaluation,
+          initialJumpCm: lastEval?.cmjBestCm,
+          currentJumpCm: lastEval?.cmjBestCm,
+        });
         setCompletedSessionsCount(0);
         setActiveStrategy('opl_standard');
       }
@@ -370,7 +390,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setOfficialEvaluations(evals);
       setLatestAudit(savedAudit);
 
-      const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
       const baseCmj =
         lastEval?.cmjBestCm ||
         profile?.initialJumpCm ||
@@ -405,10 +424,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLatestJumpResult(null);
         setDailyPrescription(null);
       }
-      return { profile, history };
+      return { profile, history, evals };
     } catch (e) {
       console.warn('Erro ao recarregar dados do usuário:', e);
-      return { profile: null, history: [] };
+      return { profile: null, history: [], evals: [] };
     }
   };
 

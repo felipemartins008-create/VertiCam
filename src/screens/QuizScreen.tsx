@@ -345,10 +345,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       const authResult = await AuthService.signIn(emailTrimmed, passTrimmed);
       if (authResult.success) {
         setSubscribed(true);
-        const { profile, history } = await reloadUserData();
+        const { profile, history, evals } = await reloadUserData();
         setLoginLoading(false);
         setIsLoginModalVisible(false);
-        if (!profile?.hasCompletedInitialEvaluation && history.length === 0) {
+        const isCalibrated = Boolean(
+          profile?.hasCompletedInitialEvaluation ||
+            history.length > 0 ||
+            evals.length > 0
+        );
+        if (!isCalibrated) {
           navigate('OnboardingTutorial');
         } else {
           navigate('Dashboard');
