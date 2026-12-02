@@ -593,7 +593,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const showcaseFeatures = React.useMemo(
     () => [
       {
-        image: require('../../assets/showcase-real-1-camera.jpg'),
+        image: require('../../assets/showcase-real-1-camera.png'),
         title: q.step13.showcase[0].title,
         subtitle: q.step13.showcase[0].subtitle,
         isHighlight: false,
