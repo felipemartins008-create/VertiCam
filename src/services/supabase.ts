@@ -78,34 +78,63 @@ export const JumpService = {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          const cloudSnapshot = {
+            fullName: profile.fullName || (profile as any).name || user.user_metadata?.full_name || '',
+            position: profile.position,
+            level: profile.level,
+            goals: profile.goals ?? [],
+            age: profile.age,
+            heightCm: profile.heightCm,
+            weightKg: profile.weightKg,
+            standingReachCm: profile.standingReachCm,
+            legLengthCm: profile.legLengthCm ?? null,
+            workoutDays: profile.workoutDays ?? [],
+            hasCompletedInitialEvaluation: Boolean(profile.hasCompletedInitialEvaluation),
+            nextEvaluationDate: profile.nextEvaluationDate ?? null,
+            availableEquipment: profile.availableEquipment ?? null,
+            calibratedOplKg: profile.calibratedOplKg ?? null,
+            oplByEquipment: profile.oplByEquipment ?? {},
+            initialJumpCm: profile.initialJumpCm ?? null,
+            currentJumpCm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
+            completedSessionsCount: profile.completedSessionsCount ?? 0,
+            lastSessionCompletedAt: profile.lastSessionCompletedAt ?? null,
+            updatedAt: new Date().toISOString(),
+          };
+
           if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
             try {
-              localStorage.setItem(
-                `verticam_meta_${user.id}`,
-                JSON.stringify({
-                  workoutDays: profile.workoutDays,
-                  hasCompletedInitialEvaluation: profile.hasCompletedInitialEvaluation,
-                  nextEvaluationDate: profile.nextEvaluationDate,
-                  legLengthCm: profile.legLengthCm,
-                  availableEquipment: profile.availableEquipment,
-                  calibratedOplKg: profile.calibratedOplKg,
-                  oplByEquipment: profile.oplByEquipment,
-                  completedSessionsCount: profile.completedSessionsCount,
-                  lastSessionCompletedAt: profile.lastSessionCompletedAt,
-                })
-              );
+              localStorage.setItem(`verticam_meta_${user.id}`, JSON.stringify(cloudSnapshot));
             } catch {}
           }
-          await supabase.from('profiles').upsert([{
+
+          // 1. Backup garantido em nuvem no Supabase Auth user_metadata (sobrevive a apagar PWA / trocar de celular)
+          try {
+            await supabase.auth.updateUser({
+              data: {
+                full_name: cloudSnapshot.fullName || undefined,
+                verticam_profile: cloudSnapshot,
+              },
+            });
+          } catch (metaErr) {
+            console.warn('Aviso ao sincronizar user_metadata:', metaErr);
+          }
+
+          // 2. Persistência na tabela public.profiles (SELECT -> UPDATE/INSERT sem depender de UNIQUE(user_id))
+          const validVolleyPositions = new Set(['outside', 'opposite', 'middle', 'setter', 'libero', 'beach']);
+          const safeDbPosition = validVolleyPositions.has(String(profile.position))
+            ? profile.position
+            : 'outside';
+
+          const fullRow: Record<string, any> = {
             user_id: user.id,
             email: user.email,
-            full_name: profile.fullName || (profile as any).name || user.user_metadata?.full_name || '',
-            position: profile.position,
-            training_level: profile.level,
-            pain_points: profile.goals,
-            age: profile.age,
-            height_cm: profile.heightCm,
-            weight_kg: profile.weightKg,
+            full_name: cloudSnapshot.fullName,
+            position: safeDbPosition,
+            training_level: profile.level || 'beginner',
+            pain_points: profile.goals ?? [],
+            age: profile.age ?? null,
+            height_cm: profile.heightCm || null,
+            weight_kg: profile.weightKg || null,
             leg_length_cm: profile.legLengthCm ?? null,
             workout_days: profile.workoutDays ?? [],
             has_completed_initial_evaluation: Boolean(profile.hasCompletedInitialEvaluation),
@@ -114,12 +143,54 @@ export const JumpService = {
               : null,
             calibrated_opl_kg: profile.calibratedOplKg ?? null,
             opl_by_equipment: profile.oplByEquipment ?? {},
-            standing_reach_cm: profile.standingReachCm,
+            standing_reach_cm: profile.standingReachCm || null,
             initial_jump_cm: profile.initialJumpCm ?? null,
             current_record_cm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
             is_subscribed: profile.isSubscribed ?? true,
             updated_at: new Date().toISOString(),
-          }], { onConflict: 'user_id' });
+          };
+
+          const coreRow: Record<string, any> = {
+            user_id: user.id,
+            email: user.email,
+            full_name: cloudSnapshot.fullName,
+            position: safeDbPosition,
+            training_level: profile.level || 'beginner',
+            pain_points: profile.goals ?? [],
+            age: profile.age ?? null,
+            height_cm: profile.heightCm || null,
+            weight_kg: profile.weightKg || null,
+            standing_reach_cm: profile.standingReachCm || null,
+            initial_jump_cm: profile.initialJumpCm ?? null,
+            current_record_cm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
+            is_subscribed: profile.isSubscribed ?? true,
+            updated_at: new Date().toISOString(),
+          };
+
+          const { data: existingRows } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('user_id', user.id)
+            .limit(1);
+
+          const existingId = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0].id : null;
+
+          if (existingId) {
+            const { error: updateErr } = await supabase
+              .from('profiles')
+              .update(fullRow)
+              .eq('id', existingId);
+            if (updateErr) {
+              await supabase.from('profiles').update(coreRow).eq('id', existingId);
+            }
+          } else {
+            const { error: insertErr } = await supabase
+              .from('profiles')
+              .insert([fullRow]);
+            if (insertErr) {
+              await supabase.from('profiles').insert([coreRow]);
+            }
+          }
         }
       } catch (err) {
         console.warn('Erro ao salvar perfil no Supabase:', err);
@@ -132,44 +203,59 @@ export const JumpService = {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
-          let meta: any = {};
+          let localMeta: any = {};
           if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
             try {
               const raw = localStorage.getItem(`verticam_meta_${user.id}`);
-              if (raw) meta = JSON.parse(raw);
+              if (raw) localMeta = JSON.parse(raw);
             } catch {}
           }
+          const cloudMeta: any = user.user_metadata?.verticam_profile || {};
+          const meta: any = { ...cloudMeta, ...localMeta };
 
-          const { data, error } = await supabase
+          const { data: rows, error } = await supabase
             .from('profiles')
             .select('*')
             .eq('user_id', user.id)
-            .maybeSingle();
+            .order('updated_at', { ascending: false })
+            .limit(1);
 
-          if (!error && data) {
+          const data = !error && Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+
+          if (data) {
             const initialJump =
               data.initial_jump_cm != null
                 ? Number(data.initial_jump_cm)
                 : data.baseline_cmj_cm != null
                 ? Number(data.baseline_cmj_cm)
+                : meta.initialJumpCm != null
+                ? Number(meta.initialJumpCm)
                 : undefined;
             const currentJump =
               data.current_record_cm != null
                 ? Number(data.current_record_cm)
                 : data.baseline_cmj_cm != null
                 ? Number(data.baseline_cmj_cm)
+                : meta.currentJumpCm != null
+                ? Number(meta.currentJumpCm)
                 : undefined;
             return {
               id: data.id,
               email: data.email || user.email,
-              fullName: data.full_name || user.user_metadata?.full_name || '',
-              position: data.position || 'outside',
-              level: data.training_level || 'beginner',
-              goals: data.pain_points || [],
-              age: data.age || 24,
-              heightCm: data.height_cm != null ? Number(data.height_cm) : 0,
-              weightKg: data.weight_kg != null ? Number(data.weight_kg) : 0,
-              standingReachCm: data.standing_reach_cm != null ? Number(data.standing_reach_cm) : 0,
+              fullName: data.full_name || meta.fullName || user.user_metadata?.full_name || '',
+              position: data.position || meta.position || 'outside',
+              level: data.training_level || meta.level || 'beginner',
+              goals: (Array.isArray(data.pain_points) && data.pain_points.length > 0 ? data.pain_points : meta.goals) || [],
+              age: data.age || meta.age || 24,
+              heightCm: data.height_cm != null && Number(data.height_cm) > 0
+                ? Number(data.height_cm)
+                : (meta.heightCm ? Number(meta.heightCm) : 0),
+              weightKg: data.weight_kg != null && Number(data.weight_kg) > 0
+                ? Number(data.weight_kg)
+                : (meta.weightKg ? Number(meta.weightKg) : 0),
+              standingReachCm: data.standing_reach_cm != null && Number(data.standing_reach_cm) > 0
+                ? Number(data.standing_reach_cm)
+                : (meta.standingReachCm ? Number(meta.standingReachCm) : 0),
               initialJumpCm: initialJump,
               currentJumpCm: currentJump,
               isSubscribed: data.is_subscribed ?? true,
@@ -197,14 +283,16 @@ export const JumpService = {
 
           return {
             email: user.email,
-            fullName: user.user_metadata?.full_name || '',
-            position: 'outside',
-            level: 'beginner',
-            goals: [],
-            age: 24,
-            heightCm: 0,
-            weightKg: 0,
-            standingReachCm: 0,
+            fullName: meta.fullName || user.user_metadata?.full_name || '',
+            position: meta.position || 'outside',
+            level: meta.level || 'beginner',
+            goals: meta.goals || [],
+            age: meta.age || 24,
+            heightCm: meta.heightCm ? Number(meta.heightCm) : 0,
+            weightKg: meta.weightKg ? Number(meta.weightKg) : 0,
+            standingReachCm: meta.standingReachCm ? Number(meta.standingReachCm) : 0,
+            initialJumpCm: meta.initialJumpCm != null ? Number(meta.initialJumpCm) : undefined,
+            currentJumpCm: meta.currentJumpCm != null ? Number(meta.currentJumpCm) : undefined,
             isSubscribed: true,
             workoutDays: meta.workoutDays,
             hasCompletedInitialEvaluation: Boolean(meta.hasCompletedInitialEvaluation),
@@ -212,6 +300,9 @@ export const JumpService = {
             legLengthCm: meta.legLengthCm,
             availableEquipment: meta.availableEquipment,
             calibratedOplKg: meta.calibratedOplKg,
+            oplByEquipment: meta.oplByEquipment,
+            completedSessionsCount: meta.completedSessionsCount || 0,
+            lastSessionCompletedAt: meta.lastSessionCompletedAt || null,
           };
         }
       } catch (err) {
