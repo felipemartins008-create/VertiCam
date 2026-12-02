@@ -3393,9 +3393,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   scrollContainerMobile: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 24,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 28,
   },
   stepContainer: {
     width: '100%',
@@ -3612,9 +3612,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
     width: '100%',
-    maxWidth: 390,
+    maxWidth: 440,
   },
 
   // ── CARD COM FOTO 1:1 & BARRA TÉCNICA PADRONIZADA ──
@@ -3637,10 +3637,10 @@ const styles = StyleSheet.create({
     width: Media.photoCardWidthDesktop,
   },
   betterMeCardMobile: {
-    width: '48.2%',
-    maxWidth: 180,
-    padding: 6,
-    gap: 6,
+    width: '48%',
+    maxWidth: 214,
+    padding: 8,
+    gap: 8,
     borderRadius: Radii.lg,
   },
   betterMeCardSelected: {
@@ -3676,7 +3676,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   cardBottomPillMobile: {
-    height: 44,
+    height: 48,
     borderRadius: Radii.sm,
     paddingHorizontal: 8,
   },

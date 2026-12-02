@@ -28,14 +28,14 @@ export const Fonts = {
  * Escala Oficial VertiCam — Tipografia (8 níveis)
  */
 export const TypeScale = {
-  heroMetric: { fontSize: 36, lineHeight: 40 },
-  h1Desktop: { fontSize: 28, lineHeight: 34 },
-  h1Mobile: { fontSize: 22, lineHeight: 28 },
-  h2: { fontSize: 18, lineHeight: 24 },
-  bodyLg: { fontSize: 15, lineHeight: 21 },
-  body: { fontSize: 14, lineHeight: 20 },
-  caption: { fontSize: 12, lineHeight: 17 },
-  micro: { fontSize: 10, lineHeight: 14 },
+  heroMetric: { fontSize: 42, lineHeight: 46 },
+  h1Desktop: { fontSize: 30, lineHeight: 36 },
+  h1Mobile: { fontSize: 26, lineHeight: 32 },
+  h2: { fontSize: 20, lineHeight: 26 },
+  bodyLg: { fontSize: 16, lineHeight: 23 },
+  body: { fontSize: 15, lineHeight: 22 },
+  caption: { fontSize: 13, lineHeight: 18 },
+  micro: { fontSize: 11, lineHeight: 15 },
 } as const;
 
 /**
@@ -53,33 +53,33 @@ export const Radii = {
  * Escala Oficial VertiCam — Botões (Padrão Técnico)
  */
 export const Buttons = {
-  primaryHeight: 54,
+  primaryHeight: 58,
   primaryRadius: Radii.md,
-  primaryMaxWidth: 360,
-  primaryFontSize: TypeScale.bodyLg.fontSize, // 15px Space Grotesk Bold
-  compactHeight: 36,
-  compactHeightMobile: 32,
+  primaryMaxWidth: 440,
+  primaryFontSize: TypeScale.bodyLg.fontSize, // 16px Space Grotesk Bold
+  compactHeight: 40,
+  compactHeightMobile: 38,
   compactRadius: Radii.sm,
-  iconSize: 34,
-  iconSizeMobile: 32,
-  stepperSize: 44,
+  iconSize: 38,
+  iconSizeMobile: 38,
+  stepperSize: 50,
 } as const;
 
 /**
  * Escala Oficial VertiCam — Imagens & Mídia do Quiz
  */
 export const Media = {
-  heroSquareMaxDesktop: 360,
-  heroSquareMaxMobile: 310,
-  photoCardWidthDesktop: 216,
+  heroSquareMaxDesktop: 390,
+  heroSquareMaxMobile: 400,
+  photoCardWidthDesktop: 220,
   photoCardPhotoAspect: 1,       // 600x600 assets (1:1 sem corte)
   comparisonAspect: 16 / 9,      // 1376x768 assets (16:9 sem corte)
-  phoneShowcaseDesktop: { width: 260, height: 520 },
-  phoneShowcaseMobile: { width: 210, height: 420 },
-  mockupDesktop: { width: 140, height: 280 },
-  mockupDesktopHighlight: { width: 148, height: 296 },
-  mockupMobile: { width: 136, height: 272 },
-  mockupMobileHighlight: { width: 144, height: 288 },
+  phoneShowcaseDesktop: { width: 270, height: 540 },
+  phoneShowcaseMobile: { width: 256, height: 512 },
+  mockupDesktop: { width: 150, height: 300 },
+  mockupDesktopHighlight: { width: 160, height: 320 },
+  mockupMobile: { width: 168, height: 336 },
+  mockupMobileHighlight: { width: 184, height: 368 },
 } as const;
 
 export const Colors = {
