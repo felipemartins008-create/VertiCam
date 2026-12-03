@@ -675,8 +675,6 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
               {/* ── COLONNA DESTRA: PAGAMENTO STRIPE SEAMLESS (#FFFFFF) ── */}
               <View style={styles.rightPaymentColumnDesktop}>
                 {renderPaymentHeader()}
-                {renderPaymentTabs()}
-                {renderCardBadges()}
 
                 <ScrollView
                   style={styles.paymentScroll}
@@ -700,7 +698,6 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
               {/* ── BOTTOM: SEAMLESS STRIPE PAYMENT (#FFFFFF) ── */}
               <View style={styles.rightPaymentColumnMobile}>
-                {renderPaymentTabs()}
                 <View style={styles.paymentBodyMobile}>
                   {renderPaymentBody()}
                 </View>

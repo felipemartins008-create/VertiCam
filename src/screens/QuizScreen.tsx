@@ -2442,8 +2442,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <Text style={styles.securityBadgeText}>{q.step13.sslLabel}</Text>
                 </View>
                 <Text style={styles.securityBrandBadge}>VISA</Text>
-                <Text style={styles.securityBrandBadge}>Mastercard ID Check</Text>
-                <Text style={[styles.securityBrandBadge, { color: '#38BDF8', borderColor: 'rgba(56, 189, 248, 0.4)' }]}>PayPal</Text>
+                <Text style={styles.securityBrandBadge}>Mastercard</Text>
+                <Text style={styles.securityBrandBadge}>Apple Pay</Text>
+                <Text style={styles.securityBrandBadge}>Google Pay</Text>
                 <Text style={styles.securityBrandBadge}>PCI DSS</Text>
               </View>
             </View>
