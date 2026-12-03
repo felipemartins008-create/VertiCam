@@ -344,13 +344,18 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
 
   const renderSummaryContentMobile = () => (
     <View style={styles.mobileSummaryContainer}>
-      {/* 1. Header Bar: Brand on Left, Sleek Integrated Close Button on Right */}
+      {/* iOS Sheet Grabber Handle */}
+      <View style={styles.appleGrabberRow}>
+        <View style={styles.appleGrabberPill} />
+      </View>
+
+      {/* 1. Apple Clean Top Bar: Lock + VertiCam Pro on Left, Soft Circular Close on Right */}
       <View style={styles.mobileTopBar}>
         <View style={styles.mobileBrandWrap}>
-          <VertiCamLogo variant="wordmark" size="xs" />
-          <View style={styles.mobileProBadge}>
-            <Text style={styles.mobileProText}>PRO</Text>
+          <View style={styles.appleLockCircle}>
+            <Lock size={12} color="#1D1D1F" strokeWidth={2.4} />
           </View>
+          <Text style={styles.mobileBrandTitle}>VertiCam Pro</Text>
         </View>
 
         <TouchableOpacity
@@ -359,18 +364,17 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
           activeOpacity={0.75}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <X size={15} color="#A1A1AA" strokeWidth={2.5} />
+          <X size={15} color="#6E6E73" strokeWidth={2.5} />
         </TouchableOpacity>
       </View>
 
-      {/* 2. Sleek Plan Card with clean typography & breathing room */}
+      {/* 2. Apple Soft Gray Order Summary Card (#F5F5F7) */}
       <View style={styles.mobilePlanHeroCard}>
         <View style={styles.mobilePlanHeroLeft}>
           <View style={styles.mobilePlanTitleRow}>
             <Text style={styles.mobilePlanTitle}>{planInfo.title}</Text>
             {planInfo.savings && (
               <View style={styles.mobileSavingsPill}>
-                <Sparkles size={9} color="#E61E2A" strokeWidth={2.5} />
                 <Text style={styles.mobileSavingsPillText}>{planInfo.savings}</Text>
               </View>
             )}
@@ -384,20 +388,20 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         </View>
       </View>
 
-      {/* 3. Subtle unified trust strip (Kinetic Crimson & neutral slate) */}
+      {/* 3. Subtle Apple Trust Strip */}
       <View style={styles.mobileTrustLine}>
         <View style={styles.mobileTrustItem}>
-          <Lock size={10} color="#E61E2A" strokeWidth={2.5} />
+          <Lock size={10} color="#34C759" strokeWidth={2.4} />
           <Text style={styles.mobileTrustText}>SSL 256-Bit</Text>
         </View>
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
-          <RotateCcw size={10} color="#E61E2A" strokeWidth={2.5} />
+          <RotateCcw size={10} color="#34C759" strokeWidth={2.4} />
           <Text style={styles.mobileTrustText}>{c.mobileTrustGuarantee}</Text>
         </View>
         <Text style={styles.mobileTrustDot}>•</Text>
         <View style={styles.mobileTrustItem}>
-          <ShieldCheck size={10} color="#E61E2A" strokeWidth={2.5} />
+          <ShieldCheck size={10} color="#34C759" strokeWidth={2.4} />
           <Text style={styles.mobileTrustText}>{c.mobileTrustStripe}</Text>
         </View>
       </View>
@@ -691,14 +695,12 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
               keyboardShouldPersistTaps="handled"
               bounces={true}
             >
-              {/* ── TOP: RIEPILOGO ORDINE COMPATTO & MINIMALISTA (DARK) ── */}
+              {/* ── TOP: APPLE SHEET CLEAN SUMMARY (#FFFFFF / #F5F5F7) ── */}
               {renderSummaryContentMobile()}
 
-              {/* ── BOTTOM: PAGAMENTO SICURO & METODI (WHITE) ── */}
+              {/* ── BOTTOM: SEAMLESS STRIPE PAYMENT (#FFFFFF) ── */}
               <View style={styles.rightPaymentColumnMobile}>
-                {renderPaymentHeader()}
                 {renderPaymentTabs()}
-                {renderCardBadges()}
                 <View style={styles.paymentBodyMobile}>
                   {renderPaymentBody()}
                 </View>
@@ -736,10 +738,11 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   modalCardMobile: {
-    maxHeight: '92%',
+    maxHeight: '94%',
     width: '100%',
     maxWidth: 440,
-    borderRadius: 18,
+    borderRadius: 26,
+    backgroundColor: '#FFFFFF',
   },
   modalCardDesktop: {
     minHeight: 640,
@@ -782,14 +785,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
 
-  // ── COLONNA SINISTRA MOBILE MINIMAL (VertiCam Preto Carbono + Carmesim Cinético) ──
+  // ── APPLE SHEET MOBILE SUMMARY (#FFFFFF + #F5F5F7) ──
+  appleGrabberRow: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  appleGrabberPill: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D2D2D7',
+  },
+  appleLockCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F2F2F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   mobileSummaryContainer: {
-    backgroundColor: '#0A0A0B',
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 18,
+    paddingTop: 0,
+    paddingBottom: 12,
   },
   mobileTopBar: {
     flexDirection: 'row',
@@ -806,45 +826,41 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.display,
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#1D1D1F',
     letterSpacing: -0.4,
   },
   mobileProBadge: {
-    backgroundColor: 'rgba(230, 30, 42, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.4)',
+    backgroundColor: '#F2F2F7',
     paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   mobileProText: {
     fontFamily: Fonts.mono,
-    color: '#E61E2A',
+    color: '#1D1D1F',
     fontSize: 9.5,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   mobileCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#18181B',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F2F2F7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   mobilePlanHeroCard: {
-    backgroundColor: '#18181B',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: '#F5F5F7',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(0, 0, 0, 0.05)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 10,
     marginBottom: 10,
   },
   mobilePlanHeroLeft: {
@@ -859,30 +875,28 @@ const styles = StyleSheet.create({
   },
   mobilePlanTitle: {
     fontFamily: Fonts.display,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#1D1D1F',
+    letterSpacing: -0.2,
   },
   mobileSavingsPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(230, 30, 42, 0.16)',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.35)',
+    backgroundColor: '#E8F7EE',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 99,
   },
   mobileSavingsPillText: {
-    fontFamily: Fonts.mono,
-    color: '#E61E2A',
-    fontSize: 9.5,
+    fontFamily: Fonts.body,
+    color: '#0A7F42',
+    fontSize: 10.5,
     fontWeight: '700',
   },
   mobilePlanCadence: {
-    fontSize: 11,
-    color: '#A1A1AA',
+    fontSize: 12,
+    color: '#6E6E73',
   },
   mobilePriceColumn: {
     alignItems: 'flex-end',
@@ -891,14 +905,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.display,
     fontSize: 20,
     fontWeight: '700',
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    color: '#1D1D1F',
+    letterSpacing: -0.5,
   },
   mobilePriceCadence: {
-    fontFamily: Fonts.mono,
-    fontSize: 10,
-    color: '#71717A',
-    fontWeight: '600',
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: '#86868B',
+    fontWeight: '500',
   },
   mobileTrustLine: {
     flexDirection: 'row',
@@ -913,14 +927,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   mobileTrustText: {
-    fontFamily: Fonts.mono,
-    fontSize: 10.5,
-    color: '#A1A1AA',
+    fontFamily: Fonts.body,
+    fontSize: 11,
+    color: '#6E6E73',
     fontWeight: '600',
   },
   mobileTrustDot: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.2)',
+    color: '#D2D2D7',
   },
 
   // ── COLONNA SINISTRA DESKTOP (VertiCam Preto Carbono Authority) ──
@@ -1267,68 +1281,70 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 
-  // Tabs di selezione Metodo di Pagamento
+  // Apple iOS Segmented Control for Payment Method Selection
   paymentMethodTabsRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 28,
-    paddingBottom: 14,
+    gap: 4,
+    marginHorizontal: 28,
+    marginBottom: 14,
+    padding: 3,
+    borderRadius: 12,
+    backgroundColor: '#F2F2F7',
   },
   paymentMethodTabsRowMobile: {
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 6,
+    marginHorizontal: 18,
+    marginBottom: 10,
+    padding: 3,
+    borderRadius: 12,
+    backgroundColor: '#F2F2F7',
+    gap: 4,
   },
   paymentMethodTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    gap: 7,
+    height: 40,
+    borderRadius: 9,
+    backgroundColor: 'transparent',
   },
   paymentMethodTabMobile: {
-    height: 38,
-    borderRadius: 10,
+    height: 36,
+    borderRadius: 9,
     gap: 6,
   },
   paymentMethodTabActive: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#0A0A0B',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
     elevation: 2,
   },
   paymentMethodTabActivePaypal: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#0079C1',
-    shadowColor: '#0079C1',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
     elevation: 2,
   },
   paymentMethodTabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6E6E73',
   },
   paymentMethodTabTextMobile: {
-    fontSize: 11.5,
+    fontSize: 12.5,
   },
   paymentMethodTabTextActive: {
-    color: '#0A0A0B',
-    fontWeight: '800',
+    color: '#1D1D1F',
+    fontWeight: '700',
   },
   paymentMethodTabTextActivePaypal: {
     color: '#003087',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   paypalTabLogoIcon: {
     flexDirection: 'row',
