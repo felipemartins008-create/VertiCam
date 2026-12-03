@@ -577,7 +577,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         beforeJump: 32,
         gain: targetGainCm > 0 ? targetGainCm : 15,
         afterJump: 32 + (targetGainCm > 0 ? targetGainCm : 15),
-        image: require('../../assets/proof-jump-female.png'),
+        image: require('../../assets/proof-jump-female.webp'),
       }
     : {
         name: q.step5.maleAthleteName,
@@ -585,7 +585,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         beforeJump: 31,
         gain: targetGainCm > 0 ? targetGainCm : 15,
         afterJump: 31 + (targetGainCm > 0 ? targetGainCm : 15),
-        image: require('../../assets/proof-jump-male.png'),
+        image: require('../../assets/proof-jump-male.webp'),
       };
 
   // Data obiettivo calcolata dinamicamente
@@ -766,6 +766,68 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   // Dispara ViewContent ao iniciar o quiz (Step 1) e ao entrar na página de oferta (Step 13)
   const trackedQuizStartRef = useRef(false);
   const trackedOfferViewRef = useRef(false);
+
+  // Pré-carregamento inteligente em background: baixa as fotos dos próximos steps enquanto o usuário lê o atual (0ms na troca!)
+  const prefetchedUrisRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const prefetchAssets = (modules: any[]) => {
+      modules.forEach((mod) => {
+        try {
+          const resolved = typeof mod === 'string' ? mod : Image.resolveAssetSource?.(mod)?.uri || mod?.uri || mod?.default;
+          if (typeof resolved === 'string' && resolved && !prefetchedUrisRef.current.has(resolved)) {
+            prefetchedUrisRef.current.add(resolved);
+            const img = new (window as any).Image();
+            img.decoding = 'async';
+            img.src = resolved;
+          }
+        } catch {}
+      });
+    };
+
+    const delayMs = currentStep === 0 ? 350 : 50;
+    const timer = setTimeout(() => {
+      if (currentStep === 0) {
+        prefetchAssets([
+          require('../../assets/proof-jump-female.webp'),
+          require('../../assets/proof-jump-male.webp'),
+          require('../../assets/age-18-29.webp'),
+          require('../../assets/age-30-39.webp'),
+          require('../../assets/male-18-29.webp'),
+          require('../../assets/male-30-39.webp'),
+        ]);
+      } else if (currentStep === 1 || currentStep === 2) {
+        prefetchAssets(
+          isBasketball
+            ? [
+                require('../../assets/bball-pos-pg.webp'),
+                require('../../assets/bball-pos-sg.webp'),
+                require('../../assets/bball-pos-sf.webp'),
+                require('../../assets/bball-pos-pf.webp'),
+                require('../../assets/bball-pos-c.webp'),
+                require('../../assets/bball-pos-3x3.webp'),
+              ]
+            : [
+                require('../../assets/pos-schiacciatore.webp'),
+                require('../../assets/pos-opposto.webp'),
+                require('../../assets/pos-centrale.webp'),
+                require('../../assets/pos-palleggiatore.webp'),
+                require('../../assets/pos-libero.webp'),
+                require('../../assets/pos-beach.webp'),
+              ]
+        );
+      } else if (currentStep >= 3 && currentStep < 13) {
+        prefetchAssets([
+          require('../../assets/phone-jump-camera.webp'),
+          require('../../assets/athlete-jump-transparent.webp'),
+          ...getShowcasePhoneImages(language),
+        ]);
+      }
+    }, delayMs);
+
+    return () => clearTimeout(timer);
+  }, [currentStep, isBasketball, language]);
   useEffect(() => {
     const sportTag = isBasketball ? 'basketball' : 'volleyball';
     if (currentStep === 1 && !trackedQuizStartRef.current) {
@@ -1550,7 +1612,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       ]}
                     >
                       <Image
-                        source={require('../../assets/athlete-jump-transparent.png')}
+                        source={require('../../assets/athlete-jump-transparent.webp')}
                         style={styles.athleteFigureImage}
                         resizeMode="contain"
                       />
@@ -2256,8 +2318,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <Image
                   source={
                     gender === 'female'
-                      ? require('../../assets/proof-jump-female.png')
-                      : require('../../assets/proof-jump-male.png')
+                      ? require('../../assets/proof-jump-female.webp')
+                      : require('../../assets/proof-jump-male.webp')
                   }
                   style={styles.offerAthleteImage}
                   resizeMode="cover"
