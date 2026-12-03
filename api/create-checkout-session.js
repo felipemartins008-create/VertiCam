@@ -3,16 +3,10 @@ const https = require('https');
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY;
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
 
-const PRICES_EUR = {
-  '1_month': 'price_1UTol4GS4W9CZHGineHZpAN2',
-  '3_months': 'price_1UTol5GS4W9CZHGiNLpulrOw',
-  '6_months': 'price_1UTol6GS4W9CZHGiPfsbJceK'
-};
-
-const PRODUCTS = {
-  '1_month': { id: 'prod_VUoNiDMn2Tvads', intervalCount: 1 },
-  '3_months': { id: 'prod_VUoNNVxxJTlPf5', intervalCount: 3 },
-  '6_months': { id: 'prod_VUoNBAsJB2KNpc', intervalCount: 6 }
+const PLANS = {
+  '1_month': { name: 'VertiCam Pro — 1 Month', intervalCount: 1 },
+  '3_months': { name: 'VertiCam Pro — 3 Months', intervalCount: 3 },
+  '6_months': { name: 'VertiCam Pro — 6 Months', intervalCount: 6 }
 };
 
 // Tabela espelhada de preços PPP por moeda (sincronizada com src/config/pricing.ts)
@@ -71,8 +65,12 @@ module.exports = async (req, res) => {
   }
 
   try {
+    if (!STRIPE_SECRET_KEY) {
+      return res.status(500).json({ error: 'STRIPE_SECRET_KEY is not configured' });
+    }
+
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const planId = PRODUCTS[body.planId] ? body.planId : '3_months';
+    const planId = PLANS[body.planId] ? body.planId : '3_months';
     const email = body.email || undefined;
     const uiMode = body.uiMode || 'embedded_page';
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
@@ -80,7 +78,7 @@ module.exports = async (req, res) => {
     const currencyKey = resolveCurrencyByCountry(ipCountry, langCode);
     const region = CURRENCY_PRICING[currencyKey] || CURRENCY_PRICING.usd;
     const stripeLocale = LANG_TO_LOCALE[langCode] || 'en';
-    const product = PRODUCTS[planId];
+    const plan = PLANS[planId];
 
     const origin = req.headers.origin || 'https://verticam.vercel.app';
     const returnUrl = `${origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`;
@@ -89,22 +87,17 @@ module.exports = async (req, res) => {
       `ui_mode=${encodeURIComponent(uiMode)}`,
       `mode=subscription`,
       `line_items[0][quantity]=1`,
+      `line_items[0][price_data][currency]=${encodeURIComponent(region.currency)}`,
+      `line_items[0][price_data][product_data][name]=${encodeURIComponent(plan.name)}`,
+      `line_items[0][price_data][unit_amount]=${encodeURIComponent(region.amounts[planId])}`,
+      `line_items[0][price_data][recurring][interval]=month`,
+      `line_items[0][price_data][recurring][interval_count]=${encodeURIComponent(plan.intervalCount)}`,
       `allow_promotion_codes=true`,
       `locale=${encodeURIComponent(stripeLocale)}`,
       `metadata[plan_id]=${encodeURIComponent(planId)}`,
       `metadata[country]=${encodeURIComponent(ipCountry || 'XX')}`,
       `subscription_data[metadata][plan_id]=${encodeURIComponent(planId)}`
     ];
-
-    if (region.currency === 'eur' && PRICES_EUR[planId]) {
-      params.push(`line_items[0][price]=${encodeURIComponent(PRICES_EUR[planId])}`);
-    } else {
-      params.push(`line_items[0][price_data][currency]=${encodeURIComponent(region.currency)}`);
-      params.push(`line_items[0][price_data][product]=${encodeURIComponent(product.id)}`);
-      params.push(`line_items[0][price_data][unit_amount]=${encodeURIComponent(region.amounts[planId])}`);
-      params.push(`line_items[0][price_data][recurring][interval]=month`);
-      params.push(`line_items[0][price_data][recurring][interval_count]=${encodeURIComponent(product.intervalCount)}`);
-    }
 
     if (uiMode === 'embedded_page') {
       params.push(`return_url=${encodeURIComponent(returnUrl)}`);

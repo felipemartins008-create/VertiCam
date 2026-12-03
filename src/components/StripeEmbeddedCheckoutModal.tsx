@@ -164,12 +164,21 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
     };
   }, [visible, planId, userEmail, language]);
 
-  const handleFallbackDirectCheckout = () => {
-    const url = getStripeCheckoutUrl(planId, userEmail);
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.location.href = url;
-    } else {
-      Linking.openURL(url);
+  const handleFallbackDirectCheckout = async () => {
+    try {
+      setLoading(true);
+      const session = await createEmbeddedCheckoutSession(planId, userEmail, 'hosted', language);
+      if (session?.url) {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.location.href = session.url;
+        } else {
+          Linking.openURL(session.url);
+        }
+        return;
+      }
+      setLoading(false);
+    } catch {
+      setLoading(false);
     }
   };
 
@@ -186,17 +195,11 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
         } else {
           Linking.openURL(session.url);
         }
-      } else {
-        const fallbackUrl = getStripeCheckoutUrl(planId, userEmail);
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-          window.location.href = fallbackUrl;
-        } else {
-          Linking.openURL(fallbackUrl);
-        }
+        return;
       }
-    } catch (e) {
       setPaypalLoading(false);
-      handleFallbackDirectCheckout();
+    } catch {
+      setPaypalLoading(false);
     }
   };
 
