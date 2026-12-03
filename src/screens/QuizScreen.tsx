@@ -1190,7 +1190,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <Image
                 source={
                   isBasketball
-                    ? require('../../assets/bball-proof-jump.jpg')
+                    ? require('../../assets/bball-proof-jump.webp')
                     : require('../../assets/proof-jump.webp')
                 }
                 style={styles.proofImage}
@@ -1300,32 +1300,32 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     {
                       id: 'setter',
                       pillTitle: q.step3.positions.setter,
-                      imageSource: require('../../assets/bball-pos-pg.jpg'),
+                      imageSource: require('../../assets/bball-pos-pg.webp'),
                     },
                     {
                       id: 'libero',
                       pillTitle: q.step3.positions.libero,
-                      imageSource: require('../../assets/bball-pos-sg.jpg'),
+                      imageSource: require('../../assets/bball-pos-sg.webp'),
                     },
                     {
                       id: 'outside',
                       pillTitle: q.step3.positions.outside,
-                      imageSource: require('../../assets/bball-pos-sf.jpg'),
+                      imageSource: require('../../assets/bball-pos-sf.webp'),
                     },
                     {
                       id: 'opposite',
                       pillTitle: q.step3.positions.opposite,
-                      imageSource: require('../../assets/bball-pos-pf.jpg'),
+                      imageSource: require('../../assets/bball-pos-pf.webp'),
                     },
                     {
                       id: 'middle',
                       pillTitle: q.step3.positions.middle,
-                      imageSource: require('../../assets/bball-pos-c.jpg'),
+                      imageSource: require('../../assets/bball-pos-c.webp'),
                     },
                     {
                       id: 'beach',
                       pillTitle: q.step3.positions.beach,
-                      imageSource: require('../../assets/bball-pos-3x3.jpg'),
+                      imageSource: require('../../assets/bball-pos-3x3.webp'),
                     },
                   ]
                 : [
@@ -1817,7 +1817,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 {/* Immagine del cellulare che mostra la persona che salta */}
                 <Image
-                  source={require('../../assets/phone-jump-camera.png')}
+                  source={require('../../assets/phone-jump-camera.webp')}
                   style={[styles.solutionPhoneImage, !isDesktop && styles.solutionPhoneImageMobile]}
                   resizeMode="contain"
                 />

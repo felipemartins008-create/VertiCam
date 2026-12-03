@@ -59,6 +59,8 @@ const preloadTags = [
   '    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />',
   '    <link rel="preconnect" href="https://fonts.googleapis.com" />',
   '    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
+  '    <link rel="dns-prefetch" href="https://connect.facebook.net" />',
+  '    <link rel="dns-prefetch" href="https://js.stripe.com" />',
   '    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" />',
   '    <style>html, body, #root { background-color: #0A0A0B !important; color: #FFFFFF; touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior-x: none; } :where(html, body, #root, [dir="auto"]) { font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; } input, textarea, select { font-size: 16px !important; }</style>',
   `    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${process.env.EXPO_PUBLIC_META_PIXEL_ID || '1452797156487544'}&ev=PageView&noscript=1" /></noscript>`,

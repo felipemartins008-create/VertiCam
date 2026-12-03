@@ -106,7 +106,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [latestJumpResult, setLatestJumpResult] = useState<JumpTestResult | null>(null);
   const [activeWorkoutModule, setActiveWorkoutModule] = useState<WorkoutModule | null>(null);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
-  const [isInitialDataReady, setIsInitialDataReady] = useState<boolean>(false);
+  const [isInitialDataReady, setIsInitialDataReady] = useState<boolean>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+    try {
+      // Visitante frio de anúncio (sem token Supabase salvo) abre o Quiz instantaneamente em 0ms sem spinner!
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+          return false;
+        }
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  });
   const [language, setLanguageState] = useState<SupportedLanguage>(getLanguage());
   const [countryCode, setCountryCode] = useState<string | null>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
