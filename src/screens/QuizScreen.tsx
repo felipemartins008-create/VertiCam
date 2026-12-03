@@ -18,6 +18,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { getStripeCheckoutUrl } from '../config/stripe';
 import { getPricingForRegion } from '../config/pricing';
+import { getShowcasePhoneImages } from '../config/showcaseAssets';
 import { applyBasketballQuizCopy, detectSportFromUrl } from '../locales/basketballQuizOverrides';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
@@ -591,41 +592,41 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const projectedTargetDate = timelineData.dateFormatted;
 
   // 5 Telefoni Mockup Showcase (Cosa include il tuo piano - Stile VertiCam)
-  const showcaseFeatures = React.useMemo(
-    () => [
+  const showcaseFeatures = React.useMemo(() => {
+    const imgs = getShowcasePhoneImages(language);
+    return [
       {
-        image: require('../../assets/showcase-real-1-camera.png'),
+        image: imgs[0],
         title: q.step13.showcase[0].title,
         subtitle: q.step13.showcase[0].subtitle,
         isHighlight: false,
       },
       {
-        image: require('../../assets/showcase-real-2-home.png'),
+        image: imgs[1],
         title: q.step13.showcase[1].title,
         subtitle: q.step13.showcase[1].subtitle,
         isHighlight: true,
       },
       {
-        image: require('../../assets/showcase-real-3-eval.png'),
+        image: imgs[2],
         title: q.step13.showcase[2].title,
         subtitle: q.step13.showcase[2].subtitle,
         isHighlight: false,
       },
       {
-        image: require('../../assets/showcase-real-4-activation.png'),
+        image: imgs[3],
         title: q.step13.showcase[3].title,
         subtitle: q.step13.showcase[3].subtitle,
         isHighlight: false,
       },
       {
-        image: require('../../assets/showcase-real-5-tendon.png'),
+        image: imgs[4],
         title: q.step13.showcase[4].title,
         subtitle: q.step13.showcase[4].subtitle,
         isHighlight: false,
       },
-    ],
-    [language]
-  );
+    ];
+  }, [language]);
 
   // Triplicar lista para efeito infinito contínuo e suave (looping) no mobile
   const loopedShowcaseFeatures = React.useMemo(() => {
