@@ -27,6 +27,7 @@ import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
 import { ConsentBanner } from './src/components/ConsentBanner';
+import { PasswordRecoveryModal } from './src/components/PasswordRecoveryModal';
 import { LegalDocumentView } from './src/components/LegalDocumentModal';
 import { detectLegalDocFromUrl, LegalDocTab } from './src/locales/legalTranslations';
 import { Colors, Fonts } from './src/theme/colors';
@@ -45,6 +46,16 @@ const SIDEBAR_SCREENS = [
   'JumpResult',
   'Paywall',
 ];
+
+// Telas antigas de protótipo que não devem mais ser usadas
+const LEGACY_SCREENS = new Set<string>([
+  'DailyCheckin',
+  'CameraIntro',
+  'JumpInstruction',
+  'JumpCamera',
+  'JumpResult',
+  'WorkoutPlayer',
+]);
 
 // Telas que só assinantes ativos podem abrir (o funil gratuito — Quiz, teste de salto,
 // checkout e login — continua aberto).
@@ -210,6 +221,12 @@ const RootNavigator: React.FC = () => {
       if (!isSubscribed) {
         return isAuthenticated ? <PaywallScreen /> : <ActivateAccountScreen />;
       }
+    }
+
+    // Telas antigas/de protótipo (medição simulada de 62/67 cm, check-in com carga 0 kg por falta
+    // de 1RM, fluxo que mandava assinante para o Paywall). Saíram do menu e redirecionam para o app.
+    if (LEGACY_SCREENS.has(currentScreen)) {
+      return <DashboardScreen />;
     }
 
     switch (currentScreen) {
@@ -596,6 +613,7 @@ export default function App() {
         <View style={{ flex: 1, backgroundColor: Colors.background }}>
           <RootNavigator />
           <ConsentBanner />
+          <PasswordRecoveryModal />
         </View>
       </AppProvider>
     </ErrorBoundary>

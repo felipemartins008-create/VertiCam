@@ -60,63 +60,252 @@ export function getLocalDateIso(d: Date = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-function enqueueOfflineSet(payload: LoggedSetPayload) {
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+const PENDING_SESSIONS_KEY = 'verticam_pending_sessions_v1';
+const PENDING_COMPLETIONS_KEY = 'verticam_pending_session_completions_v1';
+const PENDING_EVALS_KEY = 'verticam_pending_evals_v1';
+const MAX_SYNC_ATTEMPTS = 8;
+
+type Queued<T> = T & { attempts?: number };
+
+function hasStorage(): boolean {
+  return typeof window !== 'undefined' && typeof localStorage !== 'undefined';
+}
+
+function readQueue<T>(key: string): Queued<T>[] {
+  if (!hasStorage()) return [];
   try {
-    const queue: LoggedSetPayload[] = JSON.parse(localStorage.getItem(PENDING_SETS_KEY) || '[]');
-    queue.push(payload);
-    localStorage.setItem(PENDING_SETS_KEY, JSON.stringify(queue.slice(-40)));
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue<T>(key: string, items: Queued<T>[]): void {
+  if (!hasStorage()) return;
+  try {
+    if (items.length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(items.slice(-60)));
   } catch {}
 }
 
-export const TrainingSupabaseService = {
-  async flushPendingSets(): Promise<void> {
-    if (!isSupabaseConfigured || typeof window === 'undefined' || typeof localStorage === 'undefined') return;
-    try {
-      const raw = localStorage.getItem(PENDING_SETS_KEY);
-      if (!raw) return;
-      const queue: LoggedSetPayload[] = JSON.parse(raw);
-      if (!Array.isArray(queue) || queue.length === 0) return;
+function pushQueue<T>(key: string, item: Queued<T>): void {
+  writeQueue(key, [...readQueue<T>(key), item]);
+}
 
+/** UUID gerado no aparelho: permite gravar a sessão depois (offline) mantendo o vínculo das séries. */
+function makeUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') {
+    return (crypto as any).randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+/**
+ * Erro que nunca vai passar se tentarmos de novo (regra do banco, permissão, dado inválido).
+ * Esses itens saem da fila em vez de ficarem sendo reenviados para sempre.
+ */
+function isPermanentDbError(error: any): boolean {
+  const code = String(error?.code || '');
+  return /^(23|22|42)/.test(code) || code === 'PGRST204';
+}
+
+/** Mantém o item na fila só se o erro for temporário e ainda houver tentativas. */
+function keepForRetry<T>(item: Queued<T>, error: any): Queued<T> | null {
+  if (isPermanentDbError(error)) {
+    console.warn('[sync] item descartado (erro permanente):', error?.code, error?.message);
+    return null;
+  }
+  const attempts = (item.attempts || 0) + 1;
+  return attempts >= MAX_SYNC_ATTEMPTS ? null : { ...item, attempts };
+}
+
+function enqueueOfflineSet(payload: LoggedSetPayload) {
+  pushQueue<LoggedSetPayload>(PENDING_SETS_KEY, payload);
+}
+
+// Cache de slug → id do catálogo (o catálogo reserva offline não tem ids)
+const exerciseIdBySlug: Record<string, string> = {};
+
+async function resolveExerciseId(slug: string | undefined, knownId?: string): Promise<string | null> {
+  if (knownId) return knownId;
+  if (!slug) return null;
+  if (exerciseIdBySlug[slug]) return exerciseIdBySlug[slug];
+  try {
+    const { data } = await supabase.from('training_exercises').select('id').eq('slug', slug).maybeSingle();
+    if (data?.id) {
+      exerciseIdBySlug[slug] = data.id;
+      return data.id;
+    }
+  } catch {}
+  return null;
+}
+
+function buildSetRow(item: LoggedSetPayload, userId: string, exerciseId: string) {
+  return {
+    session_id: item.sessionId,
+    user_id: userId,
+    exercise_id: exerciseId,
+    block_type: item.blockType,
+    set_number: item.setNumber,
+    load_kg: item.loadKg,
+    reps_completed: item.repsCompleted,
+    best_jump_cm: item.bestJumpCm ?? null,
+    avg_jump_cm: item.avgJumpCm ?? null,
+    velocity_loss_pct: item.velocityLossPct ?? null,
+    stopped_by_fatigue: Boolean(item.stoppedByFatigue),
+    has_manual_reps: Boolean(item.hasManualReps),
+    camera_fps_detected: item.cameraFpsDetected ?? null,
+    suggested_next_load_kg: item.suggestedNextLoadKg ?? null,
+    adjustment_accepted: item.adjustmentAccepted ?? null,
+    reps_data: item.repsData ?? [],
+  };
+}
+
+/**
+ * Grava a avaliação e SÓ DEPOIS desativa a anterior (na recalibração).
+ * Antes era o contrário: se a gravação falhasse, o atleta ficava sem nenhuma avaliação ativa.
+ */
+async function persistEvaluationRow(
+  userId: string,
+  email: string | undefined,
+  item: PendingEvaluation
+): Promise<{ saved: boolean; id?: string; error?: any }> {
+  try {
+    const { data, error } = await supabase
+      .from('official_evaluations')
+      .insert([{ ...item.row, user_id: userId }])
+      .select('id')
+      .single();
+    if (error || !data?.id) return { saved: false, error };
+
+    if (item.isRecalibration) {
+      const { data: previous } = await supabase
+        .from('official_evaluations')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .neq('id', data.id)
+        .order('evaluated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (previous?.id) {
+        await supabase.from('official_evaluations').update({ is_active: false }).eq('id', previous.id);
+      }
+    }
+
+    await supabase.from('profiles').upsert(
+      [
+        {
+          user_id: userId,
+          email,
+          baseline_cmj_cm: item.row.cmj_best_cm,
+          baseline_sj_cm: item.row.sj_best_cm,
+          current_eur_ratio: item.row.eur_ratio,
+          has_completed_initial_evaluation: true,
+          next_evaluation_date: item.nextEvaluationDate,
+          updated_at: new Date().toISOString(),
+        },
+      ],
+      { onConflict: 'user_id' }
+    );
+    return { saved: true, id: data.id };
+  } catch (err) {
+    return { saved: false, error: err };
+  }
+}
+
+interface PendingEvaluation {
+  userId: string;
+  record: OfficialEvaluationRecord;
+  row: Record<string, any>;
+  isRecalibration: boolean;
+  nextEvaluationDate: string;
+}
+
+export const TrainingSupabaseService = {
+  /** Reenvia tudo que ficou salvo só no aparelho (sem internet). Chamado ao abrir o app e ao concluir treinos. */
+  async flushPendingSets(): Promise<void> {
+    if (!isSupabaseConfigured || !hasStorage()) return;
+    try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const remaining: LoggedSetPayload[] = [];
-      for (const item of queue) {
-        if (!item.sessionId || !item.exerciseId) continue;
-        // Só reenvia séries que pertencem exatamente ao usuário autenticado atual
-        if (item.userId && item.userId !== user.id) {
-          remaining.push(item);
+      // 1. Sessões criadas offline (precisam existir antes das séries)
+      const sessions = readQueue<{ userId: string; row: Record<string, any> }>(PENDING_SESSIONS_KEY);
+      const keptSessions: typeof sessions = [];
+      for (const item of sessions) {
+        if (item.userId !== user.id) {
+          keptSessions.push(item);
           continue;
         }
-        const { error } = await supabase.from('workout_sets').insert([
-          {
-            session_id: item.sessionId,
-            user_id: user.id,
-            exercise_id: item.exerciseId,
-            block_type: item.blockType,
-            set_number: item.setNumber,
-            load_kg: item.loadKg,
-            reps_completed: item.repsCompleted,
-            best_jump_cm: item.bestJumpCm ?? null,
-            avg_jump_cm: item.avgJumpCm ?? null,
-            velocity_loss_pct: item.velocityLossPct ?? null,
-            stopped_by_fatigue: Boolean(item.stoppedByFatigue),
-            has_manual_reps: Boolean(item.hasManualReps),
-            camera_fps_detected: item.cameraFpsDetected ?? null,
-            suggested_next_load_kg: item.suggestedNextLoadKg ?? null,
-            adjustment_accepted: item.adjustmentAccepted ?? null,
-            reps_data: item.repsData ?? [],
-          },
-        ]);
-        if (error) remaining.push(item);
+        const { error } = await supabase.from('workout_sessions').upsert([item.row], { onConflict: 'id' });
+        if (error) {
+          const kept = keepForRetry(item, error);
+          if (kept) keptSessions.push(kept);
+        }
       }
+      writeQueue(PENDING_SESSIONS_KEY, keptSessions);
 
-      if (remaining.length === 0) {
-        localStorage.removeItem(PENDING_SETS_KEY);
-      } else {
-        localStorage.setItem(PENDING_SETS_KEY, JSON.stringify(remaining));
+      // 2. Conclusões de sessão feitas offline
+      const completions = readQueue<{ userId: string; sessionId: string; patch: Record<string, any> }>(
+        PENDING_COMPLETIONS_KEY
+      );
+      const keptCompletions: typeof completions = [];
+      for (const item of completions) {
+        if (item.userId !== user.id) {
+          keptCompletions.push(item);
+          continue;
+        }
+        const { error } = await supabase.from('workout_sessions').update(item.patch).eq('id', item.sessionId);
+        if (error) {
+          const kept = keepForRetry(item, error);
+          if (kept) keptCompletions.push(kept);
+        }
       }
+      writeQueue(PENDING_COMPLETIONS_KEY, keptCompletions);
+
+      // 3. Séries
+      const sets = readQueue<LoggedSetPayload>(PENDING_SETS_KEY);
+      const keptSets: typeof sets = [];
+      for (const item of sets) {
+        if (!item.sessionId) continue;
+        if (item.userId && item.userId !== user.id) {
+          keptSets.push(item);
+          continue;
+        }
+        const exerciseId = await resolveExerciseId(item.exerciseSlug, item.exerciseId);
+        if (!exerciseId) {
+          const kept = keepForRetry(item, null);
+          if (kept) keptSets.push(kept);
+          continue;
+        }
+        const { error } = await supabase.from('workout_sets').insert([buildSetRow(item, user.id, exerciseId)]);
+        if (error) {
+          const kept = keepForRetry(item, error);
+          if (kept) keptSets.push(kept);
+        }
+      }
+      writeQueue(PENDING_SETS_KEY, keptSets);
+
+      // 4. Avaliações oficiais feitas offline
+      const evals = readQueue<PendingEvaluation>(PENDING_EVALS_KEY);
+      const keptEvals: typeof evals = [];
+      for (const item of evals) {
+        if (item.userId !== user.id) {
+          keptEvals.push(item);
+          continue;
+        }
+        const ok = await persistEvaluationRow(user.id, user.email, item);
+        if (!ok.saved) {
+          const kept = keepForRetry(item, ok.error);
+          if (kept) keptEvals.push(kept);
+        }
+      }
+      writeQueue(PENDING_EVALS_KEY, keptEvals);
     } catch {}
   },
 
@@ -168,8 +357,11 @@ export const TrainingSupabaseService = {
             .order('evaluated_at', { ascending: true });
 
           if (!error && Array.isArray(data)) {
-            // Retorna exatamente o que existe no banco para ESTE usuário (mesmo se vazio!)
-            return data.map((row: any) => ({
+            // O que existe no banco para ESTE usuário + avaliações feitas offline ainda não enviadas
+            const pending = readQueue<PendingEvaluation>(PENDING_EVALS_KEY)
+              .filter((p) => p.userId === user.id)
+              .map((p) => p.record);
+            const fromDb: OfficialEvaluationRecord[] = data.map((row: any) => ({
               id: row.id,
               evaluatedAt: getLocalDateIso(new Date(row.evaluated_at)),
               cmjBestCm: Number(row.cmj_best_cm),
@@ -182,6 +374,12 @@ export const TrainingSupabaseService = {
               sjFlightSec: row.sj_flight_sec != null ? Number(row.sj_flight_sec) : undefined,
               isRecalibration: Boolean(row.is_recalibration),
             }));
+            if (pending.length === 0) return fromDb;
+            let merged = [...fromDb];
+            for (const rec of pending) {
+              merged = rec.isRecalibration && merged.length > 0 ? [...merged.slice(0, -1), rec] : [...merged, rec];
+            }
+            return merged;
           }
         }
       } catch (err) {
@@ -231,69 +429,33 @@ export const TrainingSupabaseService = {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           activeUserId = user.id;
-          if (params.isRecalibration) {
-            const { data: latest } = await supabase
-              .from('official_evaluations')
-              .select('id')
-              .eq('user_id', user.id)
-              .eq('is_active', true)
-              .order('evaluated_at', { ascending: false })
-              .limit(1)
-              .maybeSingle();
-
-            if (latest?.id) {
-              await supabase
-                .from('official_evaluations')
-                .update({ is_active: false })
-                .eq('id', latest.id);
-            }
-          }
-
-          const { data, error } = await supabase
-            .from('official_evaluations')
-            .insert([
-              {
-                user_id: user.id,
-                cmj_best_cm: cmjBest,
-                sj_best_cm: sjBest,
-                eur_ratio: eurRatio,
-                eur_profile: eurProfile,
-                cmj_attempts_cm: params.cmjAttemptsCm,
-                sj_attempts_cm: params.sjAttemptsCm,
-                cmj_flight_sec: cmjFlightSec,
-                sj_flight_sec: sjFlightSec,
-                is_recalibration: Boolean(params.isRecalibration),
-                is_active: true,
-              },
-            ])
-            .select()
-            .single();
-
-          if (!error && data) {
-            record.id = data.id;
-          }
-
           const nextDate = new Date();
           nextDate.setDate(nextDate.getDate() + 30);
-          const nextLocalIso = getLocalDateIso(nextDate);
-
-          await supabase
-            .from('profiles')
-            .upsert(
-              [
-                {
-                  user_id: user.id,
-                  email: user.email,
-                  baseline_cmj_cm: cmjBest,
-                  baseline_sj_cm: sjBest,
-                  current_eur_ratio: eurRatio,
-                  has_completed_initial_evaluation: true,
-                  next_evaluation_date: nextLocalIso,
-                  updated_at: new Date().toISOString(),
-                },
-              ],
-              { onConflict: 'user_id' }
-            );
+          const pendingItem: PendingEvaluation = {
+            userId: user.id,
+            record,
+            isRecalibration: Boolean(params.isRecalibration),
+            nextEvaluationDate: getLocalDateIso(nextDate),
+            row: {
+              cmj_best_cm: cmjBest,
+              sj_best_cm: sjBest,
+              eur_ratio: eurRatio,
+              eur_profile: eurProfile,
+              cmj_attempts_cm: params.cmjAttemptsCm,
+              sj_attempts_cm: params.sjAttemptsCm,
+              cmj_flight_sec: cmjFlightSec,
+              sj_flight_sec: sjFlightSec,
+              is_recalibration: Boolean(params.isRecalibration),
+              is_active: true,
+            },
+          };
+          const result = await persistEvaluationRow(user.id, user.email, pendingItem);
+          if (result.saved && result.id) {
+            record.id = result.id;
+          } else if (!isPermanentDbError(result.error)) {
+            // Sem internet: guarda e reenvia depois (não some mais na próxima abertura)
+            pushQueue<PendingEvaluation>(PENDING_EVALS_KEY, pendingItem);
+          }
         }
       } catch (err) {
         console.warn('Erro ao salvar avaliação oficial no Supabase:', err);
@@ -390,31 +552,44 @@ export const TrainingSupabaseService = {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
 
-      const { data, error } = await supabase
-        .from('workout_sessions')
-        .insert([
-          {
-            user_id: user.id,
-            status: 'in_progress',
-            equipment_used: plan.equipmentUsed,
-            knee_pain_score: plan.kneePainScore,
-            // Salva NULL quando o check-in foi pulado (nunca falsifica baseline como salto real!)
-            checkin_cmj_cm: plan.checkinCmjCm,
-            reference_cmj_cm: plan.referenceCmjCm,
-            readiness_pct: plan.checkinCmjCm != null ? plan.readinessPct : null,
-            readiness_zone: plan.readinessZone,
-            foundation_mode: plan.foundationMode,
-            eur_profile_snapshot: plan.eurProfile,
-            prescribed_opl_kg: plan.prescribedOplKg,
-            final_opl_kg: plan.prescribedOplKg,
-            rest_48h_override: rest48hOverride,
-            prescription_json: plan,
-          },
-        ])
-        .select('id')
-        .single();
+      const sessionId = makeUuid();
+      const row = {
+        id: sessionId,
+        user_id: user.id,
+        status: 'in_progress',
+        equipment_used: plan.equipmentUsed,
+        knee_pain_score: plan.kneePainScore,
+        // Salva NULL quando o check-in foi pulado (nunca falsifica baseline como salto real!)
+        checkin_cmj_cm: plan.checkinCmjCm,
+        reference_cmj_cm: plan.referenceCmjCm,
+        readiness_pct: plan.checkinCmjCm != null ? plan.readinessPct : null,
+        readiness_zone: plan.readinessZone,
+        foundation_mode: plan.foundationMode,
+        eur_profile_snapshot: plan.eurProfile,
+        prescribed_opl_kg: plan.prescribedOplKg,
+        final_opl_kg: plan.prescribedOplKg,
+        rest_48h_override: rest48hOverride,
+        prescription_json: plan,
+      };
 
-      if (!error && data?.id) return data.id;
+      // Começar um treino novo encerra sessões antigas que ficaram abertas (abandonadas)
+      try {
+        await supabase
+          .from('workout_sessions')
+          .update({ status: 'aborted' })
+          .eq('user_id', user.id)
+          .eq('status', 'in_progress');
+      } catch {}
+
+      const { error } = await supabase.from('workout_sessions').insert([row]);
+      if (!error) return sessionId;
+      if (isPermanentDbError(error)) {
+        console.warn('Erro ao criar workout_session:', error.code, error.message);
+        return null;
+      }
+      // Sem internet: a sessão é criada depois com o MESMO id, e as séries continuam ligadas a ela
+      pushQueue(PENDING_SESSIONS_KEY, { userId: user.id, row });
+      return sessionId;
     } catch (err) {
       console.warn('Erro ao criar workout_session:', err);
     }
@@ -422,43 +597,34 @@ export const TrainingSupabaseService = {
   },
 
   async logWorkoutSet(payload: LoggedSetPayload): Promise<string | null> {
-    if (!isSupabaseConfigured || !payload.sessionId || !payload.exerciseId) return null;
+    if (!isSupabaseConfigured || !payload.sessionId) return null;
+    let userId: string | undefined;
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;
+      userId = user.id;
+
+      const exerciseId = await resolveExerciseId(payload.exerciseSlug, payload.exerciseId);
+      if (!exerciseId) {
+        // Catálogo offline sem id: guarda e resolve pelo slug quando a internet voltar
+        enqueueOfflineSet({ ...payload, userId });
+        return null;
+      }
 
       const { data, error } = await supabase
         .from('workout_sets')
-        .insert([
-          {
-            session_id: payload.sessionId,
-            user_id: user.id,
-            exercise_id: payload.exerciseId,
-            block_type: payload.blockType,
-            set_number: payload.setNumber,
-            load_kg: payload.loadKg,
-            reps_completed: payload.repsCompleted,
-            best_jump_cm: payload.bestJumpCm ?? null,
-            avg_jump_cm: payload.avgJumpCm ?? null,
-            velocity_loss_pct: payload.velocityLossPct ?? null,
-            stopped_by_fatigue: Boolean(payload.stoppedByFatigue),
-            has_manual_reps: Boolean(payload.hasManualReps),
-            camera_fps_detected: payload.cameraFpsDetected ?? null,
-            suggested_next_load_kg: payload.suggestedNextLoadKg ?? null,
-            adjustment_accepted: payload.adjustmentAccepted ?? null,
-            reps_data: payload.repsData ?? [],
-          },
-        ])
+        .insert([buildSetRow(payload, user.id, exerciseId)])
         .select('id')
         .single();
 
       if (error) {
-        enqueueOfflineSet({ ...payload, userId: user.id });
+        if (!isPermanentDbError(error)) enqueueOfflineSet({ ...payload, exerciseId, userId });
+        else console.warn('Série não aceita pelo banco:', error.code, error.message);
         return null;
       }
       return data?.id || null;
     } catch (err) {
-      enqueueOfflineSet(payload);
+      enqueueOfflineSet({ ...payload, userId });
       console.warn('Sem rede ao salvar série — colocada na fila offline:', err);
       return null;
     }
@@ -490,15 +656,16 @@ export const TrainingSupabaseService = {
       const nowIso = new Date().toISOString();
 
       if (params.sessionId) {
-        await supabase
-          .from('workout_sessions')
-          .update({
-            status: 'completed',
-            completed_at: nowIso,
-            final_opl_kg: params.finalOplKg,
-            total_valid_jumps: params.totalValidJumps,
-          })
-          .eq('id', params.sessionId);
+        const patch = {
+          status: 'completed',
+          completed_at: nowIso,
+          final_opl_kg: params.finalOplKg,
+          total_valid_jumps: params.totalValidJumps,
+        };
+        const { error } = await supabase.from('workout_sessions').update(patch).eq('id', params.sessionId);
+        if (error && !isPermanentDbError(error)) {
+          pushQueue(PENDING_COMPLETIONS_KEY, { userId: user.id, sessionId: params.sessionId, patch });
+        }
       }
 
       const nextOplMap: OplByEquipment = { ...params.oplByEquipment };

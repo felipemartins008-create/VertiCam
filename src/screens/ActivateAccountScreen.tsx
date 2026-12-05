@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getPasswordCopy } from '../locales/passwordTranslations';
 import {
   View,
   Text,
@@ -77,6 +78,23 @@ export const ActivateAccountScreen: React.FC = () => {
       } catch {}
     }
   }, []);
+
+  const passwordCopy = getPasswordCopy(language);
+
+  const handleForgotPassword = async () => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+    if (!email.trim() || !email.includes('@')) {
+      setErrorMessage(passwordCopy.enterEmailFirst);
+      return;
+    }
+    const res = await AuthService.requestPasswordReset(email);
+    if (res.success) {
+      setInfoMessage(`${passwordCopy.resetSentMsg} ${email.trim().toLowerCase()}`);
+    } else {
+      setErrorMessage(passwordCopy.resetError);
+    }
+  };
 
   const handleLoginSubmit = async () => {
     setErrorMessage(null);
@@ -339,6 +357,11 @@ export const ActivateAccountScreen: React.FC = () => {
                     {showPassword ? <EyeOff size={16} color="#71717A" /> : <Eye size={16} color="#71717A" />}
                   </TouchableOpacity>
                 </View>
+                <TouchableOpacity onPress={handleForgotPassword} activeOpacity={0.7} style={{ alignSelf: 'flex-end', marginTop: 8 }}>
+                  <Text style={{ color: '#A1A1AA', fontSize: 13, textDecorationLine: 'underline' }}>
+                    {passwordCopy.forgotLink}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
               <TouchableOpacity

@@ -39,7 +39,9 @@ import {
 } from '../services/i18n';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
-import { SubscriptionService } from '../services/supabase';
+import { AuthService, SubscriptionService } from '../services/supabase';
+import { showAlert } from '../utils/showAlert';
+import { getPasswordCopy } from '../locales/passwordTranslations';
 import { getConsentCopy } from '../locales/consentTranslations';
 import {
   hasMarketingConsent,
@@ -98,7 +100,7 @@ export const ProfileScreen: React.FC = () => {
     const l = parseFloat(legLength);
 
     if (isNaN(w) || isNaN(h) || isNaN(l)) {
-      Alert.alert(copy.errorTitle, copy.invalidNumbers);
+      showAlert(copy.errorTitle, copy.invalidNumbers);
       return;
     }
 
@@ -113,12 +115,16 @@ export const ProfileScreen: React.FC = () => {
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleChangePassword = () => {
-    Alert.alert(
-      copy.changePassword,
-      copy.changePasswordMsg + (userProfile.email || 'atleta@verticam.com'),
-      [{ text: 'OK' }]
-    );
+  const handleChangePassword = async () => {
+    // Antes só mostrava "link enviado" sem enviar nada. Agora envia o e-mail de redefinição de verdade.
+    const pc = getPasswordCopy(language);
+    const email = userProfile.email || '';
+    const res = await AuthService.requestPasswordReset(email);
+    if (res.success) {
+      showAlert(pc.resetSentTitle, `${pc.resetSentMsg} ${email}`);
+    } else {
+      showAlert(copy.changePassword, pc.resetError);
+    }
   };
 
   const handleStripePortal = async () => {
@@ -133,9 +139,7 @@ export const ProfileScreen: React.FC = () => {
       return;
     }
 
-    Alert.alert(copy.managePaymentsTitle, copy.managePaymentsMsg, [
-      { text: copy.close, style: 'cancel' },
-    ]);
+    showAlert(copy.managePaymentsTitle, copy.managePaymentsMsg);
   };
 
   const handleSelectLanguage = (code: SupportedLanguage) => {

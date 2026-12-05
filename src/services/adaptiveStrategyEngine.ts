@@ -66,6 +66,9 @@ export interface MonthlyForensicAuditResult {
   explanation: string;
 }
 
+/** Mínimo de dias entre duas avaliações oficiais para rodar a auditoria mensal. */
+export const MIN_DAYS_BETWEEN_AUDITED_EVALUATIONS = 21;
+
 export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverrides> = {
   opl_standard: {
     targetOplHeightMinCm: 18.5,
@@ -473,6 +476,18 @@ export const AdaptiveStrategyService = {
     language?: SupportedLanguage;
   }): Promise<MonthlyForensicAuditResult | null> {
     if (!isSupabaseConfigured) return null;
+    // A auditoria compara duas avaliações oficiais: só faz sentido com um ciclo real de treino
+    // entre elas. Sem isso (ex.: avaliação duplicada no mesmo dia) ela gerava "platô / baixa
+    // adesão" com 0 sessões e podia trocar a estratégia do atleta.
+    if (!params.isMicroAudit) {
+      const dayMs = 86400000;
+      const toMs = (iso: string) =>
+        new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso).getTime();
+      const gapDays = (toMs(params.currEval.evaluatedAt) - toMs(params.prevEval.evaluatedAt)) / dayMs;
+      if (!Number.isFinite(gapDays) || gapDays < MIN_DAYS_BETWEEN_AUDITED_EVALUATIONS) {
+        return null;
+      }
+    }
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return null;

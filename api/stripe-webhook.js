@@ -266,9 +266,16 @@ const handler = async (req, res) => {
     obj.receipt_email ||
     null;
   const stripeCustomerId = typeof obj.customer === 'string' ? obj.customer : null;
+  // API nova do Stripe: na fatura o id da assinatura fica em parent.subscription_details
+  const parentSubscription =
+    obj.parent && obj.parent.subscription_details && typeof obj.parent.subscription_details.subscription === 'string'
+      ? obj.parent.subscription_details.subscription
+      : null;
   let stripeSubscriptionId =
     typeof obj.subscription === 'string'
       ? obj.subscription
+      : parentSubscription
+      ? parentSubscription
       : eventType.startsWith('customer.subscription.')
       ? obj.id
       : null;

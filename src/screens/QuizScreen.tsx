@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getPasswordCopy } from '../locales/passwordTranslations';
 import {
   View,
   Text,
@@ -368,6 +369,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setLoginLoading(false);
       setLoginError(err?.message || q.login.errConnection);
     }
+  };
+
+  const handleForgotPassword = async () => {
+    const pc = getPasswordCopy(language);
+    const emailTrimmed = loginEmail.trim().toLowerCase();
+    if (!emailTrimmed || !emailTrimmed.includes('@')) {
+      setLoginError(pc.enterEmailFirst);
+      return;
+    }
+    const res = await AuthService.requestPasswordReset(emailTrimmed);
+    setLoginError(res.success ? `${pc.resetSentMsg} ${emailTrimmed}` : pc.resetError);
   };
 
   const handleStartActivation = () => {
@@ -2997,6 +3009,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 )}
               </TouchableOpacity>
             </View>
+            <TouchableOpacity onPress={handleForgotPassword} activeOpacity={0.7} style={{ alignSelf: 'flex-end', marginBottom: 12 }}>
+              <Text style={{ color: '#94A3B8', fontSize: 13, textDecorationLine: 'underline' }}>
+                {getPasswordCopy(language).forgotLink}
+              </Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.loginPrimaryBtn, loginLoading && { opacity: 0.7 }]}

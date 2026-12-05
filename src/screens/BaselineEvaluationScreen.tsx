@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -151,7 +151,21 @@ export const BaselineEvaluationScreen: React.FC = () => {
     }
   };
 
+  // Trava: a avaliação só pode ser gravada uma vez (toque duplo gerava duas avaliações)
+  const isFinishingEvalRef = useRef<boolean>(false);
+
   const finishEvaluation = async (finalCmj: number[], finalSj: number[]) => {
+    if (isFinishingEvalRef.current) return;
+    isFinishingEvalRef.current = true;
+    try {
+      await finishEvaluationOnce(finalCmj, finalSj);
+    } catch (err) {
+      isFinishingEvalRef.current = false;
+      throw err;
+    }
+  };
+
+  const finishEvaluationOnce = async (finalCmj: number[], finalSj: number[]) => {
     const bestCmj = finalCmj.length > 0 ? Math.round(Math.max(...finalCmj) * 10) / 10 : 0;
     const bestSj = finalSj.length > 0 ? Math.round(Math.max(...finalSj) * 10) / 10 : 0;
     const eur = PrescriptionEngine.calculateEUR(bestCmj, bestSj);

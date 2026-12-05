@@ -147,7 +147,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
-        const urlCountry = params.get('country')?.trim().toUpperCase();
+        const host = window.location.hostname || '';
+        const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+        // ?country= só para testes locais: em produção a cobrança usa o país real (IP), então o preço exibido também
+        const urlCountry = isLocalHost ? params.get('country')?.trim().toUpperCase() : undefined;
         if (urlCountry && /^[A-Z]{2}$/.test(urlCountry)) {
           return urlCountry;
         }
@@ -165,7 +168,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlCountry = params.get('country')?.trim().toUpperCase();
+      const host = window.location.hostname || '';
+      const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+      const urlCountry = isLocalHost ? params.get('country')?.trim().toUpperCase() : undefined;
       if (urlCountry && /^[A-Z]{2}$/.test(urlCountry)) {
         setCountryCode(urlCountry);
         return;
@@ -261,8 +266,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user_leg_length_cm: profile?.legLengthCm,
         user_squat_1rm: profile?.squat1rmKg || 0,
         baseline_cmj_height: baseCmj,
-        baseline_sj_height: baseCmj > 0 ? Math.round((baseCmj / 1.08) * 10) / 10 : 0,
-        eur_ratio: baseCmj > 0 ? 1.08 : 0,
+        // Sem avaliação oficial não inventamos SJ/EUR (1.08 classificava todo mundo como "elástico")
+        baseline_sj_height: 0,
+        eur_ratio: 0,
       };
       setAthleteBaseline(nextBaseline);
 
@@ -447,10 +453,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastEval?.cmjBestCm ||
         profile?.initialJumpCm ||
         (history.length > 0 ? history[0].jumpHeightCm : 0);
-      const baseSj =
-        lastEval?.sjBestCm ||
-        (baseCmj > 0 ? Math.round((baseCmj / 1.08) * 10) / 10 : 0);
-      const eurRatio = lastEval?.eurRatio || (baseCmj > 0 ? 1.08 : 0);
+      // Sem avaliação oficial não inventamos SJ/EUR
+      const baseSj = lastEval?.sjBestCm || 0;
+      const eurRatio = lastEval?.eurRatio || 0;
 
       const nextBaseline: AthleteBaseline = {
         ...DEFAULT_BASELINE,

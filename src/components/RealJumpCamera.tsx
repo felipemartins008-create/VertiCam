@@ -103,6 +103,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [noJumpWarning, setNoJumpWarning] = useState<boolean>(false);
 
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
+  // Trava contra toque duplo no "Confirmar" (gerava avaliações/treinos duplicados)
+  const lastConfirmAtRef = useRef<number>(0);
   const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const analysisCancelRef = useRef<boolean>(false);
@@ -538,6 +540,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const handleConfirmAllThree = () => {
     const validHeights = visibleSlotStats.filter((s) => s.valid).map((s) => s.height);
     if (validHeights.length === 0) return;
+    const nowMs = Date.now();
+    if (nowMs - lastConfirmAtRef.current < 4000) return;
+    lastConfirmAtRef.current = nowMs;
 
     // Envia recortes leves dos pés (sem rosto) em segundo plano para melhorar o modelo ML
     if (recordedVideoUrl) {

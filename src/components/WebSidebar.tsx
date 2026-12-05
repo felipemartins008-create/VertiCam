@@ -23,7 +23,7 @@ type NavItem = {
 };
 
 export const WebSidebar: React.FC = () => {
-  const { currentScreen, dashboardTab, navigate, setDashboardTab, userProfile, language } = useApp();
+  const { currentScreen, dashboardTab, navigate, setDashboardTab, userProfile, language, logout } = useApp();
   const appCopy = getAppCopy(language);
   const positionsCopy = getAuthPaywallCopy(language).activate.positions;
   const [collapsed, setCollapsed] = useState(false);
@@ -46,13 +46,6 @@ export const WebSidebar: React.FC = () => {
       isActive: isDash('workouts') && !inJumpFlow && currentScreen !== 'DailyCheckin',
     },
     {
-      id: 'checkin',
-      label: appCopy.sidebar.checkin,
-      Icon: Activity,
-      onPress: () => navigate('DailyCheckin'),
-      isActive: currentScreen === 'DailyCheckin',
-    },
-    {
       id: 'treningi',
       label: appCopy.sidebar.workouts,
       Icon: Dumbbell,
@@ -65,13 +58,6 @@ export const WebSidebar: React.FC = () => {
       Icon: BarChart2,
       onPress: () => goTab('evaluations'),
       isActive: isDash('evaluations'),
-    },
-    {
-      id: 'wyskok',
-      label: appCopy.sidebar.jumpCamera,
-      Icon: Camera,
-      onPress: () => navigate('CameraIntro'),
-      isActive: inJumpFlow,
     },
   ];
 
@@ -94,7 +80,10 @@ export const WebSidebar: React.FC = () => {
       id: 'logout',
       label: appCopy.sidebar.logout,
       Icon: LogOut,
-      onPress: () => navigate('Welcome'),
+      onPress: () => {
+        // Antes só voltava para a tela inicial sem encerrar a sessão
+        logout();
+      },
       isActive: false,
       isDanger: true,
     },

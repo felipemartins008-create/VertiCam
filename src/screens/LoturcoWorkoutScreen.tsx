@@ -52,7 +52,7 @@ import {
   OplByEquipment,
 } from '../services/trainingEngine';
 import { TrainingSupabaseService } from '../services/trainingSupabaseService';
-import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
+import { getStrategyDisplayName, STRATEGY_OVERRIDES_MAP } from '../services/adaptiveStrategyEngine';
 import {
   clearWorkoutDraft,
   loadWorkoutDraft,
@@ -225,6 +225,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   const [isAdvancingSet, setIsAdvancingSet] = useState<boolean>(false);
   const isAdvancingSetRef = useRef<boolean>(false);
   const isFinishingRef = useRef<boolean>(false);
+  // Trava: evita criar duas sessões de treino com toque duplo / confirmação repetida
+  const isBuildingPlanRef = useRef<boolean>(false);
   const restChimePlayedRef = useRef<boolean>(false);
   const [pendingAdjustment, setPendingAdjustment] = useState<OplAdjustmentResult | null>(
     initialDraft?.pendingAdjustment ?? null
@@ -598,6 +600,16 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   };
 
   const buildAndOpenPlan = async (measuredCheckinCm: number | null) => {
+    if (isBuildingPlanRef.current) return;
+    isBuildingPlanRef.current = true;
+    try {
+      await buildAndOpenPlanOnce(measuredCheckinCm);
+    } finally {
+      isBuildingPlanRef.current = false;
+    }
+  };
+
+  const buildAndOpenPlanOnce = async (measuredCheckinCm: number | null) => {
     const baseCmj =
       athleteBaseline.baseline_cmj_height || userProfile.currentJumpCm || userProfile.initialJumpCm || 38;
     const lastEvalDate =
@@ -697,7 +709,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         });
         if (firstPass.deltaKg !== 0) {
           nextOutOfZoneCount = 0;
-        } else if (repJumpForOpl < 18.5 || repJumpForOpl > 21.5) {
+        } else if (
+          repJumpForOpl < STRATEGY_OVERRIDES_MAP[activeStrategy]?.targetOplHeightMinCm ||
+          repJumpForOpl > STRATEGY_OVERRIDES_MAP[activeStrategy]?.targetOplHeightMaxCm
+        ) {
           nextOutOfZoneCount = consecutiveOutOfZone + 1;
         }
         adj = firstPass;

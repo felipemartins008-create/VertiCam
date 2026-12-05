@@ -400,6 +400,20 @@ export const AuthService = {
     };
   },
 
+  /** Envia o e-mail com link para criar uma nova senha (volta para o próprio site). */
+  async requestPasswordReset(email: string): Promise<{ success: boolean; error?: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isSupabaseConfigured || !cleanEmail.includes('@')) return { success: false };
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' && window.location ? `${window.location.origin}/` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+      return error ? { success: false, error: error.message } : { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
   async signOut(): Promise<void> {
     localJumpTests = [];
     localProfile = null;
