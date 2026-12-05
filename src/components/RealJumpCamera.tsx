@@ -63,6 +63,8 @@ interface RealJumpCameraProps {
    * para a prontidão comparar números do mesmo tipo.
    */
   heightMethod?: JumpHeightMethod;
+  /** Laboratório de calibragem: mostra, por salto, altura nova × antiga e onde caiu o ápice. */
+  showDiagnostics?: boolean;
   onCancel?: () => void;
   onBack?: () => void;
 }
@@ -77,6 +79,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   onCancel,
   onBack,
   heightMethod = 'takeoff_velocity',
+  showDiagnostics = false,
 }) => {
   const { language } = useApp();
   const copy = getCameraCopy(language).real;
@@ -347,8 +350,12 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
           ? resolveJumpHeight(slot.takeoffTime, slot.landingTime, slot.apexTime, effectiveFactor)
           : { heightCm: calculateJumpHeightCm(flightSec), method: 'flight_time' as JumpHeightMethod };
       const height = resolved.heightCm;
+      const apexRatio =
+        slot.apexTime != null ? (slot.apexTime - slot.takeoffTime) / (slot.landingTime - slot.takeoffTime) : null;
       return {
         method: resolved.method,
+        flightHeight: calculateJumpHeightCm(flightSec),
+        apexRatio,
         valid: true,
         rawDeltaSec: rawDelta,
         effectiveFactor,
@@ -359,6 +366,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     }
     return {
       method: 'flight_time' as JumpHeightMethod,
+      flightHeight: 0,
+      apexRatio: null as number | null,
       valid: false,
       rawDeltaSec: 0,
       effectiveFactor: 1,
@@ -1184,6 +1193,25 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   </TouchableOpacity>
                 );
               })}
+            </View>
+          )}
+
+          {showDiagnostics && (
+            <View style={{ backgroundColor: '#111827', borderRadius: 10, padding: 10, marginBottom: 10, gap: 4 }}>
+              <Text style={{ color: '#FBBF24', fontWeight: '800', fontSize: 12 }}>LABORATÓRIO · comparação de métodos</Text>
+              {visibleSlotStats.map((st, i) =>
+                st.valid ? (
+                  <Text key={i} style={{ color: '#E5E7EB', fontSize: 12 }}>
+                    {`Salto ${i + 1}: NOVO ${st.height.toFixed(1)} cm (${
+                      st.method === 'takeoff_velocity' ? 'parábola' : 'reserva: tempo de voo'
+                    }) · ANTIGO ${st.flightHeight.toFixed(1)} cm · diferença ${(st.height - st.flightHeight).toFixed(1)} cm · voo ${st.flightMs} ms · câmera lenta ${st.effectiveFactor}x${
+                      st.apexRatio != null ? ` · ápice em ${Math.round(st.apexRatio * 100)}% do voo` : ' · sem ápice'
+                    }`}
+                  </Text>
+                ) : (
+                  <Text key={i} style={{ color: '#6B7280', fontSize: 12 }}>{`Salto ${i + 1}: —`}</Text>
+                )
+              )}
             </View>
           )}
 

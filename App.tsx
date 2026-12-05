@@ -26,6 +26,7 @@ import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
+import { JumpLabScreen } from './src/screens/JumpLabScreen';
 import { ConsentBanner } from './src/components/ConsentBanner';
 import { PasswordRecoveryModal } from './src/components/PasswordRecoveryModal';
 import { LegalDocumentView } from './src/components/LegalDocumentModal';
@@ -93,6 +94,12 @@ const RootNavigator: React.FC = () => {
     if (!isWeb || typeof window === 'undefined') return false;
     const host = window.location.hostname || '';
     return host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+  })();
+  const isJumpLab = (() => {
+    if (!isWeb || typeof window === 'undefined') return false;
+    const host = window.location.hostname || '';
+    const isProductionHost = host === 'verticam.vercel.app' || host.endsWith('.verticam.app') || host === 'verticam.app';
+    return !isProductionHost && /[?&]lab=1/.test(window.location.search || '');
   })();
   const isAccessBlocked =
     !isDevSimulator && SUBSCRIBER_ONLY_SCREENS.has(currentScreen) && isAccessResolved && !isSubscribed;
@@ -207,6 +214,11 @@ const RootNavigator: React.FC = () => {
           <ActivityIndicator size="small" color={Colors.primary} />
         </View>
       );
+    }
+
+    // Laboratório de calibragem (?lab=1): só fora do site oficial (preview da Vercel ou localhost)
+    if (isJumpLab) {
+      return <JumpLabScreen />;
     }
 
     // Trava do paywall: área do app só para assinantes confirmados pelo servidor
