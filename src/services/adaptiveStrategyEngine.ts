@@ -479,6 +479,11 @@ export const AdaptiveStrategyService = {
     // A auditoria compara duas avaliações oficiais: só faz sentido com um ciclo real de treino
     // entre elas. Sem isso (ex.: avaliação duplicada no mesmo dia) ela gerava "platô / baixa
     // adesão" com 0 sessões e podia trocar a estratégia do atleta.
+    // Avaliações medidas com métodos diferentes (tempo de voo × velocidade de decolagem) não são
+    // comparáveis: a diferença seria do método, não do atleta.
+    if ((params.prevEval.measurementMethod || 'flight_time') !== (params.currEval.measurementMethod || 'flight_time')) {
+      return null;
+    }
     if (!params.isMicroAudit) {
       const dayMs = 86400000;
       const toMs = (iso: string) =>

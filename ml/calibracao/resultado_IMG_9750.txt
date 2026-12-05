@@ -1,0 +1,10 @@
+referência por salto (240 fps): velocidade de decolagem vs tempo de voo
+  salto 0.520875: decolagem 29.5 cm | tempo de voo 31.2 cm
+  salto 3.6625: decolagem 33.2 cm | tempo de voo 34.9 cm
+  salto 6.879125: decolagem 33.0 cm | tempo de voo 36.5 cm
+
+erro vs referência "velocidade de decolagem" (média ± desvio, pior caso), cm
+   30 fps | tempo de voo (app hoje):  +2.3 ± 1.8, pior  6.3 | parábola+decolagem:  +0.2 ± 2.5, pior  4.4 | (só quantização do tempo de voo: ±1.6, pior 4.5)
+   60 fps | tempo de voo (app hoje):  +2.3 ± 1.2, pior  4.1 | parábola+decolagem:  +0.2 ± 1.3, pior  2.2 | (só quantização do tempo de voo: ±0.9, pior 2.2)
+  120 fps | tempo de voo (app hoje):  +2.3 ± 1.1, pior  4.1 | parábola+decolagem:  +0.2 ± 0.7, pior  1.1 | (só quantização do tempo de voo: ±0.6, pior 1.1)
+  240 fps | tempo de voo (app hoje):  +2.3 ± 1.0, pior  3.5 | parábola+decolagem:  +0.2 ± 0.5, pior  0.6 | (só quantização do tempo de voo: ±0.4, pior 0.5)

@@ -30,6 +30,8 @@ import { useApp } from '../context/AppContext';
 import {
   analyzeJumpVideo,
   calculateJumpHeightCm,
+  resolveJumpHeight,
+  JumpHeightMethod,
   detectVideoFpsFromUrl,
   preloadPoseModel,
   DetectedJump,
@@ -44,6 +46,8 @@ import { fmt, getCameraAnalyzerCopy, getCameraCopy } from '../services/i18n';
 interface JumpSlot {
   takeoffTime: number | null;
   landingTime: number | null;
+  /** Ponto mais alto do quadril (parábola do voo) vindo da detecção automática */
+  apexTime?: number | null;
 }
 
 interface RealJumpCameraProps {
@@ -51,8 +55,14 @@ interface RealJumpCameraProps {
   attemptNumber: number;
   totalAttempts?: number;
   variant?: 'evaluation' | 'checkin';
-  onJumpConfirmed: (heightCm: number) => void;
-  onBatchJumpsConfirmed?: (heightsCm: number[]) => void;
+  onJumpConfirmed: (heightCm: number, method?: JumpHeightMethod) => void;
+  onBatchJumpsConfirmed?: (heightsCm: number[], methods?: JumpHeightMethod[]) => void;
+  /**
+   * Método de cálculo da altura. Padrão: velocidade de decolagem (mais preciso).
+   * O check-in usa 'flight_time' enquanto a avaliação oficial do atleta ainda for do método antigo,
+   * para a prontidão comparar números do mesmo tipo.
+   */
+  heightMethod?: JumpHeightMethod;
   onCancel?: () => void;
   onBack?: () => void;
 }
@@ -66,6 +76,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   onBatchJumpsConfirmed,
   onCancel,
   onBack,
+  heightMethod = 'takeoff_velocity',
 }) => {
   const { language } = useApp();
   const copy = getCameraCopy(language).real;
@@ -241,14 +252,17 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
         {
           takeoffTime: relevantJumps[0] ? relevantJumps[0].takeoffTime : null,
           landingTime: relevantJumps[0] ? relevantJumps[0].landingTime : null,
+          apexTime: relevantJumps[0]?.apexTime ?? null,
         },
         {
           takeoffTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].takeoffTime : null,
           landingTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].landingTime : null,
+          apexTime: !isSingleJump ? relevantJumps[1]?.apexTime ?? null : null,
         },
         {
           takeoffTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].takeoffTime : null,
           landingTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].landingTime : null,
+          apexTime: !isSingleJump ? relevantJumps[2]?.apexTime ?? null : null,
         },
       ];
       setJumpSlots(newSlots);
@@ -326,8 +340,15 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       const rawDelta = Math.max(0, slot.landingTime - slot.takeoffTime);
       const effectiveFactor = resolveEffectiveSlowMoFactor(rawDelta, speedMode);
       const flightSec = Math.round((rawDelta / effectiveFactor) * 1000) / 1000;
-      const height = calculateJumpHeightCm(flightSec);
+      // Altura pela velocidade de decolagem (ponto mais alto da parábola do quadril) quando disponível;
+      // ajustar a DECOLAGEM muda a altura, o pouso só confirma o salto.
+      const resolved =
+        heightMethod === 'takeoff_velocity'
+          ? resolveJumpHeight(slot.takeoffTime, slot.landingTime, slot.apexTime, effectiveFactor)
+          : { heightCm: calculateJumpHeightCm(flightSec), method: 'flight_time' as JumpHeightMethod };
+      const height = resolved.heightCm;
       return {
+        method: resolved.method,
         valid: true,
         rawDeltaSec: rawDelta,
         effectiveFactor,
@@ -337,6 +358,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       };
     }
     return {
+      method: 'flight_time' as JumpHeightMethod,
       valid: false,
       rawDeltaSec: 0,
       effectiveFactor: 1,
@@ -557,10 +579,12 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       });
     }
 
+    const validMethods = visibleSlotStats.filter((s) => s.valid).map((s) => s.method);
     if (onBatchJumpsConfirmed) {
-      onBatchJumpsConfirmed(validHeights);
+      onBatchJumpsConfirmed(validHeights, validMethods);
     } else {
-      onJumpConfirmed(Math.max(...validHeights));
+      const bestIdx = validHeights.indexOf(Math.max(...validHeights));
+      onJumpConfirmed(validHeights[bestIdx], validMethods[bestIdx]);
     }
   };
 

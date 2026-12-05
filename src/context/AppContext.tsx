@@ -85,7 +85,12 @@ interface AppContextType {
   updateProfile: (profile: Partial<UserProfile>) => Promise<void>;
   updateBaseline: (baseline: Partial<AthleteBaseline>) => void;
   saveNewJump: (flightTimeSec: number, standingReachCm?: number, videoUri?: string) => Promise<JumpTestResult>;
-  saveOfficialEvaluation: (cmjAttempts: number[], sjAttempts: number[], isRecalibration?: boolean) => Promise<OfficialEvaluationRecord>;
+  saveOfficialEvaluation: (
+    cmjAttempts: number[],
+    sjAttempts: number[],
+    isRecalibration?: boolean,
+    measurementMethod?: 'takeoff_velocity' | 'flight_time'
+  ) => Promise<OfficialEvaluationRecord>;
   startRecalibration: () => void;
   incrementCompletedSessions: () => Promise<void>;
   setSubscribed: (status: boolean) => void;
@@ -590,13 +595,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveOfficialEvaluation = async (
     cmjAttempts: number[],
     sjAttempts: number[],
-    isRecalibration?: boolean
+    isRecalibration?: boolean,
+    measurementMethod: 'takeoff_velocity' | 'flight_time' = 'flight_time'
   ): Promise<OfficialEvaluationRecord> => {
     const useRecal = isRecalibration ?? isRecalibratingEvaluation;
     const saved = await TrainingSupabaseService.saveOfficialEvaluation({
       cmjAttemptsCm: cmjAttempts,
       sjAttemptsCm: sjAttempts,
       isRecalibration: useRecal,
+      measurementMethod,
     });
 
     const prevEval = officialEvaluations.length > 0

@@ -20,12 +20,20 @@ import { SubscriptionService } from '../services/supabase';
  * Altura = g · t² / 8   (t = tempo de voo real, corrigido pelo fator de câmera lenta)
  */
 
+export type JumpHeightMethod = 'takeoff_velocity' | 'flight_time';
+
 export interface DetectedJump {
   id: number;
   takeoffTime: number; // segundos no relógio do vídeo
   landingTime: number; // segundos no relógio do vídeo
   flightTimeSec: number; // tempo real de voo corrigido pelo fator slow-mo
+  /** Altura oficial: velocidade de decolagem (parábola do quadril) quando confiável; senão, tempo de voo. */
   heightCm: number;
+  /** Instante do ponto mais alto do quadril (s, relógio do vídeo), achado pela parábola do voo. */
+  apexTime?: number;
+  /** Altura pelo método antigo (tempo de voo), mantida para conferência. */
+  flightHeightCm?: number;
+  heightMethod?: JumpHeightMethod;
   confidence: number; // 0..1 (visibilidade dos pés nos frames de decolagem/pouso)
 }
 
@@ -63,6 +71,42 @@ export function resolveEffectiveSlowMoFactor(
   if (userFactor === 8) return 8;
   if (userFactor === 4) return rawDeltaSec > 4.2 ? 8 : 4;
   return rawDeltaSec > 2.2 ? 8 : 4;
+}
+
+/**
+ * Altura pela VELOCIDADE DE DECOLAGEM: h = g·t²/2, com t = tempo real da decolagem até o ponto
+ * mais alto do quadril. Não depende do pouso — o atleta pousar com joelho/tornozelo mais dobrado
+ * estica o tempo de voo e fazia o método antigo (g·t²/8) superestimar 2–4 cm (calibragem 240 fps,
+ * ml/calibracao). É o mesmo conceito usado por plataformas de força.
+ */
+export function calculateTakeoffVelocityHeightCm(riseTimeSec: number): number {
+  if (!(riseTimeSec > 0)) return 0;
+  return Math.max(0, Math.round(((9.81 * riseTimeSec ** 2) / 2) * 100 * 10) / 10);
+}
+
+/**
+ * Escolhe a altura final de um salto: velocidade de decolagem quando o ponto mais alto (ápice) é
+ * plausível; senão volta ao tempo de voo. Os tempos são no relógio do vídeo; `factor` = câmera lenta.
+ */
+export function resolveJumpHeight(
+  takeoffTime: number,
+  landingTime: number,
+  apexTime: number | undefined | null,
+  factor: number
+): { heightCm: number; method: JumpHeightMethod } {
+  const flight = (landingTime - takeoffTime) / factor;
+  const flightHeight = calculateJumpHeightCm(flight);
+  if (apexTime != null && isFinite(apexTime) && landingTime > takeoffTime) {
+    const ratio = (apexTime - takeoffTime) / (landingTime - takeoffTime);
+    // Ápice tem que cair perto do meio do voo (pouso mais baixo deixa < 0,5); fora disso, desconfia
+    if (ratio >= 0.36 && ratio <= 0.58) {
+      return {
+        heightCm: calculateTakeoffVelocityHeightCm((apexTime - takeoffTime) / factor),
+        method: 'takeoff_velocity',
+      };
+    }
+  }
+  return { heightCm: flightHeight, method: 'flight_time' };
 }
 
 export function calculateJumpHeightCm(flightTimeSec: number): number {
@@ -342,6 +386,74 @@ function fitFlightParabolaRoots(
   const uLanding = (-b + Math.sqrt(discPost)) / (2 * a);
   if (!isFinite(uTakeoff) || !isFinite(uLanding) || uLanding <= uTakeoff) return null;
   return { uTakeoff, uLanding };
+}
+
+/**
+ * Acha o instante do ponto mais alto do quadril durante o voo ajustando uma parábola y = a·k² + b·k + c
+ * aos quadros REALMENTE detectados entre decolagem e pouso (sem quadros repetidos de preenchimento).
+ * Validações físicas: concavidade certa, resíduo pequeno e escala do corpo coerente com a gravidade
+ * (comprimento da perna implícito entre 0,5 e 1,4 m).
+ */
+export function estimateHipApexFrame(
+  poses: (FramePose | null)[],
+  takeoffK: number,
+  landingK: number,
+  fps: number,
+  factor: number,
+  legLen: number
+): number | null {
+  const ks: number[] = [];
+  const ys: number[] = [];
+  const span = landingK - takeoffK;
+  const margin = Math.max(1, Math.round(span * 0.06));
+  for (let k = takeoffK + margin; k <= landingK - margin; k++) {
+    const p = poses[k];
+    if (p && isFinite(p.hipY)) {
+      ks.push(k - takeoffK);
+      ys.push(p.hipY);
+    }
+  }
+  if (ks.length < 6) return null;
+  let s1 = 0, s2 = 0, s3 = 0, s4 = 0, sy = 0, suy = 0, su2y = 0;
+  const n = ks.length;
+  for (let i = 0; i < n; i++) {
+    const u = ks[i], u2 = u * u, y = ys[i];
+    s1 += u; s2 += u2; s3 += u2 * u; s4 += u2 * u2; sy += y; suy += u * y; su2y += u2 * y;
+  }
+  const M = [
+    [s4, s3, s2, su2y],
+    [s3, s2, s1, suy],
+    [s2, s1, n, sy],
+  ];
+  for (let col = 0; col < 3; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < 3; row++) if (Math.abs(M[row][col]) > Math.abs(M[pivot][col])) pivot = row;
+    if (Math.abs(M[pivot][col]) < 1e-14) return null;
+    if (pivot !== col) [M[col], M[pivot]] = [M[pivot], M[col]];
+    const div = M[col][col];
+    for (let j = col; j < 4; j++) M[col][j] /= div;
+    for (let row = 0; row < 3; row++) {
+      if (row === col) continue;
+      const f = M[row][col];
+      for (let j = col; j < 4; j++) M[row][j] -= f * M[col][j];
+    }
+  }
+  const a = M[0][3], b = M[1][3], c = M[2][3];
+  if (!(a > 0) || !isFinite(b)) return null; // y cresce para baixo: no ar o quadril sobe e desce (a > 0)
+  let sse = 0;
+  for (let i = 0; i < n; i++) {
+    const r = ys[i] - (a * ks[i] * ks[i] + b * ks[i] + c);
+    sse += r * r;
+  }
+  if (Math.sqrt(sse / n) > 0.02 * legLen) return null;
+  // Escala implícita pela gravidade: aceleração (fração da imagem/s²) ÷ 9,81 = fração da imagem por metro
+  const realFps = fps * factor;
+  const imgPerMeter = (2 * a * realFps * realFps) / 9.81;
+  const legMeters = legLen / imgPerMeter;
+  if (!(legMeters > 0.5 && legMeters < 1.4)) return null;
+  const apexU = -b / (2 * a);
+  if (!(apexU > 0 && apexU < span)) return null;
+  return takeoffK + apexU;
 }
 
 interface FramePose {
@@ -1454,14 +1566,25 @@ export async function analyzeJumpVideo(
     }
   }
 
-  const jumps: DetectedJump[] = finalSelection.map((j, i) => ({
-    id: i + 1,
-    takeoffTime: j.takeoffTime,
-    landingTime: j.landingTime,
-    flightTimeSec: j.flightTimeSec,
-    heightCm: j.heightCm,
-    confidence: j.confidence,
-  }));
+  const jumps: DetectedJump[] = finalSelection.map((j, i) => {
+    // Altura final pela velocidade de decolagem (parábola do quadril), com o tempo de voo como reserva
+    const tkK = Math.round(j.takeoffTime * fps);
+    const lnK = Math.round(j.landingTime * fps);
+    const apexK = estimateHipApexFrame(poses, tkK, lnK, fps, j.effFactor || 1, legLen);
+    const apexTime = apexK != null ? Math.round((apexK / fps) * 10000) / 10000 : undefined;
+    const resolved = resolveJumpHeight(j.takeoffTime, j.landingTime, apexTime, j.effFactor || 1);
+    return {
+      id: i + 1,
+      takeoffTime: j.takeoffTime,
+      landingTime: j.landingTime,
+      flightTimeSec: j.flightTimeSec,
+      heightCm: resolved.heightCm,
+      apexTime,
+      flightHeightCm: j.heightCm,
+      heightMethod: resolved.method,
+      confidence: j.confidence,
+    };
+  });
 
   const maxRawDelta = finalSelection.reduce(
     (m, j) => Math.max(m, j.landingTime - j.takeoffTime),

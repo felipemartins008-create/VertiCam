@@ -21,6 +21,8 @@ export interface OfficialEvaluationRecord {
   cmjFlightSec?: number;
   sjFlightSec?: number;
   isRecalibration?: boolean;
+  /** Como a altura foi calculada: velocidade de decolagem (novo) ou tempo de voo (antigo). */
+  measurementMethod?: 'takeoff_velocity' | 'flight_time';
 }
 
 export interface LoggedSetPayload {
@@ -373,6 +375,7 @@ export const TrainingSupabaseService = {
               cmjFlightSec: row.cmj_flight_sec != null ? Number(row.cmj_flight_sec) : undefined,
               sjFlightSec: row.sj_flight_sec != null ? Number(row.sj_flight_sec) : undefined,
               isRecalibration: Boolean(row.is_recalibration),
+              measurementMethod: row.measurement_method === 'takeoff_velocity' ? 'takeoff_velocity' : 'flight_time',
             }));
             if (pending.length === 0) return fromDb;
             let merged = [...fromDb];
@@ -400,6 +403,7 @@ export const TrainingSupabaseService = {
     cmjAttemptsCm: number[];
     sjAttemptsCm: number[];
     isRecalibration?: boolean;
+    measurementMethod?: 'takeoff_velocity' | 'flight_time';
   }): Promise<OfficialEvaluationRecord> {
     const cmjBest = Math.round(Math.max(...params.cmjAttemptsCm, 10) * 10) / 10;
     const sjBest = Math.round(Math.max(...params.sjAttemptsCm, 10) * 10) / 10;
@@ -421,6 +425,7 @@ export const TrainingSupabaseService = {
       cmjFlightSec,
       sjFlightSec,
       isRecalibration: Boolean(params.isRecalibration),
+      measurementMethod: params.measurementMethod || 'flight_time',
     };
 
     let activeUserId: string | null = null;
@@ -447,6 +452,7 @@ export const TrainingSupabaseService = {
               sj_flight_sec: sjFlightSec,
               is_recalibration: Boolean(params.isRecalibration),
               is_active: true,
+              measurement_method: params.measurementMethod || 'flight_time',
             },
           };
           const result = await persistEvaluationRow(user.id, user.email, pendingItem);

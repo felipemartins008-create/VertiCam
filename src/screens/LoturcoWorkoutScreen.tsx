@@ -1418,6 +1418,13 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             attemptNumber={1}
             totalAttempts={1}
             variant="checkin"
+            // Prontidão compara o check-in com a avaliação oficial: usa o MESMO método de cálculo dela
+            heightMethod={
+              officialEvaluations.length > 0 &&
+              officialEvaluations[officialEvaluations.length - 1].measurementMethod === 'takeoff_velocity'
+                ? 'takeoff_velocity'
+                : 'flight_time'
+            }
             onJumpConfirmed={(cm) => {
               setIsRecordingCheckin(false);
               buildAndOpenPlan(cm);

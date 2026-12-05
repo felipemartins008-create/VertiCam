@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { JumpHeightMethod } from '../utils/jumpVideoAnalyzer';
 import {
   View,
   Text,
@@ -75,6 +76,9 @@ export const BaselineEvaluationScreen: React.FC = () => {
     });
   }, [phase, currentJumpType, currentAttempt, cmjScores, sjScores, isRecalibratingEvaluation]);
 
+  // Método de cálculo usado em TODAS as tentativas (avaliação retomada de rascunho = desconhecido → antigo)
+  const allTakeoffVelocityRef = useRef<boolean>(cmjScores.length === 0 && sjScores.length === 0);
+
   const handleGoBack = () => {
     if (currentAttempt > 1) {
       setCurrentAttempt(currentAttempt - 1);
@@ -103,7 +107,8 @@ export const BaselineEvaluationScreen: React.FC = () => {
   };
 
   // Lote de saltos detectados em um único vídeo (ex: 3 CMJ ou 3 SJ)
-  const handleBatchJumpsRecorded = (heightsCm: number[]) => {
+  const handleBatchJumpsRecorded = (heightsCm: number[], methods?: JumpHeightMethod[]) => {
+    if (!methods || methods.some((m) => m !== 'takeoff_velocity')) allTakeoffVelocityRef.current = false;
     if (currentJumpType === 'CMJ') {
       const nextScores = [...cmjScores, ...heightsCm].slice(0, 3);
       setCmjScores(nextScores);
@@ -125,7 +130,8 @@ export const BaselineEvaluationScreen: React.FC = () => {
   };
 
   // Salto Confirmado diretamente pelo Scrubber da Câmera Real
-  const handleJumpRecorded = (heightCm: number) => {
+  const handleJumpRecorded = (heightCm: number, method?: JumpHeightMethod) => {
+    if (method !== 'takeoff_velocity') allTakeoffVelocityRef.current = false;
     if (currentJumpType === 'CMJ') {
       const nextScores = [...cmjScores, heightCm];
       setCmjScores(nextScores);
@@ -175,7 +181,12 @@ export const BaselineEvaluationScreen: React.FC = () => {
     nextDate.setDate(nextDate.getDate() + 30);
     const nextDateString = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
 
-    await saveOfficialEvaluation(finalCmj, finalSj, isRecalibratingEvaluation);
+    await saveOfficialEvaluation(
+      finalCmj,
+      finalSj,
+      isRecalibratingEvaluation,
+      allTakeoffVelocityRef.current ? 'takeoff_velocity' : 'flight_time'
+    );
 
     await updateProfile({
       hasCompletedInitialEvaluation: true,
