@@ -7,14 +7,22 @@ const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBL
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-const ACTIVE_STATUSES = new Set(['active', 'trialing']);
+// past_due = Stripe ainda está tentando cobrar: mantém o acesso durante as novas tentativas
+const ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
 const TIMESTAMP_TOLERANCE_SEC = 300; // 5 minutes
 
+// Lê os bytes EXATOS enviados pelo Stripe (necessário para validar a assinatura).
+// Lê o stream primeiro, sem tocar em req.body (na Vercel, acessar req.body dispara o
+// parser JSON e o texto re-serializado não bate com a assinatura).
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
-    if (Buffer.isBuffer(req.body)) return resolve(req.body);
-    if (typeof req.body === 'string') return resolve(Buffer.from(req.body, 'utf8'));
-
+    if (req.readableEnded) {
+      // Stream já consumido por outra camada: só serve se veio como Buffer/string
+      const b = req.body;
+      if (Buffer.isBuffer(b)) return resolve(b);
+      if (typeof b === 'string') return resolve(Buffer.from(b, 'utf8'));
+      return reject(new Error('raw_body_unavailable'));
+    }
     const chunks = [];
     req.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
     req.on('end', () => resolve(Buffer.concat(chunks)));
@@ -145,6 +153,7 @@ async function recordWebhookEvent(eventRow) {
 }
 
 async function updateSupabaseProfile({
+  userId,
   email,
   stripeCustomerId,
   stripeSubscriptionId,
@@ -162,10 +171,9 @@ async function updateSupabaseProfile({
     Prefer: 'return=representation',
   });
 
-  const fullPatch = {
-    is_subscribed: Boolean(isSubscribed),
-    updated_at: new Date().toISOString(),
-  };
+  const fullPatch = { updated_at: new Date().toISOString() };
+  // isSubscribed undefined = não mexe no acesso (ex.: falha de cobrança em nova tentativa)
+  if (typeof isSubscribed === 'boolean') fullPatch.is_subscribed = isSubscribed;
 
   if (stripeCustomerId) fullPatch.stripe_customer_id = stripeCustomerId;
   if (stripeSubscriptionId) fullPatch.stripe_subscription_id = stripeSubscriptionId;
@@ -175,11 +183,15 @@ async function updateSupabaseProfile({
   if (currentPeriodEndIso) fullPatch.subscription_current_period_end = currentPeriodEndIso;
 
   const filters = [];
+  // 1º o id do usuário (vem do checkout feito logado), depois o cliente Stripe, por último o e-mail
+  if (userId && /^[0-9a-f-]{36}$/i.test(userId)) {
+    filters.push(`user_id=eq.${encodeURIComponent(userId)}`);
+  }
   if (stripeCustomerId) {
     filters.push(`stripe_customer_id=eq.${encodeURIComponent(stripeCustomerId)}`);
   }
   if (email) {
-    filters.push(`email=ilike.${encodeURIComponent(email.trim().toLowerCase())}`);
+    filters.push(`email=eq.${encodeURIComponent(email.trim().toLowerCase())}`);
   }
 
   for (const filter of filters) {
@@ -190,9 +202,9 @@ async function updateSupabaseProfile({
     });
 
     // If extended columns don't exist yet (400), retry with minimal patch
-    if (res.status === 400 && email) {
+    if (res.status === 400 && email && typeof isSubscribed === 'boolean') {
       const minimalRes = await httpsJsonRequest(
-        `${SUPABASE_URL}/rest/v1/profiles?email=ilike.${encodeURIComponent(email.trim().toLowerCase())}`,
+        `${SUPABASE_URL}/rest/v1/profiles?email=eq.${encodeURIComponent(email.trim().toLowerCase())}`,
         {
           method: 'PATCH',
           headers: baseHeaders,
@@ -229,7 +241,8 @@ const handler = async (req, res) => {
   try {
     rawBody = await readRawBody(req);
   } catch (err) {
-    return res.status(400).json({ error: 'Failed to read request body' });
+    console.error('[stripe-webhook] raw body unavailable — signature cannot be verified:', err && err.message);
+    return res.status(400).json({ error: 'Failed to read raw request body' });
   }
 
   const sigHeader = req.headers['stripe-signature'];
@@ -265,16 +278,27 @@ const handler = async (req, res) => {
   }
 
   const planId = (obj.metadata && obj.metadata.plan_id) || null;
+  const userId =
+    obj.client_reference_id ||
+    (obj.metadata && obj.metadata.user_id) ||
+    (obj.subscription_details && obj.subscription_details.metadata && obj.subscription_details.metadata.user_id) ||
+    (obj.parent && obj.parent.subscription_details && obj.parent.subscription_details.metadata &&
+      obj.parent.subscription_details.metadata.user_id) ||
+    null;
   const currency = obj.currency ? String(obj.currency).toLowerCase() : null;
   const amountTotal = typeof obj.amount_total === 'number'
     ? obj.amount_total
     : typeof obj.amount_paid === 'number'
     ? obj.amount_paid
     : null;
-  const currentPeriodEndIso =
+  // Versões novas da API do Stripe movem current_period_end para os itens da assinatura
+  const periodEndTs =
     typeof obj.current_period_end === 'number'
-      ? new Date(obj.current_period_end * 1000).toISOString()
+      ? obj.current_period_end
+      : obj.items && obj.items.data && obj.items.data[0] && typeof obj.items.data[0].current_period_end === 'number'
+      ? obj.items.data[0].current_period_end
       : null;
+  const currentPeriodEndIso = periodEndTs ? new Date(periodEndTs * 1000).toISOString() : null;
 
   let syncResult = { skipped: true };
 
@@ -283,6 +307,7 @@ const handler = async (req, res) => {
       const paid = obj.payment_status === 'paid' || obj.payment_status === 'no_payment_required';
       if (paid) {
         syncResult = await updateSupabaseProfile({
+          userId,
           email,
           stripeCustomerId,
           stripeSubscriptionId,
@@ -293,6 +318,8 @@ const handler = async (req, res) => {
         });
 
         // Dispara Purchase server-side na Meta CAPI (desduplicado via event_id = purchase_<session_id>)
+        // GDPR: só se o comprador aceitou cookies de marketing no site (metadata.ads_consent = '1')
+        const adsConsent = Boolean(obj.metadata && obj.metadata.ads_consent === '1');
         const isZeroDecimal = currency === 'jpy' || currency === 'krw';
         const purchaseValue =
           typeof amountTotal === 'number'
@@ -300,7 +327,7 @@ const handler = async (req, res) => {
               ? amountTotal
               : Math.round(amountTotal) / 100
             : undefined;
-        await sendMetaCapiEvent({
+        if (adsConsent) await sendMetaCapiEvent({
           eventName: 'Purchase',
           eventId: obj.id ? `purchase_${obj.id}` : `purchase_${event.id}`,
           eventSourceUrl: obj.success_url || 'https://verticam.vercel.app',
@@ -316,6 +343,7 @@ const handler = async (req, res) => {
       }
     } else if (eventType === 'invoice.paid') {
       syncResult = await updateSupabaseProfile({
+        userId,
         email,
         stripeCustomerId,
         stripeSubscriptionId,
@@ -325,17 +353,21 @@ const handler = async (req, res) => {
         subscriptionCurrency: currency,
       });
     } else if (eventType === 'invoice.payment_failed') {
+      // Não corta o acesso aqui: o Stripe tenta cobrar de novo. Se todas falharem,
+      // chega customer.subscription.updated/deleted com o status final.
       syncResult = await updateSupabaseProfile({
+        userId,
         email,
         stripeCustomerId,
         stripeSubscriptionId,
-        isSubscribed: false,
+        isSubscribed: undefined,
         subscriptionStatus: 'past_due',
         subscriptionCurrency: currency,
       });
     } else if (eventType === 'customer.subscription.updated') {
       const status = String(obj.status || 'inactive');
       syncResult = await updateSupabaseProfile({
+        userId,
         email,
         stripeCustomerId,
         stripeSubscriptionId,
@@ -347,6 +379,7 @@ const handler = async (req, res) => {
       });
     } else if (eventType === 'customer.subscription.deleted') {
       syncResult = await updateSupabaseProfile({
+        userId,
         email,
         stripeCustomerId,
         stripeSubscriptionId,

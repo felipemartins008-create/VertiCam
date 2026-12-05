@@ -1,3 +1,4 @@
+import { hasMarketingConsent } from './consent';
 import { Platform } from 'react-native';
 
 export const META_PIXEL_ID =
@@ -48,7 +49,7 @@ function sendToCapi(payload: {
   email?: string;
   customData?: Record<string, any>;
 }): void {
-  if (!isWebBrowser()) return;
+  if (!isWebBrowser() || !hasMarketingConsent()) return;
   try {
     const host = window.location.hostname || '';
     // Only send CAPI to production/preview Vercel API (skip localhost where /api/meta-capi doesn't run)
@@ -72,7 +73,8 @@ function sendToCapi(payload: {
 }
 
 export function initMetaPixel(): void {
-  if (!isWebBrowser() || !META_PIXEL_ID) return;
+  // GDPR/ePrivacy: o Pixel só carrega depois que o usuário aceita os cookies de marketing
+  if (!isWebBrowser() || !META_PIXEL_ID || !hasMarketingConsent()) return;
 
   if (!window.fbq) {
     const fbqFunc: any = function (...args: any[]) {
@@ -180,7 +182,8 @@ export function trackInitiateCheckout(params: {
 }
 
 export function trackPurchaseFromReturnUrl(sessionId: string): void {
-  if (!isWebBrowser() || !sessionId) return;
+  if (!isWebBrowser() || !sessionId || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return;
+  if (!hasMarketingConsent()) return;
   const dedupKey = `verticam_tracked_purchase_${sessionId}`;
   try {
     if (window.sessionStorage?.getItem(dedupKey)) return;
@@ -192,6 +195,9 @@ export function trackPurchaseFromReturnUrl(sessionId: string): void {
     const raw = window.sessionStorage?.getItem('verticam_pending_purchase');
     if (raw) pending = JSON.parse(raw);
   } catch {}
+
+  // Só dispara se o checkout foi iniciado neste navegador (evita "compras" de URLs forjadas)
+  if (!pending.planId && typeof pending.value !== 'number') return;
 
   initMetaPixel();
   // Exact same eventID as api/stripe-webhook.js -> Meta deduplicates browser + server automatically!

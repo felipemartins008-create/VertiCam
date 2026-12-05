@@ -28,14 +28,15 @@ import { fmt, getAuthPaywallCopy } from '../services/i18n';
 import { getPricingForRegion } from '../config/pricing';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
+import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 
 export const PaywallScreen: React.FC = () => {
-  const { navigate, setSubscribed, language, countryCode } = useApp();
+  const { navigate, language, countryCode, userProfile } = useApp();
   const copy = getAuthPaywallCopy(language).paywall;
   const legalCopy = getLegalCopy(language);
   const pricing = getPricingForRegion(language, countryCode);
   const [selectedPlan, setSelectedPlan] = useState<'6m' | '1m'>('6m');
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isCheckoutVisible, setIsCheckoutVisible] = useState<boolean>(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
 
   const benefitIcons = [
@@ -51,20 +52,18 @@ export const PaywallScreen: React.FC = () => {
     desc: b.desc,
   }));
 
+  // Abre o checkout real do Stripe. A liberação do PRO só acontece depois que o
+  // servidor confirma o pagamento (/api/sync-subscription ao voltar do checkout).
   const handleSubscribe = () => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
-      setSubscribed(true);
-      navigate('Dashboard');
-    }, 1200);
+    setIsCheckoutVisible(true);
   };
+  const checkoutPlanId = selectedPlan === '6m' ? '6_months' : '1_month';
 
   return (
     <SafeAreaView style={styles.container}>
       <Header
         showBack
-        onBack={() => navigate('JumpResult')}
+        onBack={() => navigate('Quiz')}
         title="VertiCam PRO"
       />
 
@@ -172,7 +171,6 @@ export const PaywallScreen: React.FC = () => {
           title={copy.cta}
           variant="primary"
           size="large"
-          loading={isLoading}
           onPress={handleSubscribe}
           icon={<Zap size={20} color="#FFFFFF" fill="#FFFFFF" />}
         />
@@ -205,6 +203,14 @@ export const PaywallScreen: React.FC = () => {
         visible={legalModalTab !== null}
         initialTab={legalModalTab || 'privacy'}
         onClose={() => setLegalModalTab(null)}
+      />
+      <StripeEmbeddedCheckoutModal
+        visible={isCheckoutVisible}
+        onClose={() => setIsCheckoutVisible(false)}
+        planId={checkoutPlanId}
+        planName={checkoutPlanId === '6_months' ? copy.plan6mName : copy.plan1mName}
+        planPrice={pricing.plans[checkoutPlanId].totalDisplay}
+        userEmail={userProfile?.email || undefined}
       />
     </SafeAreaView>
   );

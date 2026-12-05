@@ -1,3 +1,6 @@
+import { hasMarketingConsent } from '../services/consent';
+import { SubscriptionService } from '../services/supabase';
+
 export interface StripePlanConfig {
   id: '1_month' | '3_months' | '6_months';
   intervalCount: number;
@@ -22,10 +25,15 @@ export async function createEmbeddedCheckoutSession(
   language?: string
 ): Promise<{ clientSecret?: string; url?: string; sessionId?: string; publishableKey?: string } | null> {
   try {
+    // Logado → manda o token para o servidor vincular a compra à conta (client_reference_id)
+    const token = await SubscriptionService.getAccessToken();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch('/api/create-checkout-session', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ planId, email, uiMode, language }),
+      headers,
+      // adsConsent: o servidor só envia a compra para a Meta (CAPI) se o usuário aceitou cookies de marketing
+      body: JSON.stringify({ planId, email, uiMode, language, adsConsent: hasMarketingConsent() }),
     });
     if (!res.ok) return null;
     const data = await res.json();

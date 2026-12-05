@@ -26,6 +26,7 @@ import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
 import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
+import { ConsentBanner } from './src/components/ConsentBanner';
 import { LegalDocumentView } from './src/components/LegalDocumentModal';
 import { detectLegalDocFromUrl, LegalDocTab } from './src/locales/legalTranslations';
 import { Colors, Fonts } from './src/theme/colors';
@@ -45,6 +46,18 @@ const SIDEBAR_SCREENS = [
   'Paywall',
 ];
 
+// Telas que só assinantes ativos podem abrir (o funil gratuito — Quiz, teste de salto,
+// checkout e login — continua aberto).
+const SUBSCRIBER_ONLY_SCREENS = new Set<string>([
+  'OnboardingTutorial',
+  'BaselineEvaluation',
+  'LoturcoWorkout',
+  'Dashboard',
+  'WorkoutPlayer',
+  'DailyCheckin',
+  'PrescriptionWorkout',
+]);
+
 const RootNavigator: React.FC = () => {
   const {
     currentScreen,
@@ -56,18 +69,22 @@ const RootNavigator: React.FC = () => {
     jumpHistory,
     officialEvaluations,
     isInitialDataReady,
+    isSubscribed,
+    isAuthenticated,
+    isAccessResolved,
     seedDemoJumpHistory,
   } = useApp();
   const { width } = useWindowDimensions();
   const isDesktop = isWeb && width >= 768;
-  // Barra de simulador/atalhos de teste só aparece em localhost ou com ?dev=true (nunca para alunos em produção!)
+  // Barra de simulador/atalhos de teste: SOMENTE em localhost/rede local.
+  // (?dev=true foi removido: em produção ele pulava o paywall.)
   const isDevSimulator = (() => {
     if (!isWeb || typeof window === 'undefined') return false;
     const host = window.location.hostname || '';
-    const search = window.location.search || '';
-    const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
-    return isLocal || /[?&]dev=(1|true)/i.test(search);
+    return host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
   })();
+  const isAccessBlocked =
+    !isDevSimulator && SUBSCRIBER_ONLY_SCREENS.has(currentScreen) && isAccessResolved && !isSubscribed;
   const isCalibrated = Boolean(
     userProfile.hasCompletedInitialEvaluation ||
       jumpHistory.length > 0 ||
@@ -179,6 +196,20 @@ const RootNavigator: React.FC = () => {
           <ActivityIndicator size="small" color={Colors.primary} />
         </View>
       );
+    }
+
+    // Trava do paywall: área do app só para assinantes confirmados pelo servidor
+    if (!isDevSimulator && SUBSCRIBER_ONLY_SCREENS.has(currentScreen)) {
+      if (!isAccessResolved) {
+        return (
+          <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+          </View>
+        );
+      }
+      if (!isSubscribed) {
+        return isAuthenticated ? <PaywallScreen /> : <ActivateAccountScreen />;
+      }
     }
 
     switch (currentScreen) {
@@ -489,7 +520,10 @@ const RootNavigator: React.FC = () => {
     }
 
     // Modo Desktop Expandido (com sidebar se solicitado)
-    const showSidebar = SIDEBAR_SCREENS.includes(currentScreen) && !(currentScreen === 'Dashboard' && !isCalibrated);
+    const showSidebar =
+      SIDEBAR_SCREENS.includes(currentScreen) &&
+      !isAccessBlocked &&
+      !(currentScreen === 'Dashboard' && !isCalibrated);
 
     return (
       <View style={webStyles.appShell}>
@@ -561,6 +595,7 @@ export default function App() {
       <AppProvider>
         <View style={{ flex: 1, backgroundColor: Colors.background }}>
           <RootNavigator />
+          <ConsentBanner />
         </View>
       </AppProvider>
     </ErrorBoundary>

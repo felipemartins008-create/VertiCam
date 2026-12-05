@@ -8,7 +8,12 @@ import {
   PrescriptionOutput,
 } from '../types';
 import { INITIAL_USER_PROFILE, WORKOUT_MODULES } from '../data/mockData';
-import { JumpService, AuthService } from '../services/supabase';
+import {
+  JumpService,
+  AuthService,
+  SubscriptionService,
+  savePendingCheckoutSession,
+} from '../services/supabase';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { getLanguage, setLanguage as setI18nLanguage, SupportedLanguage, subscribeLanguageChange } from '../services/i18n';
 import { OfficialEvaluationRecord, TrainingSupabaseService } from '../services/trainingSupabaseService';
@@ -69,6 +74,9 @@ interface AppContextType {
   latestJumpResult: JumpTestResult | null;
   activeWorkoutModule: WorkoutModule | null;
   isSubscribed: boolean;
+  isAuthenticated: boolean;
+  /** false enquanto o login/assinatura salvos ainda estão sendo conferidos */
+  isAccessResolved: boolean;
   isInitialDataReady: boolean;
   athleteBaseline: AthleteBaseline;
   dailyPrescription: PrescriptionOutput | null;
@@ -106,6 +114,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [latestJumpResult, setLatestJumpResult] = useState<JumpTestResult | null>(null);
   const [activeWorkoutModule, setActiveWorkoutModule] = useState<WorkoutModule | null>(null);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAccessResolved, setIsAccessResolved] = useState<boolean>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+    try {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  });
   const [isInitialDataReady, setIsInitialDataReady] = useState<boolean>(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
     try {
@@ -177,6 +198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     let restoredActiveFlow = false;
+    let returnedFromCheckout = false;
     let savedScreen: string | null = null;
 
     // Detecta retorno de pagamento da Stripe ou retomada na MESMA sessão aberta (sessionStorage)
@@ -184,26 +206,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
+        const checkoutSessionId = params.get('session_id');
         const isPaymentSuccess =
           params.get('payment') === 'success' ||
-          !!params.get('session_id') ||
+          !!checkoutSessionId ||
           params.get('activate') === 'true' ||
           params.get('login') === 'true';
         savedScreen = getSessionActiveScreen();
+        if (checkoutSessionId) {
+          // Guarda a prova de pagamento: o servidor valida no Stripe depois do login/cadastro
+          savePendingCheckoutSession(checkoutSessionId);
+        }
         if (isPaymentSuccess) {
           restoredActiveFlow = true;
-          setIsSubscribed(true);
+          returnedFromCheckout = true;
           setCurrentScreen('ActivateAccount');
           setIsInitialDataReady(true);
         } else if (savedScreen === 'LoturcoWorkout' && loadWorkoutDraft()) {
           // App minimizado (ex: foi gravar na câmera ou ver mensagem) → retoma exatamente onde parou
           restoredActiveFlow = true;
-          setIsSubscribed(true);
           setCurrentScreen('LoturcoWorkout');
         } else if (savedScreen === 'BaselineEvaluation' && loadEvalDraft()) {
           const evalDraft = loadEvalDraft();
           restoredActiveFlow = true;
-          setIsSubscribed(true);
           if (evalDraft?.isRecalibrating) {
             setIsRecalibratingEvaluation(true);
           }
@@ -211,7 +236,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else if (savedScreen === 'OnboardingTutorial' && loadOnboardingStep()) {
           // App minimizado durante o passo 1, 2 ou 3 do onboarding → mantém o passo atual
           restoredActiveFlow = true;
-          setIsSubscribed(true);
           setCurrentScreen('OnboardingTutorial');
         } else if (
           params.get('dashboard') === 'true' ||
@@ -221,7 +245,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           savedScreen === 'Dashboard'
         ) {
           restoredActiveFlow = true;
-          setIsSubscribed(true);
           setCurrentScreen('Dashboard');
         }
       } catch (e) {
@@ -271,19 +294,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return;
         }
 
-        setIsSubscribed(true);
+        setIsAuthenticated(true);
 
         // 2. Carrega perfil, histórico, avaliações oficiais e auditoria em paralelo (sem flicker de tela)
-        const [profile, history, evals, savedAudit] = await Promise.all([
+        const [profile, history, evals, savedAudit, subscription] = await Promise.all([
           JumpService.getUserProfile(),
           JumpService.getJumpHistory(),
           TrainingSupabaseService.getOfficialEvaluations(),
           AdaptiveStrategyService.getLatestAdaptationAudit(),
+          SubscriptionService.sync(),
           TrainingSupabaseService.flushPendingSets(),
         ]);
 
+        // Servidor (Stripe) é a fonte da verdade; se ele estiver fora do ar, usa o valor
+        // gravado no banco — que o app não consegue mais alterar sozinho.
+        const subscribed = subscription.ok ? subscription.isSubscribed : profile?.isSubscribed === true;
+        setIsSubscribed(subscribed);
+
         if (profile) {
-          setUserProfile(profile);
+          setUserProfile({ ...profile, isSubscribed: subscribed });
           if (profile.completedSessionsCount != null) {
             setCompletedSessionsCount(profile.completedSessionsCount);
           }
@@ -297,7 +326,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...prev,
             email: sessionUser.email,
             fullName: sessionUser.fullName,
-            isSubscribed: true,
+            isSubscribed: subscribed,
           }));
         }
 
@@ -324,7 +353,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // 3. Reabertura limpa após fechar o app do histórico (sessionStorage vazio):
         //    - Antes da 1ª avaliação → abre direto no Passo 1 de 4 (OnboardingTutorial)
         //    - Após 1ª avaliação → abre limpo na Home (Dashboard)
-        if (!restoredActiveFlow) {
+        if (!restoredActiveFlow || returnedFromCheckout) {
+          // Usuário já logado voltando do checkout cai direto no app (sem pedir cadastro de novo)
           setDashboardTab('workouts');
           setCurrentScreen(isCalibrated ? 'Dashboard' : 'OnboardingTutorial');
         } else if (savedScreen === 'OnboardingTutorial' && isCalibrated) {
@@ -336,6 +366,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } finally {
         clearTimeout(safetyTimer);
         setIsInitialDataReady(true);
+        setIsAccessResolved(true);
       }
     };
     initData();
@@ -361,13 +392,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     evals: OfficialEvaluationRecord[];
   }> => {
     try {
-      const [profile, history, evals, savedAudit] = await Promise.all([
+      const [profile, history, evals, savedAudit, subscription, sessionUser] = await Promise.all([
         JumpService.getUserProfile(),
         JumpService.getJumpHistory(),
         TrainingSupabaseService.getOfficialEvaluations(),
         AdaptiveStrategyService.getLatestAdaptationAudit(),
+        SubscriptionService.sync(),
+        AuthService.getCurrentSessionUser(),
         TrainingSupabaseService.flushPendingSets(),
       ]);
+
+      const subscribed = subscription.ok ? subscription.isSubscribed : profile?.isSubscribed === true;
+      setIsAuthenticated(Boolean(sessionUser));
+      setIsSubscribed(subscribed);
+      setIsAccessResolved(true);
 
       const lastEval = evals.length > 0 ? evals[evals.length - 1] : null;
       const hasAnyEvaluation = Boolean(
@@ -377,6 +415,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (profile) {
         const hydratedProfile: UserProfile = {
           ...profile,
+          isSubscribed: subscribed,
           hasCompletedInitialEvaluation: hasAnyEvaluation,
           initialJumpCm: profile.initialJumpCm || lastEval?.cmjBestCm,
           currentJumpCm: profile.currentJumpCm || lastEval?.cmjBestCm,
@@ -461,6 +500,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAthleteBaseline(DEFAULT_BASELINE);
     setDailyPrescription(null);
     setIsSubscribed(false);
+    setIsAuthenticated(false);
     setCurrentScreen('ActivateAccount');
   };
 
@@ -689,6 +729,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         latestJumpResult,
         activeWorkoutModule,
         isSubscribed,
+        isAuthenticated,
+        isAccessResolved,
         isInitialDataReady,
         athleteBaseline,
         dailyPrescription,

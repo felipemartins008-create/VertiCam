@@ -97,6 +97,43 @@ function sendMetaCapiEvent({
   });
 }
 
+// Eventos que o navegador pode pedir. "Purchase" NÃO está aqui: só o webhook do Stripe
+// (pagamento confirmado) envia Purchase, para ninguém forjar vendas e bagunçar os anúncios.
+const BROWSER_ALLOWED_EVENTS = new Set(['PageView', 'ViewContent', 'InitiateCheckout', 'Lead', 'CompleteRegistration']);
+const ALLOWED_HOST_RE = /(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/i;
+
+function hostOf(url) {
+  try {
+    return new URL(String(url)).hostname;
+  } catch {
+    return '';
+  }
+}
+
+function isAllowedHost(host) {
+  if (!host) return false;
+  const site = hostOf(process.env.SITE_URL || '');
+  return (site && (host === site || host.endsWith(`.${site}`))) || ALLOWED_HOST_RE.test(host);
+}
+
+function sanitizeCustomData(cd) {
+  if (!cd || typeof cd !== 'object' || Array.isArray(cd)) return undefined;
+  const out = {};
+  for (const key of ['currency', 'value', 'content_name', 'content_type', 'content_category', 'content_ids']) {
+    const v = cd[key];
+    if (v === undefined || v === null) continue;
+    if (key === 'value') {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0 && n < 100000) out.value = n;
+    } else if (key === 'content_ids') {
+      if (Array.isArray(v)) out.content_ids = v.slice(0, 5).map((x) => String(x).slice(0, 64));
+    } else {
+      out[key] = String(v).slice(0, 100);
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 const handler = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -112,9 +149,17 @@ const handler = async (req, res) => {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    if (!body.eventName) {
-      return res.status(400).json({ error: 'eventName is required' });
+    if (!body.eventName || !BROWSER_ALLOWED_EVENTS.has(String(body.eventName))) {
+      return res.status(400).json({ error: 'eventName not allowed' });
     }
+    // Só aceita chamadas vindas das páginas do próprio site
+    const originHost = hostOf(req.headers.origin || req.headers.referer || '');
+    if (!isAllowedHost(originHost)) {
+      return res.status(403).json({ error: 'Origin not allowed' });
+    }
+    const sourceUrl = body.eventSourceUrl && isAllowedHost(hostOf(body.eventSourceUrl))
+      ? String(body.eventSourceUrl).slice(0, 500)
+      : req.headers.referer || '';
 
     const clientIp =
       req.headers['x-forwarded-for'] ||
@@ -125,20 +170,20 @@ const handler = async (req, res) => {
     const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
 
     const result = await sendMetaCapiEvent({
-      eventName: body.eventName,
-      eventId: body.eventId,
-      eventSourceUrl: body.eventSourceUrl || req.headers.referer || '',
-      email: body.email,
+      eventName: String(body.eventName),
+      eventId: body.eventId ? String(body.eventId).slice(0, 100) : undefined,
+      eventSourceUrl: sourceUrl,
+      email: typeof body.email === 'string' && body.email.length < 200 ? body.email : undefined,
       clientIpAddress: clientIp,
       clientUserAgent: userAgent,
-      fbp: body.fbp,
-      fbc: body.fbc,
+      fbp: typeof body.fbp === 'string' ? body.fbp.slice(0, 200) : undefined,
+      fbc: typeof body.fbc === 'string' ? body.fbc.slice(0, 300) : undefined,
       country: ipCountry,
-      customData: body.customData,
-      testEventCode: body.testEventCode,
+      customData: sanitizeCustomData(body.customData),
+      // testEventCode só pela variável de ambiente META_TEST_EVENT_CODE (nunca pelo navegador)
     });
 
-    return res.status(200).json({ ok: true, result });
+    return res.status(200).json({ ok: true, status: result && result.status });
   } catch (err) {
     console.error('[meta-capi] error:', err);
     return res.status(500).json({ error: 'Failed to forward Meta CAPI event' });

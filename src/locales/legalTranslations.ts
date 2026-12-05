@@ -60,8 +60,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'Coletamos apenas os dados estritamente necessários para personalizar seu programa de impulsão vertical: e-mail de cadastro, idade, altura, peso, posição esportiva, metas de salto e histórico de avaliações/treinos. Também detectamos o idioma do navegador e o país aproximado via endereço IP exclusivamente para exibir a moeda local correta.',
           },
           {
-            title: '2. Uso da Câmera e Processamento Local',
-            body: 'A análise de salto vertical pela câmera do dispositivo é processada localmente no seu aparelho para calcular tempo de voo e altura do salto. Não vendemos nem compartilhamos vídeos ou imagens da sua câmera com terceiros.',
+            title: '2. Uso da Câmera e Análise do Salto',
+            body: 'A análise do salto pela câmera é feita principalmente no seu aparelho para calcular tempo de voo e altura do salto. Quando a detecção automática precisa de ajuda, pequenos recortes da imagem dos pés (sem rosto) são enviados com segurança à IA do Google (Gemini) apenas para localizar a decolagem e o pouso. Nunca vendemos seus vídeos ou imagens.',
           },
           {
             title: '3. Pagamentos Seguros (Stripe)',
@@ -149,8 +149,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'Raccogliamo esclusivamente i dati necessari per personalizzare il tuo piano di elevazione verticale: indirizzo e-mail, età, altezza, peso, ruolo sportivo, obiettivi di salto e storico dei test e degli allenamenti. Rileviamo inoltre la lingua del browser e il Paese approssimativo tramite indirizzo IP al solo scopo di mostrare la valuta corretta (€ EUR in Italia e UE).',
           },
           {
-            title: '2. Fotocamera e Elaborazione Locale sul Dispositivo',
-            body: 'L’analisi del salto verticale tramite fotocamera avviene localmente sul tuo dispositivo per stimare il tempo di volo e l’altezza del salto. Non vendiamo né condividiamo video o immagini della tua fotocamera con terze parti.',
+            title: '2. Fotocamera e Analisi del Salto',
+            body: 'L’analisi del salto tramite fotocamera avviene principalmente sul tuo dispositivo per stimare il tempo di volo e l’altezza del salto. Quando il rilevamento automatico ha bisogno di supporto, piccoli ritagli dell’immagine dei piedi (senza volto) vengono inviati in modo sicuro all’IA di Google (Gemini) al solo scopo di individuare lo stacco e l’atterraggio. Non vendiamo mai i tuoi video o le tue immagini.',
           },
           {
             title: '3. Pagamenti Sicuri tramite Stripe',
@@ -238,8 +238,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'We collect only the information required to personalize your vertical jump program: account email, age, height, weight, sport position, jump goals, and evaluation/workout history. We also read browser language and approximate IP country solely to display accurate local currency pricing.',
           },
           {
-            title: '2. Camera & On-Device Processing',
-            body: 'Vertical jump camera analysis runs locally on your device to calculate flight time and jump height. We never sell or share your camera video or images with third parties.',
+            title: '2. Camera & Jump Analysis',
+            body: 'Jump analysis runs mainly on your device to calculate flight time and jump height. When automatic detection needs help, small cropped images of your feet (no face) are sent securely to Google’s AI (Gemini) solely to locate take-off and landing. We never sell your videos or images.',
           },
           {
             title: '3. Secure Payments (Stripe)',
@@ -327,8 +327,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'Recopilamos únicamente los datos necesarios para personalizar tu plan de salto vertical: correo electrónico, edad, altura, peso, posición, objetivos e historial de saltos y entrenamientos, además del idioma y país aproximado por IP para mostrar la moneda local.',
           },
           {
-            title: '2. Cámara y Procesamiento Local',
-            body: 'El análisis de salto con la cámara se ejecuta localmente en tu dispositivo. Nunca vendemos ni compartimos vídeos o imágenes de tu cámara con terceros.',
+            title: '2. Cámara y Análisis del Salto',
+            body: 'El análisis del salto con la cámara se ejecuta principalmente en tu dispositivo. Cuando la detección automática necesita ayuda, pequeños recortes de la imagen de tus pies (sin rostro) se envían de forma segura a la IA de Google (Gemini) únicamente para localizar el despegue y el aterrizaje. Nunca vendemos tus vídeos ni tus imágenes.',
           },
           {
             title: '3. Pagos Seguros (Stripe)',
@@ -407,8 +407,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'Nous collectons uniquement les données nécessaires à la personnalisation de votre programme de détente verticale : e-mail, âge, taille, poids, poste, objectifs et historique d’entraînement, ainsi que le pays approximatif via IP pour afficher la devise locale.',
           },
           {
-            title: '2. Caméra et Traitement Local',
-            body: 'L’analyse vidéo de votre saut s’effectue localement sur votre appareil. Vos vidéos ne sont jamais vendues ni partagées avec des tiers.',
+            title: '2. Caméra et Analyse du Saut',
+            body: 'L’analyse vidéo de votre saut s’effectue principalement sur votre appareil. Lorsque la détection automatique a besoin d’aide, de petits extraits d’image de vos pieds (sans visage) sont transmis de manière sécurisée à l’IA de Google (Gemini), uniquement pour repérer l’impulsion et la réception. Vos vidéos ne sont jamais vendues.',
           },
           {
             title: '3. Paiements Sécurisés (Stripe)',
@@ -474,8 +474,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
             body: 'Wir verarbeiten nur die Daten, die für Ihren Sprungkraft-Trainingsplan erforderlich sind: E-Mail, Alter, Größe, Gewicht, Position, Ziele und Trainingsverlauf sowie das ungefähre IP-Land zur Anzeige der lokalen Währung.',
           },
           {
-            title: '2. Kamera & Lokale Verarbeitung',
-            body: 'Die Sprunganalyse per Kamera erfolgt lokal auf Ihrem Gerät. Kameravideos werden niemals verkauft oder an Dritte weitergegeben.',
+            title: '2. Kamera & Sprunganalyse',
+            body: 'Die Sprunganalyse per Kamera erfolgt überwiegend lokal auf Ihrem Gerät. Wenn die automatische Erkennung Unterstützung benötigt, werden kleine Bildausschnitte Ihrer Füße (ohne Gesicht) sicher an die KI von Google (Gemini) übermittelt – ausschließlich, um Absprung und Landung zu bestimmen. Kameravideos werden niemals verkauft.',
           },
           {
             title: '3. Sichere Zahlungen (Stripe)',
@@ -537,7 +537,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Zakres Danych i Kamera',
-            body: 'Przetwarzamy wyłącznie dane potrzebne do personalizacji planu wyskoku (e-mail, parametry fizyczne, wyniki treningów). Analiza kamery działa lokalnie na urządzeniu i nie jest sprzedawana osobom trzecim.',
+            body: 'Przetwarzamy wyłącznie dane potrzebne do personalizacji planu wyskoku (e-mail, parametry fizyczne, wyniki treningów). Analiza kamery działa głównie lokalnie na urządzeniu; gdy automatyczne wykrywanie potrzebuje wsparcia, małe wycinki obrazu stóp (bez twarzy) są bezpiecznie przesyłane do AI Google (Gemini) wyłącznie w celu wyznaczenia odbicia i lądowania. Nigdy nie sprzedajemy Twoich nagrań.',
           },
           {
             title: '2. Płatności Stripe i Twoje Prawa',
@@ -591,7 +591,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Toplanan Veriler ve Kamera',
-            body: 'Yalnızca sıçrama programınızı kişiselleştirmek için gerekli bilgileri (e-posta, fiziksel ölçümler, antrenman geçmişi) işliyoruz. Kamera analizi cihazınızda yerel olarak çalışır ve üçüncü taraflarla paylaşılmaz.',
+            body: 'Yalnızca sıçrama programınızı kişiselleştirmek için gerekli bilgileri (e-posta, fiziksel ölçümler, antrenman geçmişi) işliyoruz. Kamera analizi büyük ölçüde cihazınızda yerel olarak çalışır; otomatik algılamanın desteğe ihtiyaç duyduğu durumlarda, ayaklarınızın küçük görüntü kesitleri (yüz olmadan) yalnızca kalkış ve inişi belirlemek amacıyla Google’ın yapay zekâsına (Gemini) güvenli şekilde gönderilir. Videolarınızı asla satmayız.',
           },
           {
             title: '2. Güvenli Ödemeler (Stripe) ve Haklarınız',
@@ -644,8 +644,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         intro: 'VertiCam защищает ваши персональные данные в соответствии с международными стандартами и GDPR.',
         sections: [
           {
-            title: '1. Сбор данных и локальная работа камеры',
-            body: 'Мы собираем только данные, необходимые для персонализации программы прыжка (e-mail, параметры тела, история тренировок). Анализ прыжка с камеры выполняется локально на устройстве и не передаётся третьим лицам.',
+            title: '1. Сбор данных и работа камеры',
+            body: 'Мы собираем только данные, необходимые для персонализации программы прыжка (e-mail, параметры тела, история тренировок). Анализ прыжка с камеры в основном выполняется локально на устройстве; если автоматическому распознаванию нужна помощь, небольшие фрагменты изображения стоп (без лица) безопасно передаются ИИ Google (Gemini) исключительно для определения момента отрыва и приземления. Мы никогда не продаём ваши видео.',
           },
           {
             title: '2. Безопасные платежи (Stripe) и ваши права',
@@ -698,8 +698,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         intro: 'VertiCamはお客様の個人情報を適切に保護し、GDPRおよび関連法令を遵守します。',
         sections: [
           {
-            title: '1. 収集する情報とカメラのローカル処理',
-            body: 'トレーニング計画の最適化に必要な最小限の情報（メールアドレス、体格データ、ジャンプ履歴）のみを収集します。カメラによるジャンプ解析は端末内でローカル処理され、第三者へ販売・共有されません。',
+            title: '1. 収集する情報とカメラ解析',
+            body: 'トレーニング計画の最適化に必要な最小限の情報（メールアドレス、体格データ、ジャンプ履歴）のみを収集します。カメラによるジャンプ解析は主に端末内で処理されます。自動検出に補助が必要な場合に限り、離地と着地を特定する目的でのみ、足元の小さな切り抜き画像（顔は含みません）をGoogleのAI（Gemini）へ安全に送信します。動画や画像を販売することはありません。',
           },
           {
             title: '2. 安全な決済（Stripe）とお客様の権利',
@@ -752,8 +752,8 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         intro: 'VertiCam은 국제 개인정보 보호 기준 및 GDPR을 준수하여 회원님의 정보를 안전하게 보호합니다.',
         sections: [
           {
-            title: '1. 수집 항목 및 카메라 로컬 처리',
-            body: '맞춤형 점프 프로그램 제공에 필요한 최소한의 정보(이메일, 신체 측정치, 훈련 기록)만 수집합니다. 카메라 점프 분석은 기기 내에서 로컬로 처리되며 제3자에게 판매되거나 공유되지 않습니다.',
+            title: '1. 수집 항목 및 카메라 분석',
+            body: '맞춤형 점프 프로그램 제공에 필요한 최소한의 정보(이메일, 신체 측정치, 훈련 기록)만 수집합니다. 카메라 점프 분석은 주로 기기 내에서 처리됩니다. 자동 감지에 보조가 필요한 경우에만 이륙과 착지 시점을 찾기 위한 목적으로 발 부분의 작은 이미지 조각(얼굴 제외)을 Google AI(Gemini)로 안전하게 전송합니다. 영상이나 이미지를 판매하지 않습니다.',
           },
           {
             title: '2. 안전한 결제(Stripe) 및 이용자 권리',
@@ -785,8 +785,78 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
   },
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Seção adicional da Política de Privacidade (fornecedores, cookies de marketing
+// com consentimento e opção de melhoria da IA). Inserida antes da seção de direitos
+// e com a numeração refeita automaticamente em getLegalCopy.
+// ─────────────────────────────────────────────────────────────────────────────
+const PRIVACY_PROCESSORS_SECTION: Record<SupportedLanguage, LegalSection> = {
+  pt: {
+    title: 'Fornecedores, Cookies de Marketing e Melhoria da IA',
+    body: 'Contamos com fornecedores que tratam dados em nosso nome: Supabase (conta e dados de treino), Stripe (pagamentos), Vercel (hospedagem do site) e Google Gemini (análise de recortes dos pés, quando necessária). O Meta Pixel e a API de Conversões da Meta, usados para medir nossos anúncios, só são ativados se você aceitar os cookies de marketing no aviso exibido ao abrir o site; você pode mudar essa escolha a qualquer momento no seu Perfil. Se você ativar no Perfil a opção “Ajudar a melhorar a IA”, guardamos recortes anônimos dos pés (sem rosto e sem vínculo com a sua conta) para treinar o detector de salto. Essa opção vem desligada e pode ser desativada quando quiser.',
+  },
+  it: {
+    title: 'Fornitori, Cookie di Marketing e Miglioramento dell’IA',
+    body: 'Ci avvaliamo di fornitori che trattano dati per nostro conto: Supabase (account e dati di allenamento), Stripe (pagamenti), Vercel (hosting del sito) e Google Gemini (analisi dei ritagli dei piedi, quando necessaria). Il Meta Pixel e l’API Conversioni di Meta, utilizzati per misurare le nostre campagne pubblicitarie, vengono attivati solo se accetti i cookie di marketing nell’avviso mostrato all’apertura del sito; puoi modificare la tua scelta in qualsiasi momento dal tuo Profilo. Se attivi nel Profilo l’opzione “Aiuta a migliorare l’IA”, conserviamo ritagli anonimi dei piedi (senza volto e non collegati al tuo account) per addestrare il rilevatore del salto. L’opzione è disattivata per impostazione predefinita e puoi revocarla in qualsiasi momento.',
+  },
+  en: {
+    title: 'Service Providers, Marketing Cookies & AI Improvement',
+    body: 'We rely on providers that process data on our behalf: Supabase (account and training data), Stripe (payments), Vercel (website hosting) and Google Gemini (analysis of foot crops, when needed). The Meta Pixel and Meta Conversions API, used to measure our ads, are only enabled if you accept marketing cookies in the notice shown when you open the site; you can change this choice at any time in your Profile. If you turn on “Help improve the AI” in your Profile, we keep anonymous foot crops (no face, not linked to your account) to train the jump detector. This option is off by default and can be turned off whenever you like.',
+  },
+  es: {
+    title: 'Proveedores, Cookies de Marketing y Mejora de la IA',
+    body: 'Contamos con proveedores que tratan datos en nuestro nombre: Supabase (cuenta y datos de entrenamiento), Stripe (pagos), Vercel (alojamiento del sitio) y Google Gemini (análisis de recortes de los pies, cuando es necesario). El Meta Pixel y la API de Conversiones de Meta, que usamos para medir nuestros anuncios, solo se activan si aceptas las cookies de marketing en el aviso que aparece al abrir el sitio; puedes cambiar tu elección en cualquier momento desde tu Perfil. Si activas en el Perfil la opción «Ayudar a mejorar la IA», guardamos recortes anónimos de los pies (sin rostro y sin vínculo con tu cuenta) para entrenar el detector de salto. Esta opción viene desactivada y puedes desactivarla cuando quieras.',
+  },
+  fr: {
+    title: 'Prestataires, Cookies Marketing et Amélioration de l’IA',
+    body: 'Nous faisons appel à des prestataires qui traitent des données pour notre compte : Supabase (compte et données d’entraînement), Stripe (paiements), Vercel (hébergement du site) et Google Gemini (analyse d’extraits d’image des pieds, si nécessaire). Le Meta Pixel et l’API Conversions de Meta, utilisés pour mesurer nos publicités, ne sont activés que si vous acceptez les cookies marketing dans le bandeau affiché à l’ouverture du site ; vous pouvez modifier ce choix à tout moment depuis votre Profil. Si vous activez dans votre Profil l’option « Aider à améliorer l’IA », nous conservons des extraits anonymes des pieds (sans visage et non liés à votre compte) pour entraîner le détecteur de saut. Cette option est désactivée par défaut et peut être désactivée à tout moment.',
+  },
+  de: {
+    title: 'Dienstleister, Marketing-Cookies & KI-Verbesserung',
+    body: 'Wir nutzen Dienstleister, die Daten in unserem Auftrag verarbeiten: Supabase (Konto und Trainingsdaten), Stripe (Zahlungen), Vercel (Website-Hosting) und Google Gemini (Analyse von Fußausschnitten, falls erforderlich). Das Meta Pixel und die Meta Conversions API, mit denen wir unsere Werbung messen, werden nur aktiviert, wenn Sie Marketing-Cookies im Hinweis beim Öffnen der Website zustimmen; Sie können Ihre Wahl jederzeit in Ihrem Profil ändern. Wenn Sie im Profil die Option „KI verbessern helfen“ aktivieren, speichern wir anonyme Fußausschnitte (ohne Gesicht und ohne Bezug zu Ihrem Konto), um den Sprungdetektor zu trainieren. Diese Option ist standardmäßig deaktiviert und kann jederzeit ausgeschaltet werden.',
+  },
+  pl: {
+    title: 'Dostawcy, Pliki Cookie Marketingowe i Ulepszanie AI',
+    body: 'Korzystamy z dostawców przetwarzających dane w naszym imieniu: Supabase (konto i dane treningowe), Stripe (płatności), Vercel (hosting strony) oraz Google Gemini (analiza wycinków obrazu stóp, gdy jest potrzebna). Meta Pixel i API konwersji Meta, służące do pomiaru naszych reklam, są włączane wyłącznie po zaakceptowaniu marketingowych plików cookie w komunikacie wyświetlanym po otwarciu strony; swój wybór możesz zmienić w dowolnym momencie w Profilu. Jeśli włączysz w Profilu opcję „Pomóż ulepszać AI”, przechowujemy anonimowe wycinki obrazu stóp (bez twarzy i bez powiązania z Twoim kontem) do trenowania detektora skoku. Opcja jest domyślnie wyłączona i możesz ją wyłączyć w każdej chwili.',
+  },
+  tr: {
+    title: 'Hizmet Sağlayıcılar, Pazarlama Çerezleri ve Yapay Zekâ Geliştirme',
+    body: 'Verileri bizim adımıza işleyen hizmet sağlayıcılarla çalışıyoruz: Supabase (hesap ve antrenman verileri), Stripe (ödemeler), Vercel (site barındırma) ve Google Gemini (gerektiğinde ayak görüntü kesitlerinin analizi). Reklamlarımızı ölçmek için kullanılan Meta Pikseli ve Meta Dönüşüm API’si, yalnızca siteyi açtığınızda gösterilen bildirimde pazarlama çerezlerini kabul ederseniz etkinleşir; bu tercihinizi Profilinizden istediğiniz zaman değiştirebilirsiniz. Profilinizde “Yapay zekâyı geliştirmeye yardım et” seçeneğini açarsanız, sıçrama dedektörünü eğitmek için anonim ayak kesitlerini (yüz olmadan ve hesabınızla ilişkilendirilmeden) saklarız. Bu seçenek varsayılan olarak kapalıdır ve dilediğiniz zaman kapatılabilir.',
+  },
+  ru: {
+    title: 'Поставщики услуг, маркетинговые cookie и улучшение ИИ',
+    body: 'Мы привлекаем поставщиков, которые обрабатывают данные по нашему поручению: Supabase (аккаунт и данные тренировок), Stripe (платежи), Vercel (хостинг сайта) и Google Gemini (анализ фрагментов изображения стоп, когда это необходимо). Meta Pixel и Meta Conversions API, с помощью которых мы оцениваем эффективность рекламы, включаются только если вы примете маркетинговые cookie в уведомлении при открытии сайта; изменить выбор можно в любой момент в Профиле. Если вы включите в Профиле опцию «Помочь улучшить ИИ», мы сохраняем анонимные фрагменты изображения стоп (без лица и без привязки к вашему аккаунту) для обучения детектора прыжка. По умолчанию опция выключена, и её можно отключить в любой момент.',
+  },
+  ja: {
+    title: '委託先、マーケティングCookie、AIの改善',
+    body: '当社は、当社に代わってデータを処理する委託先を利用しています：Supabase（アカウントとトレーニングデータ）、Stripe（決済）、Vercel（サイトのホスティング）、Google Gemini（必要な場合の足元切り抜き画像の解析）。広告効果の測定に使うMetaピクセルおよびMetaコンバージョンAPIは、サイトを開いた際に表示される通知でマーケティングCookieに同意した場合にのみ有効になります。この選択はプロフィールからいつでも変更できます。プロフィールで「AIの改善に協力する」をオンにした場合に限り、ジャンプ検出器の学習のため、匿名の足元切り抜き画像（顔を含まず、アカウントとは紐づけません）を保存します。このオプションは初期設定でオフになっており、いつでもオフにできます。',
+  },
+  ko: {
+    title: '수탁업체, 마케팅 쿠키 및 AI 개선',
+    body: '당사는 당사를 대신하여 데이터를 처리하는 수탁업체를 이용합니다: Supabase(계정 및 훈련 데이터), Stripe(결제), Vercel(사이트 호스팅), Google Gemini(필요한 경우 발 부분 이미지 조각 분석). 광고 성과 측정에 사용하는 Meta 픽셀과 Meta 전환 API는 사이트를 열 때 표시되는 안내에서 마케팅 쿠키에 동의한 경우에만 활성화됩니다. 이 선택은 프로필에서 언제든지 변경할 수 있습니다. 프로필에서 ‘AI 개선에 참여하기’를 켠 경우에만 점프 감지기 학습을 위해 익명의 발 부분 이미지 조각(얼굴 제외, 계정과 연결되지 않음)을 보관합니다. 이 옵션은 기본적으로 꺼져 있으며 언제든지 끌 수 있습니다.',
+  },
+};
+
+function withProcessorsSection(dict: LegalDictionary, language: SupportedLanguage): LegalDictionary {
+  const extra = PRIVACY_PROCESSORS_SECTION[language] || PRIVACY_PROCESSORS_SECTION.en;
+  const original = dict.docs.privacy.sections;
+  // Insere antes da última seção (direitos do titular) e renumera "N. Título"
+  const merged = [...original.slice(0, -1), extra, ...original.slice(-1)].map((sec, idx) => ({
+    ...sec,
+    title: `${idx + 1}. ${sec.title.replace(/^\d+\.\s*/, '')}`,
+  }));
+  return {
+    ...dict,
+    docs: {
+      ...dict.docs,
+      privacy: { ...dict.docs.privacy, sections: merged },
+    },
+  };
+}
+
 export function getLegalCopy(language: SupportedLanguage): LegalDictionary {
-  return LEGAL_TRANSLATIONS[language] || LEGAL_TRANSLATIONS.en;
+  const dict = LEGAL_TRANSLATIONS[language] || LEGAL_TRANSLATIONS.en;
+  return withProcessorsSection(dict, LEGAL_TRANSLATIONS[language] ? language : 'en');
 }
 
 export function detectLegalDocFromUrl(): LegalDocTab | null {

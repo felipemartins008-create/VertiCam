@@ -95,7 +95,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     userProfile,
     updateProfile,
     navigate,
-    setSubscribed,
     reloadUserData,
     language,
     setLanguage,
@@ -346,7 +345,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     try {
       const authResult = await AuthService.signIn(emailTrimmed, passTrimmed);
       if (authResult.success) {
-        setSubscribed(true);
+        // Assinatura é conferida no servidor dentro de reloadUserData (sem pagamento → paywall)
         const { profile, history, evals } = await reloadUserData();
         setLoginLoading(false);
         setIsLoginModalVisible(false);
@@ -389,8 +388,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   }, [previewStep, previewNonce]);
 
-  // Countdown timer per offerta (Step 13 - 09:41 stile BetterMe)
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(581);
 
   const analysisSteps = q.step12.analysisSteps;
 
@@ -430,24 +427,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   }, [currentStep]);
 
-  // Timer per Step 13
-  useEffect(() => {
-    if (currentStep === 13) {
-      const timer = setInterval(() => {
-        setSecondsRemaining((prev) => (prev > 0 ? prev - 1 : 0));
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [currentStep]);
+  // (Contador regressivo da oferta removido: era urgência falsa — o preço não mudava ao zerar.)
 
-  const formatCountdown = (totalSec: number) => {
-    const mins = Math.floor(totalSec / 60);
-    const secs = totalSec % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  const countdownMins = Math.floor(secondsRemaining / 60).toString().padStart(2, '0');
-  const countdownSecs = (secondsRemaining % 60).toString().padStart(2, '0');
 
   const handleNextStep = () => {
     setCurrentStep((prev) => prev + 1);
@@ -1045,38 +1026,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 ? q.header.categories.method
                 : q.header.categories.biometrics}
             </Text>
-          )}
-
-          {/* Timer di Urgenza Header (Step 13 - Offerta BetterMe) */}
-          {currentStep === 13 && (
-            <View style={[styles.headerOfferTimerBox, !isDesktop && styles.headerOfferTimerBoxMobile]}>
-              {isDesktop ? (
-                <Text style={styles.headerOfferTimerLabel}>{q.header.offerTimerLabel}</Text>
-              ) : (
-                <Flame size={18} color="#FF9100" />
-              )}
-              <View style={[styles.betterMeTimerWidget, !isDesktop && styles.betterMeTimerWidgetMobile]}>
-                <View style={[styles.timerDigitUnitCol, !isDesktop && styles.timerDigitUnitColMobile]}>
-                  <Text style={[styles.betterMeTimerDigits, !isDesktop && styles.betterMeTimerDigitsMobile]}>
-                    {countdownMins}
-                  </Text>
-                  <Text style={[styles.betterMeTimerUnitText, !isDesktop && styles.betterMeTimerUnitTextMobile]}>
-                    {q.header.minutes}
-                  </Text>
-                </View>
-
-                <Text style={[styles.betterMeTimerColon, !isDesktop && styles.betterMeTimerColonMobile]}>:</Text>
-
-                <View style={[styles.timerDigitUnitCol, !isDesktop && styles.timerDigitUnitColMobile]}>
-                  <Text style={[styles.betterMeTimerDigits, !isDesktop && styles.betterMeTimerDigitsMobile]}>
-                    {countdownSecs}
-                  </Text>
-                  <Text style={[styles.betterMeTimerUnitText, !isDesktop && styles.betterMeTimerUnitTextMobile]}>
-                    {q.header.seconds}
-                  </Text>
-                </View>
-              </View>
-            </View>
           )}
 
           {currentStep !== 12 && (

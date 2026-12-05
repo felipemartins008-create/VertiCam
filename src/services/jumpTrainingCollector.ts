@@ -1,5 +1,6 @@
 /**
- * VertiCam — Coletor silencioso de recortes dos pés para auto-melhoria do modelo ML.
+ * VertiCam — Coletor (opt-in) de recortes dos pés para auto-melhoria do modelo ML.
+ * Só roda se o atleta ativou "Ajudar a melhorar a IA" no Perfil.
  *
  * Ao confirmar os saltos, extrai em segundo plano uma tirinha 4x3 (12 quadros de 128x128)
  * APENAS da região dos pés (sem rosto/identidade) ao redor da decolagem e do pouso
@@ -10,6 +11,7 @@
  */
 import { Platform } from 'react-native';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
+import { hasMlConsent } from './consent';
 
 export interface ConfirmedJumpSampleInput {
   videoUrl: string;
@@ -64,6 +66,10 @@ async function canvasToBlob(canvas: HTMLCanvasElement, quality = 0.84): Promise<
  */
 export function collectConfirmedJumpSamples(input: ConfirmedJumpSampleInput): void {
   if (Platform.OS !== 'web' || typeof document === 'undefined' || !isSupabaseConfigured) {
+    return;
+  }
+  // GDPR: só envia se o atleta ativou "Ajudar a melhorar a IA" no Perfil (desligado por padrão)
+  if (!hasMlConsent()) {
     return;
   }
   if (!input.videoUrl) return;

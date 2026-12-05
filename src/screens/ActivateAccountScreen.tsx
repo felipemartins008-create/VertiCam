@@ -33,7 +33,6 @@ import { getAuthPaywallCopy } from '../services/i18n';
 export const ActivateAccountScreen: React.FC = () => {
   const {
     navigate,
-    setSubscribed,
     updateProfile,
     updateBaseline,
     reloadUserData,
@@ -102,7 +101,7 @@ export const ActivateAccountScreen: React.FC = () => {
       }
 
       clearAllLocalUserCaches();
-      setSubscribed(true);
+      // reloadUserData confere a assinatura no servidor; sem pagamento a trava mostra o paywall
       await reloadUserData();
       setLoading(false);
       navigate('Dashboard');
@@ -200,7 +199,6 @@ export const ActivateAccountScreen: React.FC = () => {
         legLengthCm: legNum,
         position,
         availableEquipment: equipment,
-        isSubscribed: true,
         hasCompletedInitialEvaluation: false,
       });
 
@@ -210,7 +208,6 @@ export const ActivateAccountScreen: React.FC = () => {
         user_leg_length_cm: legNum,
       });
 
-      setSubscribed(true);
       await reloadUserData();
       setLoading(false);
       navigate('OnboardingTutorial');

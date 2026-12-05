@@ -35,6 +35,49 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
+const MAX_STRIPS = 12;
+const MAX_IMAGE_BASE64_CHARS = 800_000; // ~600 KB de JPEG
+
+function isValidStrip(s: any): s is StripInput {
+  return (
+    s &&
+    Number.isInteger(s.jumpIndex) && s.jumpIndex >= 0 && s.jumpIndex < 10 &&
+    (s.kind === "takeoff" || s.kind === "landing") &&
+    Number.isInteger(s.frameCount) && s.frameCount >= 1 && s.frameCount <= 16 &&
+    typeof s.imageBase64 === "string" &&
+    s.imageBase64.length > 100 &&
+    s.imageBase64.length <= MAX_IMAGE_BASE64_CHARS &&
+    /^[A-Za-z0-9+/=]+$/.test(s.imageBase64.slice(0, 200))
+  );
+}
+
+/** Confere o token do usuário no Supabase Auth e se o perfil dele é assinante ativo. */
+async function getAuthorizedSubscriber(req: Request): Promise<{ id: string } | null> {
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || serviceKey;
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!supabaseUrl || !serviceKey || !token) return null;
+
+  const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+  });
+  if (!userResp.ok) return null;
+  const user = await userResp.json();
+  if (!user?.id) return null;
+
+  const adminHeaders: Record<string, string> = { apikey: serviceKey };
+  if (!serviceKey.startsWith("sb_secret_")) adminHeaders.Authorization = `Bearer ${serviceKey}`;
+  const profResp = await fetch(
+    `${supabaseUrl}/rest/v1/profiles?user_id=eq.${encodeURIComponent(user.id)}&select=is_subscribed&limit=1`,
+    { headers: adminHeaders }
+  );
+  if (!profResp.ok) return null;
+  const rows = await profResp.json();
+  return Array.isArray(rows) && rows[0]?.is_subscribed === true ? { id: user.id } : null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -49,8 +92,25 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    // 1. Só atleta logado e com assinatura ativa usa a IA (protege o custo do Gemini)
+    const authUser = await getAuthorizedSubscriber(req);
+    if (!authUser) {
+      return new Response(
+        JSON.stringify({ error: "Unauthorized", results: [] }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const body = await req.json();
-    const strips: StripInput[] = Array.isArray(body?.strips) ? body.strips : [];
+    const rawStrips: unknown[] = Array.isArray(body?.strips) ? body.strips : [];
+    // 2. Limites de tamanho: no máximo 12 tirinhas por chamada, ~600 KB cada
+    if (rawStrips.length > MAX_STRIPS) {
+      return new Response(
+        JSON.stringify({ error: "Too many strips", results: [] }),
+        { status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const strips: StripInput[] = rawStrips.filter(isValidStrip);
     if (strips.length === 0) {
       return new Response(
         JSON.stringify({ error: "No strips provided", results: [] }),
@@ -118,8 +178,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!geminiResp) {
+      console.error(`[analyze-jump-frames] Gemini ${lastStatus}: ${lastErrText.slice(0, 500)}`);
       return new Response(
-        JSON.stringify({ error: `Gemini error ${lastStatus}`, detail: lastErrText, results: [] }),
+        JSON.stringify({ error: `Gemini error ${lastStatus}`, results: [] }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

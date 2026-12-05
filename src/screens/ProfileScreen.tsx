@@ -12,6 +12,7 @@ import {
   Pressable,
   Linking,
   Platform,
+  Switch,
 } from 'react-native';
 import {
   CreditCard,
@@ -38,9 +39,37 @@ import {
 } from '../services/i18n';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
+import { SubscriptionService } from '../services/supabase';
+import { getConsentCopy } from '../locales/consentTranslations';
+import {
+  hasMarketingConsent,
+  hasMlConsent,
+  setMarketingConsent,
+  setMlConsent,
+} from '../services/consent';
+import { initMetaPixel } from '../services/metaPixel';
 
 export const ProfileScreen: React.FC = () => {
   const { userProfile, updateProfile, logout, language, setLanguage } = useApp();
+  const consentCopy = getConsentCopy(language);
+  const [marketingOn, setMarketingOn] = useState<boolean>(() => hasMarketingConsent());
+  const [mlOn, setMlOn] = useState<boolean>(() => hasMlConsent());
+
+  const toggleMarketing = (value: boolean) => {
+    setMarketingOn(value);
+    setMarketingConsent(value);
+    if (value) {
+      initMetaPixel();
+    } else if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      // Revogação: recarrega para descarregar o script do Pixel já carregado
+      window.location.reload();
+    }
+  };
+
+  const toggleMl = (value: boolean) => {
+    setMlOn(value);
+    setMlConsent(value);
+  };
   const copy = getAppCopy(language).profile;
   const legalCopy = getLegalCopy(language);
   const activeLangOption = getLanguageOption(language);
@@ -93,32 +122,15 @@ export const ProfileScreen: React.FC = () => {
   };
 
   const handleStripePortal = async () => {
-    const email = userProfile.email;
-    if (email && email.includes('@')) {
-      try {
-        const returnUrl =
-          Platform.OS === 'web' && typeof window !== 'undefined'
-            ? window.location.origin
-            : undefined;
-        const res = await fetch('/api/create-portal-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, returnUrl }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.url) {
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-              window.location.href = data.url;
-            } else {
-              await Linking.openURL(data.url);
-            }
-            return;
-          }
-        }
-      } catch {
-        // Fallback to informational alert below
+    // O servidor identifica o cliente Stripe pelo login (token), nunca por um e-mail enviado pelo app
+    const url = await SubscriptionService.getPortalUrl();
+    if (url) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.location.href = url;
+      } else {
+        await Linking.openURL(url);
       }
+      return;
     }
 
     Alert.alert(copy.managePaymentsTitle, copy.managePaymentsMsg, [
@@ -405,6 +417,22 @@ export const ProfileScreen: React.FC = () => {
             >
               <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.refund}</Text>
             </TouchableOpacity>
+          </View>
+
+          {/* Consentimentos (podem ser alterados a qualquer momento) */}
+          <View style={[styles.settingsRow, { marginTop: 10 }]}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.accountItemLabel}>{consentCopy.marketingLabel}</Text>
+              <Text style={styles.accountItemSub}>{consentCopy.marketingDesc}</Text>
+            </View>
+            <Switch value={marketingOn} onValueChange={toggleMarketing} />
+          </View>
+          <View style={styles.settingsRow}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={styles.accountItemLabel}>{consentCopy.mlLabel}</Text>
+              <Text style={styles.accountItemSub}>{consentCopy.mlDesc}</Text>
+            </View>
+            <Switch value={mlOn} onValueChange={toggleMl} />
           </View>
         </View>
       </ScrollView>

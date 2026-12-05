@@ -1,4 +1,5 @@
 const https = require('https');
+const { getUserFromRequest } = require('./_lib/billing');
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY;
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
@@ -54,7 +55,7 @@ module.exports = async (req, res) => {
   // CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -71,8 +72,15 @@ module.exports = async (req, res) => {
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const planId = PLANS[body.planId] ? body.planId : '3_months';
-    const email = body.email || undefined;
-    const uiMode = body.uiMode || 'embedded_page';
+    // Se o atleta já está logado, a compra fica vinculada ao id dele (não depende do e-mail)
+    let authUser = null;
+    try {
+      authUser = await getUserFromRequest(req);
+    } catch {
+      authUser = null;
+    }
+    const email = (authUser && authUser.email) || body.email || undefined;
+    const uiMode = body.uiMode === 'hosted' ? 'hosted' : 'embedded_page';
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
     const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
     const currencyKey = resolveCurrencyByCountry(ipCountry, langCode);
@@ -96,7 +104,8 @@ module.exports = async (req, res) => {
       `locale=${encodeURIComponent(stripeLocale)}`,
       `metadata[plan_id]=${encodeURIComponent(planId)}`,
       `metadata[country]=${encodeURIComponent(ipCountry || 'XX')}`,
-      `subscription_data[metadata][plan_id]=${encodeURIComponent(planId)}`
+      `subscription_data[metadata][plan_id]=${encodeURIComponent(planId)}`,
+      `metadata[ads_consent]=${body.adsConsent === true ? '1' : '0'}`
     ];
 
     if (uiMode === 'embedded_page') {
@@ -106,7 +115,13 @@ module.exports = async (req, res) => {
       params.push(`cancel_url=${encodeURIComponent(`${origin}/?payment=cancel`)}`);
     }
 
-    if (email && email.includes('@')) {
+    if (authUser && authUser.id) {
+      params.push(`client_reference_id=${encodeURIComponent(authUser.id)}`);
+      params.push(`metadata[user_id]=${encodeURIComponent(authUser.id)}`);
+      params.push(`subscription_data[metadata][user_id]=${encodeURIComponent(authUser.id)}`);
+    }
+
+    if (email && typeof email === 'string' && email.includes('@')) {
       params.push(`customer_email=${encodeURIComponent(email.trim())}`);
     }
 

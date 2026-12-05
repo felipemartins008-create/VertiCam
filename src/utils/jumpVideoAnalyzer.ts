@@ -1,3 +1,4 @@
+import { SubscriptionService } from '../services/supabase';
 /**
  * VertiCam — Detector de Saltos por Estimativa de Pose (MediaPipe Pose Landmarker)
  *
@@ -1275,7 +1276,10 @@ export async function analyzeJumpVideo(
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
     'sb_publishable_VHxOSFJSFokTK83Dc3nJxg__9GuWu44';
 
-  if (!soleTracked && supabaseUrl && supabaseAnonKey && finalSelection.length > 0 && vW > 0 && vH > 0) {
+  // A função de IA exige o login do atleta (assinante); sem login ela recusa
+  const userAccessToken = await SubscriptionService.getAccessToken();
+
+  if (!soleTracked && userAccessToken && supabaseUrl && supabaseAnonKey && finalSelection.length > 0 && vW > 0 && vH > 0) {
     try {
       const cols = 4;
       const rows = 4;
@@ -1377,7 +1381,7 @@ export async function analyzeJumpVideo(
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
-                  Authorization: `Bearer ${supabaseAnonKey}`,
+                  Authorization: `Bearer ${userAccessToken}`,
                   apikey: supabaseAnonKey,
                 },
                 body: JSON.stringify({

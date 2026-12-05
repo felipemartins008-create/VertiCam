@@ -146,7 +146,6 @@ export const JumpService = {
             standing_reach_cm: profile.standingReachCm || null,
             initial_jump_cm: profile.initialJumpCm ?? null,
             current_record_cm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
-            is_subscribed: profile.isSubscribed ?? true,
             updated_at: new Date().toISOString(),
           };
 
@@ -163,7 +162,6 @@ export const JumpService = {
             standing_reach_cm: profile.standingReachCm || null,
             initial_jump_cm: profile.initialJumpCm ?? null,
             current_record_cm: profile.currentJumpCm ?? (profile as any).currentRecordCm ?? null,
-            is_subscribed: profile.isSubscribed ?? true,
             updated_at: new Date().toISOString(),
           };
 
@@ -258,7 +256,7 @@ export const JumpService = {
                 : (meta.standingReachCm ? Number(meta.standingReachCm) : 0),
               initialJumpCm: initialJump,
               currentJumpCm: currentJump,
-              isSubscribed: data.is_subscribed ?? true,
+              isSubscribed: data.is_subscribed === true,
               workoutDays: Array.isArray(data.workout_days) && data.workout_days.length > 0 ? data.workout_days : meta.workoutDays,
               hasCompletedInitialEvaluation: Boolean(
                 data.has_completed_initial_evaluation ||
@@ -293,7 +291,7 @@ export const JumpService = {
             standingReachCm: meta.standingReachCm ? Number(meta.standingReachCm) : 0,
             initialJumpCm: meta.initialJumpCm != null ? Number(meta.initialJumpCm) : undefined,
             currentJumpCm: meta.currentJumpCm != null ? Number(meta.currentJumpCm) : undefined,
-            isSubscribed: true,
+            isSubscribed: false,
             workoutDays: meta.workoutDays,
             hasCompletedInitialEvaluation: Boolean(meta.hasCompletedInitialEvaluation),
             nextEvaluationDate: meta.nextEvaluationDate,
@@ -334,7 +332,7 @@ export const AuthService = {
               id: data.user.id,
               email: data.user.email,
               fullName: data.user.user_metadata?.full_name || 'Atleta VertiCam',
-              isSubscribed: true,
+              isSubscribed: false,
             },
           };
         }
@@ -365,7 +363,6 @@ export const AuthService = {
           options: {
             data: {
               full_name: fullName || 'Atleta VertiCam',
-              is_subscribed: true,
             },
           },
         });
@@ -383,7 +380,7 @@ export const AuthService = {
               id: data.user.id,
               email: data.user.email,
               fullName: fullName || 'Atleta VertiCam',
-              isSubscribed: true,
+              isSubscribed: false,
             },
           };
         }
@@ -398,7 +395,7 @@ export const AuthService = {
         id: `offline-${Date.now()}`,
         email: cleanEmail,
         fullName: fullName || 'Atleta VertiCam',
-        isSubscribed: true,
+        isSubscribed: false,
       },
     };
   },
@@ -420,7 +417,7 @@ export const AuthService = {
             id: session.user.id,
             email: session.user.email,
             fullName: session.user.user_metadata?.full_name || 'Atleta VertiCam',
-            isSubscribed: true,
+            isSubscribed: false,
           };
         }
       } catch {
@@ -428,5 +425,106 @@ export const AuthService = {
       }
     }
     return null;
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Assinatura: a verdade vem SEMPRE do servidor (/api/sync-subscription), que
+// confere no Stripe. O app nunca mais marca "assinante" por conta própria.
+// ─────────────────────────────────────────────────────────────────────────────
+const PENDING_CHECKOUT_KEY = 'verticam_pending_checkout_session';
+
+export interface SubscriptionSyncResult {
+  ok: boolean;
+  isSubscribed: boolean;
+  status?: string;
+  conflict?: boolean;
+}
+
+function canUseStorage(): boolean {
+  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+}
+
+export function savePendingCheckoutSession(sessionId: string): void {
+  if (!canUseStorage() || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return;
+  try {
+    window.localStorage.setItem(PENDING_CHECKOUT_KEY, sessionId);
+  } catch {}
+}
+
+export function getPendingCheckoutSession(): string | null {
+  if (!canUseStorage()) return null;
+  try {
+    return window.localStorage.getItem(PENDING_CHECKOUT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingCheckoutSession(): void {
+  if (!canUseStorage()) return;
+  try {
+    window.localStorage.removeItem(PENDING_CHECKOUT_KEY);
+  } catch {}
+}
+
+async function getAccessToken(): Promise<string | null> {
+  if (!isSupabaseConfigured) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.access_token || null;
+  } catch {
+    return null;
+  }
+}
+
+export const SubscriptionService = {
+  getAccessToken,
+
+  /** Confere a assinatura no servidor. Usa (e consome) o session_id pendente do checkout. */
+  async sync(): Promise<SubscriptionSyncResult> {
+    const token = await getAccessToken();
+    if (!token) return { ok: false, isSubscribed: false };
+    const sessionId = getPendingCheckoutSession();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+    try {
+      const res = await fetch('/api/sync-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(sessionId ? { sessionId } : {}),
+        signal: controller?.signal,
+      });
+      if (res.status === 409) {
+        clearPendingCheckoutSession();
+        return { ok: true, isSubscribed: false, conflict: true };
+      }
+      if (!res.ok) return { ok: false, isSubscribed: false };
+      const data = await res.json();
+      if (data?.isSubscribed) clearPendingCheckoutSession();
+      return { ok: true, isSubscribed: Boolean(data?.isSubscribed), status: data?.status };
+    } catch {
+      return { ok: false, isSubscribed: false };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  },
+
+  /** URL do Portal do Cliente Stripe da conta logada (ou null). */
+  async getPortalUrl(): Promise<string | null> {
+    const token = await getAccessToken();
+    if (!token) return null;
+    try {
+      const res = await fetch('/api/create-portal-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: '{}',
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return typeof data?.url === 'string' ? data.url : null;
+    } catch {
+      return null;
+    }
   },
 };
