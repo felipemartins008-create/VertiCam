@@ -13,7 +13,7 @@ const ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
 
 // Contas com acesso cortesia (dono, testers). Separe por vírgula na variável COMP_ACCESS_EMAILS.
 const COMP_ACCESS_EMAILS = new Set(
-  String(process.env.COMP_ACCESS_EMAILS || 'felipemartins008@gmail.com')
+  String(process.env.COMP_ACCESS_EMAILS || 'felipemartins008@gmail.com,feh97@hotmail.com,minakauan4@gmail.com')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)

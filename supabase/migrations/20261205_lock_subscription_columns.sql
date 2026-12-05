@@ -153,5 +153,5 @@ CREATE POLICY "Allow app to upload feet crop strips"
 -- UPDATE public.profiles
 --    SET is_subscribed = false, subscription_status = 'inactive'
 --  WHERE stripe_customer_id IS NULL
---    AND lower(email) <> 'felipemartins008@gmail.com';
+--    AND lower(email) NOT IN ('felipemartins008@gmail.com', 'feh97@hotmail.com', 'minakauan4@gmail.com');
 -- ============================================================================
