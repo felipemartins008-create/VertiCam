@@ -1,15 +1,18 @@
 const crypto = require('crypto');
-const https = require('https');
 const { sendMetaCapiEvent } = require('./meta-capi');
-const { planFromSubscription, promoteDefaultPaymentMethod } = require('./_lib/billing');
+const {
+  ACTIVE_STATUSES,
+  STRIPE_SECRET_KEY,
+  httpsJson: httpsJsonRequest,
+  stripe,
+  supabaseAdminHeaders: buildSupabaseAdminHeaders,
+  planFromSubscription,
+  promoteDefaultPaymentMethod,
+} = require('./_lib/billing');
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
-const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY || '';
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-
-// past_due = Stripe ainda está tentando cobrar: mantém o acesso durante as novas tentativas
-const ACTIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
 const TIMESTAMP_TOLERANCE_SEC = 300; // 5 minutes
 
 // Lê os bytes EXATOS enviados pelo Stripe (necessário para validar a assinatura).
@@ -69,52 +72,10 @@ function verifyStripeSignature(rawBodyBuffer, signatureHeader, secret) {
   });
 }
 
-function httpsJsonRequest(urlString, { method = 'GET', headers = {}, body = null } = {}) {
-  return new Promise((resolve, reject) => {
-    const parsedUrl = new URL(urlString);
-    const payload = body !== null ? (typeof body === 'string' ? body : JSON.stringify(body)) : null;
-
-    const reqHeaders = { ...headers };
-    if (payload !== null && !reqHeaders['Content-Length']) {
-      reqHeaders['Content-Length'] = Buffer.byteLength(payload);
-    }
-
-    const req = https.request(
-      {
-        hostname: parsedUrl.hostname,
-        port: parsedUrl.port || 443,
-        path: `${parsedUrl.pathname}${parsedUrl.search}`,
-        method,
-        headers: reqHeaders,
-      },
-      (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
-          let json = null;
-          try {
-            json = raw ? JSON.parse(raw) : null;
-          } catch {
-            json = { raw };
-          }
-          resolve({ status: res.statusCode || 500, data: json });
-        });
-      }
-    );
-
-    req.on('error', reject);
-    if (payload !== null) req.write(payload);
-    req.end();
-  });
-}
-
 async function fetchStripeCustomerEmail(customerId) {
   if (!customerId || !STRIPE_SECRET_KEY) return null;
   try {
-    const res = await httpsJsonRequest(`https://api.stripe.com/v1/customers/${encodeURIComponent(customerId)}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${STRIPE_SECRET_KEY}` },
-    });
+    const res = await stripe(`/v1/customers/${encodeURIComponent(customerId)}`);
     if (res.status === 200 && res.data && res.data.email) {
       return String(res.data.email).trim().toLowerCase();
     }
@@ -122,20 +83,6 @@ async function fetchStripeCustomerEmail(customerId) {
     // Non-fatal
   }
   return null;
-}
-
-function buildSupabaseAdminHeaders(extra = {}) {
-  const headers = {
-    apikey: SUPABASE_SERVICE_ROLE_KEY,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-  // New Supabase opaque secret keys (sb_secret_...) must NOT be sent as Bearer JWT;
-  // legacy JWT service_role keys (eyJ...) require Authorization: Bearer.
-  if (SUPABASE_SERVICE_ROLE_KEY && !SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
-    headers.Authorization = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
-  }
-  return headers;
 }
 
 async function recordWebhookEvent(eventRow) {
@@ -155,7 +102,6 @@ async function recordWebhookEvent(eventRow) {
 
 async function updateSupabaseProfile({
   userId,
-  email,
   stripeCustomerId,
   stripeSubscriptionId,
   isSubscribed,
@@ -185,15 +131,15 @@ async function updateSupabaseProfile({
   if (currentPeriodEndIso) fullPatch.subscription_current_period_end = currentPeriodEndIso;
 
   const filters = [];
-  // 1º o id do usuário (vem do checkout feito logado), depois o cliente Stripe, por último o e-mail
+  // 1º o id do usuário (vem do checkout feito logado), depois o cliente Stripe.
+  // NUNCA pelo e-mail: como o Supabase confirma e-mail automaticamente, qualquer um poderia
+  // criar conta com o e-mail de quem acabou de pagar e ficar com a assinatura. Quem compra
+  // antes de criar a conta é ligado depois pelo /api/sync-subscription com a sessão do checkout.
   if (userId && /^[0-9a-f-]{36}$/i.test(userId)) {
     filters.push(`user_id=eq.${encodeURIComponent(userId)}`);
   }
   if (stripeCustomerId) {
     filters.push(`stripe_customer_id=eq.${encodeURIComponent(stripeCustomerId)}`);
-  }
-  if (email) {
-    filters.push(`email=eq.${encodeURIComponent(email.trim().toLowerCase())}`);
   }
 
   // Eventos de uma assinatura antiga (ex.: a cancelada, depois que o atleta assinou de novo)
@@ -208,24 +154,6 @@ async function updateSupabaseProfile({
       headers: baseHeaders,
       body: fullPatch,
     });
-
-    // If extended columns don't exist yet (400), retry with minimal patch
-    if (res.status === 400 && email && typeof isSubscribed === 'boolean') {
-      const minimalRes = await httpsJsonRequest(
-        `${SUPABASE_URL}/rest/v1/profiles?email=eq.${encodeURIComponent(email.trim().toLowerCase())}`,
-        {
-          method: 'PATCH',
-          headers: baseHeaders,
-          body: {
-            is_subscribed: Boolean(isSubscribed),
-            updated_at: new Date().toISOString(),
-          },
-        }
-      );
-      if (minimalRes.status >= 200 && minimalRes.status < 300 && Array.isArray(minimalRes.data) && minimalRes.data.length > 0) {
-        return { updated: true, count: minimalRes.data.length, mode: 'minimal' };
-      }
-    }
 
     if (res.status >= 200 && res.status < 300 && Array.isArray(res.data) && res.data.length > 0) {
       return { updated: true, count: res.data.length, mode: 'full' };
@@ -329,7 +257,6 @@ const handler = async (req, res) => {
       if (paid) {
         syncResult = await updateSupabaseProfile({
           userId,
-          email,
           stripeCustomerId,
           stripeSubscriptionId,
           isSubscribed: true,
@@ -368,7 +295,6 @@ const handler = async (req, res) => {
     } else if (eventType === 'invoice.paid') {
       syncResult = await updateSupabaseProfile({
         userId,
-        email,
         stripeCustomerId,
         stripeSubscriptionId,
         isSubscribed: true,
@@ -380,7 +306,6 @@ const handler = async (req, res) => {
       // chega customer.subscription.updated/deleted com o status final.
       syncResult = await updateSupabaseProfile({
         userId,
-        email,
         stripeCustomerId,
         stripeSubscriptionId,
         isSubscribed: undefined,
@@ -392,7 +317,6 @@ const handler = async (req, res) => {
       const status = String(obj.status || 'inactive');
       syncResult = await updateSupabaseProfile({
         userId,
-        email,
         stripeCustomerId,
         stripeSubscriptionId,
         isSubscribed: ACTIVE_STATUSES.has(status),
@@ -405,7 +329,6 @@ const handler = async (req, res) => {
     } else if (eventType === 'customer.subscription.deleted') {
       syncResult = await updateSupabaseProfile({
         userId,
-        email,
         stripeCustomerId,
         stripeSubscriptionId,
         isSubscribed: false,

@@ -88,6 +88,8 @@ function sendMetaCapiEvent({
       }
     );
 
+    // A Meta nunca pode segurar o webhook da Stripe: desiste após 5 s
+    req.setTimeout(5000, () => req.destroy(new Error('meta_capi_timeout')));
     req.on('error', (err) => {
       resolve({ status: 500, error: err.message });
     });
@@ -100,7 +102,8 @@ function sendMetaCapiEvent({
 // Eventos que o navegador pode pedir. "Purchase" NÃO está aqui: só o webhook do Stripe
 // (pagamento confirmado) envia Purchase, para ninguém forjar vendas e bagunçar os anúncios.
 const BROWSER_ALLOWED_EVENTS = new Set(['PageView', 'ViewContent', 'InitiateCheckout', 'Lead', 'CompleteRegistration']);
-const ALLOWED_HOST_RE = /(^|\.)vercel\.app$|^localhost$|^127\.0\.0\.1$/i;
+// Só o domínio do app e as prévias deste projeto na Vercel (não qualquer *.vercel.app)
+const ALLOWED_HOST_RE = /^verticam\.vercel\.app$|^verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$|^localhost$|^127\.0\.0\.1$/i;
 
 function hostOf(url) {
   try {

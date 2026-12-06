@@ -24,7 +24,8 @@ export const JumpService = {
             jump_height_cm: test.jumpHeightCm,
             attack_reach_cm: test.attackReachCm,
             standing_reach_cm: test.standingReachCm,
-            video_url: test.videoUri,
+            // O vídeo fica só no aparelho: um endereço local não serve para nada no banco
+            video_url: null,
             is_personal_record: test.isRecord,
           }]).select().single();
 
@@ -414,6 +415,36 @@ export const AuthService = {
     }
   },
 
+  /**
+   * Link de acesso enviado ao e-mail da conta. Entrar por ele prova que a pessoa é dona do
+   * e-mail — é o que libera ligar a conta a uma compra feita antes do cadastro.
+   */
+  async sendEmailAccessLink(email: string): Promise<{ success: boolean; error?: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isSupabaseConfigured || !cleanEmail.includes('@')) return { success: false };
+    try {
+      const emailRedirectTo =
+        typeof window !== 'undefined' && window.location ? `${window.location.origin}/` : undefined;
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: false, emailRedirectTo },
+      });
+      return error ? { success: false, error: error.message } : { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
+  /** E-mail da sessão atual (ou null). */
+  async getCurrentEmail(): Promise<string | null> {
+    try {
+      const { data } = await supabase.auth.getUser();
+      return data?.user?.email ? String(data.user.email) : null;
+    } catch {
+      return null;
+    }
+  },
+
   async signOut(): Promise<void> {
     localJumpTests = [];
     localProfile = null;
@@ -507,6 +538,8 @@ export interface SubscriptionStatus {
   hasCustomer: boolean;
   currency: string;
   amounts: Record<SubscriptionPlanId, number>;
+  /** Há compra paga com o e-mail da conta, mas a sessão ainda não provou o e-mail */
+  emailProofRequired?: boolean;
   /** resubscribe: o banco pediu confirmação ou não há cartão → abrir o checkout */
   needsCheckout?: boolean;
   reason?: string;

@@ -36,6 +36,8 @@ Return ONLY valid JSON matching:
 }`;
 
 const MAX_STRIPS = 12;
+// Limite de análises por usuário por hora (protege o custo do Gemini). Ajustável por variável.
+const HOURLY_LIMIT = Math.max(1, Number(Deno.env.get("AI_HOURLY_LIMIT") || 30));
 const MAX_IMAGE_BASE64_CHARS = 800_000; // ~600 KB de JPEG
 
 function isValidStrip(s: any): s is StripInput {
@@ -49,6 +51,69 @@ function isValidStrip(s: any): s is StripInput {
     s.imageBase64.length <= MAX_IMAGE_BASE64_CHARS &&
     /^[A-Za-z0-9+/=]+$/.test(s.imageBase64.slice(0, 200))
   );
+}
+
+function adminConfig() {
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const headers: Record<string, string> = { apikey: serviceKey, "Content-Type": "application/json" };
+  if (serviceKey && !serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+  return { supabaseUrl, headers };
+}
+
+/** Registra a chamada e diz se o usuário ainda está dentro do limite da última hora. */
+async function consumeQuota(userId: string, strips: number): Promise<boolean> {
+  const { supabaseUrl, headers } = adminConfig();
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const countResp = await fetch(
+    `${supabaseUrl}/rest/v1/ai_usage_events?user_id=eq.${encodeURIComponent(userId)}&created_at=gte.${encodeURIComponent(since)}&select=id`,
+    { headers: { ...headers, Prefer: "count=exact", Range: "0-0" } }
+  );
+  // Se a contagem falhar, não bloqueia o atleta (falha aberta), mas registra no log
+  if (!countResp.ok) {
+    console.error(`[analyze-jump-frames] quota count failed ${countResp.status}`);
+    return true;
+  }
+  const range = countResp.headers.get("content-range") || "";
+  const total = Number(range.split("/")[1] || 0);
+  if (Number.isFinite(total) && total >= HOURLY_LIMIT) return false;
+  await fetch(`${supabaseUrl}/rest/v1/ai_usage_events`, {
+    method: "POST",
+    headers: { ...headers, Prefer: "return=minimal" },
+    body: JSON.stringify({ user_id: userId, strips }),
+  });
+  // Limpeza: registros do usuário com mais de 2 dias
+  const old = new Date(Date.now() - 2 * 86400_000).toISOString();
+  fetch(`${supabaseUrl}/rest/v1/ai_usage_events?user_id=eq.${encodeURIComponent(userId)}&created_at=lt.${encodeURIComponent(old)}`, {
+    method: "DELETE",
+    headers,
+  }).catch(() => {});
+  return true;
+}
+
+/** Só aceita da IA respostas que batem com as tirinhas enviadas e com índices válidos. */
+function sanitizeResults(raw: unknown, strips: StripInput[]): StripResult[] {
+  if (!Array.isArray(raw)) return [];
+  const byKey = new Map(strips.map((s) => [`${s.jumpIndex}:${s.kind}`, s]));
+  const seen = new Set<string>();
+  const out: StripResult[] = [];
+  for (const r of raw as any[]) {
+    const key = `${r?.jumpIndex}:${r?.kind}`;
+    const strip = byKey.get(key);
+    if (!strip || seen.has(key)) continue;
+    const frameIndex = Number(r.frameIndex);
+    if (!Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= strip.frameCount) continue;
+    const c = Number(r.confidence);
+    seen.add(key);
+    out.push({
+      jumpIndex: strip.jumpIndex,
+      kind: strip.kind,
+      frameIndex,
+      confidence: Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 0.5,
+      reason: typeof r.reason === "string" ? r.reason.slice(0, 200) : undefined,
+    });
+  }
+  return out;
 }
 
 /** Confere o token do usuário no Supabase Auth e se o perfil dele é assinante ativo. */
@@ -115,6 +180,14 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ error: "No strips provided", results: [] }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // 3. Limite por hora por usuário
+    if (!(await consumeQuota(authUser.id, strips.length))) {
+      return new Response(
+        JSON.stringify({ error: "rate_limited", results: [] }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json", "Retry-After": "3600" } }
       );
     }
 
@@ -195,12 +268,13 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ model, results: Array.isArray(parsed.results) ? parsed.results : [] }),
+      JSON.stringify({ model, results: sanitizeResults(parsed.results, strips) }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    console.error("[analyze-jump-frames] error:", err);
     return new Response(
-      JSON.stringify({ error: String(err), results: [] }),
+      JSON.stringify({ error: "internal_error", results: [] }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

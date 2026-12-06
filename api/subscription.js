@@ -28,6 +28,8 @@ const {
   planFromSubscription,
   getCustomerCard,
   subscriptionToState,
+  findSubscriptionByEmail,
+  customerLinkedToOtherUser,
   writeProfileSubscription,
   periodEndIso,
 } = require('./_lib/billing');
@@ -92,6 +94,19 @@ async function buildStatus(user, profile) {
     return { access: 'comp', status: 'active', plan: 'comp', card: null, hasCustomer: false, ...pricesFor(profile && profile.subscription_currency) };
   }
   const customer = await resolveCustomer(profile);
+  if (!customer && !(profile && profile.is_subscribed) && user.email) {
+    // Pagou antes de criar a conta e perdeu o vínculo da sessão (outro aparelho, aba fechada)?
+    const found = await findSubscriptionByEmail(user.email);
+    if (found && found.isSubscribed && found.customerId && !(await customerLinkedToOtherUser(found.customerId, user.id))) {
+      if (user.emailProven) {
+        await writeProfileSubscription(user, found);
+        return buildStatus(user, await getProfileByUserId(user.id));
+      }
+      // Existe compra paga com este e-mail, mas a sessão não provou o e-mail: o app manda
+      // um link de acesso para o e-mail e, ao entrar por ele, a assinatura é ligada.
+      return { access: 'none', status: 'inactive', plan: null, card: null, hasCustomer: false, emailProofRequired: true, ...pricesFor(found.currency) };
+    }
+  }
   if (!customer) {
     return {
       access: profile && profile.is_subscribed ? 'active' : 'none',

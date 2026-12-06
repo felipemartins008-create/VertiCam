@@ -130,9 +130,8 @@ module.exports = async (req, res) => {
       created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
     }
     if (created.status >= 400 || !created.data) {
-      return res.status(created.status || 502).json({
-        error: (created.data && created.data.error && created.data.error.message) || 'Stripe error',
-      });
+      console.error('[create-checkout-session] stripe error:', created.data && created.data.error);
+      return res.status(502).json({ error: 'checkout_unavailable' });
     }
     return res.status(200).json({
       clientSecret: created.data.client_secret,
@@ -141,6 +140,7 @@ module.exports = async (req, res) => {
       publishableKey: STRIPE_PUBLISHABLE_KEY,
     });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    console.error('[create-checkout-session] error:', err);
+    return res.status(500).json({ error: 'checkout_unavailable' });
   }
 };

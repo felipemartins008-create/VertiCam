@@ -111,18 +111,25 @@ module.exports = async (req, res) => {
       return respond(res, 200, stateFromProfile(profile), 'profile_cache');
     }
 
-    // 3. Busca pelo e-mail do login (somente e-mail confirmado)
-    if (user.email && user.emailConfirmed) {
+    // 3. Busca pelo e-mail do login. Só liga a compra à conta se a pessoa provou que é dona
+    //    do e-mail (entrou por link/código enviado ao e-mail). O Supabase confirma e-mail
+    //    sozinho no cadastro, então sem essa prova qualquer um poderia criar conta com o
+    //    e-mail de quem pagou e ficar com a assinatura.
+    if (user.email) {
       const found = await findSubscriptionByEmail(user.email);
-      const state = found || { isSubscribed: false, status: 'inactive' };
       if (found && found.customerId && (await customerLinkedToOtherUser(found.customerId, user.id))) {
         return respond(res, 200, { isSubscribed: false, status: 'inactive' }, 'linked_elsewhere');
       }
-      await writeProfileSubscription(user, state);
-      return respond(res, 200, state, 'stripe_email');
+      if (found && found.isSubscribed && !user.emailProven) {
+        return respond(res, 200, { isSubscribed: false, status: 'inactive' }, 'email_proof_required');
+      }
+      if (found && user.emailProven) {
+        await writeProfileSubscription(user, found);
+        return respond(res, 200, found, 'stripe_email');
+      }
     }
 
-    // 4. E-mail não confirmado e sem session_id: devolve o que o servidor já gravou
+    // 4. Nada a ligar: devolve o que o servidor já gravou
     return respond(res, 200, stateFromProfile(profile), 'profile_cache');
   } catch (err) {
     console.error('[sync-subscription] error:', err);

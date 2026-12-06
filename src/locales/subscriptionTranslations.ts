@@ -37,6 +37,10 @@ export interface SubscriptionCopy {
   pastDueNotice: string;
   planChangedTitle: string;
   close: string;
+  emailProofTitle: string;
+  emailProofBody: string;
+  emailProofCta: string;
+  emailProofSent: string;
 }
 
 export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCopy> = {
@@ -75,6 +79,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Não conseguimos cobrar seu cartão. Troque o cartão para não perder o acesso.',
     planChangedTitle: 'Plano alterado',
     close: 'Fechar',
+    emailProofTitle: 'Encontramos sua compra',
+    emailProofBody: 'Há uma assinatura paga com o e-mail {email}. Para liberar o acesso, confirme que o e-mail é seu: enviamos um link de acesso e você entra por ele.',
+    emailProofCta: 'Enviar link de acesso',
+    emailProofSent: 'Link enviado para {email}. Abra seu e-mail neste aparelho e toque no link.',
   },
   en: {
     inactiveBadge: 'SUBSCRIPTION INACTIVE',
@@ -111,6 +119,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'We couldn’t charge your card. Change your card to keep your access.',
     planChangedTitle: 'Plan changed',
     close: 'Close',
+    emailProofTitle: 'We found your purchase',
+    emailProofBody: 'There’s a paid subscription for {email}. To unlock it, confirm the email is yours: we’ll send you a sign-in link.',
+    emailProofCta: 'Send sign-in link',
+    emailProofSent: 'Link sent to {email}. Open your email on this device and tap the link.',
   },
   es: {
     inactiveBadge: 'SUSCRIPCIÓN INACTIVA',
@@ -147,6 +159,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'No pudimos cobrar tu tarjeta. Cámbiala para no perder el acceso.',
     planChangedTitle: 'Plan cambiado',
     close: 'Cerrar',
+    emailProofTitle: 'Encontramos tu compra',
+    emailProofBody: 'Hay una suscripción pagada con el correo {email}. Para activarla, confirma que el correo es tuyo: te enviamos un enlace de acceso.',
+    emailProofCta: 'Enviar enlace de acceso',
+    emailProofSent: 'Enlace enviado a {email}. Abre tu correo en este dispositivo y toca el enlace.',
   },
   it: {
     inactiveBadge: 'ABBONAMENTO INATTIVO',
@@ -183,6 +199,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Non siamo riusciti ad addebitare la carta. Cambia carta per non perdere l’accesso.',
     planChangedTitle: 'Piano cambiato',
     close: 'Chiudi',
+    emailProofTitle: 'Abbiamo trovato il tuo acquisto',
+    emailProofBody: 'C’è un abbonamento pagato con l’email {email}. Per sbloccarlo, conferma che l’email è tua: ti inviamo un link di accesso.',
+    emailProofCta: 'Invia link di accesso',
+    emailProofSent: 'Link inviato a {email}. Apri l’email su questo dispositivo e tocca il link.',
   },
   fr: {
     inactiveBadge: 'ABONNEMENT INACTIF',
@@ -219,6 +239,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Nous n’avons pas pu débiter ta carte. Change de carte pour garder l’accès.',
     planChangedTitle: 'Offre modifiée',
     close: 'Fermer',
+    emailProofTitle: 'Nous avons trouvé ton achat',
+    emailProofBody: 'Un abonnement payé existe pour {email}. Pour l’activer, confirme que l’e-mail est à toi : nous t’envoyons un lien de connexion.',
+    emailProofCta: 'Envoyer le lien de connexion',
+    emailProofSent: 'Lien envoyé à {email}. Ouvre ton e-mail sur cet appareil et touche le lien.',
   },
   de: {
     inactiveBadge: 'ABO INAKTIV',
@@ -255,6 +279,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Wir konnten deine Karte nicht belasten. Ändere die Karte, um den Zugang zu behalten.',
     planChangedTitle: 'Plan geändert',
     close: 'Schließen',
+    emailProofTitle: 'Wir haben deinen Kauf gefunden',
+    emailProofBody: 'Für {email} gibt es ein bezahltes Abo. Bestätige zum Freischalten, dass die E-Mail dir gehört: Wir senden dir einen Anmeldelink.',
+    emailProofCta: 'Anmeldelink senden',
+    emailProofSent: 'Link an {email} gesendet. Öffne die E-Mail auf diesem Gerät und tippe auf den Link.',
   },
   ru: {
     inactiveBadge: 'ПОДПИСКА НЕАКТИВНА',
@@ -291,6 +319,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Не удалось списать оплату с карты. Смените карту, чтобы не потерять доступ.',
     planChangedTitle: 'Тариф изменён',
     close: 'Закрыть',
+    emailProofTitle: 'Мы нашли вашу покупку',
+    emailProofBody: 'Для {email} есть оплаченная подписка. Чтобы открыть доступ, подтвердите, что почта ваша: мы отправим ссылку для входа.',
+    emailProofCta: 'Отправить ссылку для входа',
+    emailProofSent: 'Ссылка отправлена на {email}. Откройте письмо на этом устройстве и нажмите на ссылку.',
   },
   pl: {
     inactiveBadge: 'SUBSKRYPCJA NIEAKTYWNA',
@@ -327,6 +359,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Nie udało się obciążyć karty. Zmień kartę, aby nie stracić dostępu.',
     planChangedTitle: 'Plan zmieniony',
     close: 'Zamknij',
+    emailProofTitle: 'Znaleźliśmy Twój zakup',
+    emailProofBody: 'Dla {email} istnieje opłacona subskrypcja. Aby ją odblokować, potwierdź, że to Twój e-mail: wyślemy link do logowania.',
+    emailProofCta: 'Wyślij link do logowania',
+    emailProofSent: 'Link wysłany na {email}. Otwórz e-mail na tym urządzeniu i kliknij link.',
   },
   tr: {
     inactiveBadge: 'ABONELİK PASİF',
@@ -363,6 +399,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'Kartından ödeme alınamadı. Erişimini kaybetmemek için kartını değiştir.',
     planChangedTitle: 'Plan değiştirildi',
     close: 'Kapat',
+    emailProofTitle: 'Satın alımını bulduk',
+    emailProofBody: '{email} için ödenmiş bir abonelik var. Erişimi açmak için e-postanın sana ait olduğunu onayla: giriş bağlantısı gönderiyoruz.',
+    emailProofCta: 'Giriş bağlantısı gönder',
+    emailProofSent: 'Bağlantı {email} adresine gönderildi. E-postanı bu cihazda aç ve bağlantıya dokun.',
   },
   ja: {
     inactiveBadge: 'サブスクリプション停止中',
@@ -399,6 +439,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: 'カードへの請求ができませんでした。アクセスを維持するにはカードを変更してください。',
     planChangedTitle: 'プランを変更しました',
     close: '閉じる',
+    emailProofTitle: 'ご購入が見つかりました',
+    emailProofBody: '{email} で支払い済みのサブスクリプションがあります。有効にするには、メールがご本人のものか確認します。ログインリンクをお送りします。',
+    emailProofCta: 'ログインリンクを送信',
+    emailProofSent: '{email} にリンクを送信しました。この端末でメールを開き、リンクをタップしてください。',
   },
   ko: {
     inactiveBadge: '구독 비활성',
@@ -435,6 +479,10 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     pastDueNotice: '카드 결제에 실패했어요. 이용을 유지하려면 카드를 변경해 주세요.',
     planChangedTitle: '플랜이 변경되었어요',
     close: '닫기',
+    emailProofTitle: '구매 내역을 찾았어요',
+    emailProofBody: '{email}로 결제된 구독이 있어요. 이용하려면 본인 이메일인지 확인해 주세요. 로그인 링크를 보내드려요.',
+    emailProofCta: '로그인 링크 보내기',
+    emailProofSent: '{email}로 링크를 보냈어요. 이 기기에서 메일을 열고 링크를 눌러 주세요.',
   },
 };
 

@@ -10,10 +10,10 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { CreditCard, Lock, LogOut, RotateCcw, ShieldCheck, Check } from 'lucide-react-native';
+import { CreditCard, Lock, LogOut, RotateCcw, ShieldCheck, Check, Mail } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
-import { SubscriptionService, SubscriptionStatus, SubscriptionPlanId } from '../services/supabase';
+import { AuthService, SubscriptionService, SubscriptionStatus, SubscriptionPlanId } from '../services/supabase';
 import { getSubscriptionCopy, formatMoney } from '../locales/subscriptionTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
@@ -45,6 +45,8 @@ export const SubscriptionInactiveScreen: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
+  const [accountEmail, setAccountEmail] = useState<string>('');
+  const [linkSent, setLinkSent] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +68,7 @@ export const SubscriptionInactiveScreen: React.FC = () => {
   }, [reloadUserData, navigate]);
 
   useEffect(() => {
+    AuthService.getCurrentEmail().then((e) => setAccountEmail(e || ''));
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -92,6 +95,50 @@ export const SubscriptionInactiveScreen: React.FC = () => {
             <Text style={styles.linkText}>{copy.logout}</Text>
           </TouchableOpacity>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Pagou antes de criar a conta, mas esta sessão não provou o e-mail: manda link de acesso
+  if (status.access === 'none' && status.emailProofRequired) {
+    const sendLink = async () => {
+      setBusy(true);
+      const r = await AuthService.sendEmailAccessLink(accountEmail);
+      setBusy(false);
+      if (r.success) setLinkSent(true);
+      else setNotice(copy.genericError);
+    };
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.headerBox}>
+            <View style={styles.badge}>
+              <Mail size={12} color="#FFFFFF" />
+              <Text style={styles.badgeText}>VERTICAM PRO</Text>
+            </View>
+            <Text style={styles.title}>{copy.emailProofTitle}</Text>
+            <Text style={styles.body}>{fmt(copy.emailProofBody, { email: accountEmail })}</Text>
+          </View>
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+          {linkSent ? (
+            <Text style={[styles.body, { color: Colors.textPrimary }]}>{fmt(copy.emailProofSent, { email: accountEmail })}</Text>
+          ) : (
+            <TouchableOpacity
+              style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
+              onPress={sendLink}
+              disabled={busy || !accountEmail}
+              activeOpacity={0.9}
+            >
+              {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{copy.emailProofCta}</Text>}
+            </TouchableOpacity>
+          )}
+          <View style={styles.footer}>
+            <TouchableOpacity style={styles.linkRow} onPress={() => logout()}>
+              <LogOut size={14} color={Colors.textMuted} />
+              <Text style={styles.linkText}>{copy.logout}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }

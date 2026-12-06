@@ -40,7 +40,8 @@ module.exports = async (req, res) => {
     const profile = await getProfileByUserId(user.id);
     if (profile && profile.stripe_customer_id) {
       customerId = profile.stripe_customer_id;
-    } else if (user.email && user.emailConfirmed) {
+    } else if (user.email && user.emailProven) {
+      // Sem cliente ligado à conta: só procura pelo e-mail se a sessão provou o e-mail
       const customers = await stripe(`/v1/customers?email=${encodeURIComponent(user.email)}&limit=1`);
       if (customers.status >= 400) {
         return res.status(502).json({ error: 'Stripe customer lookup failed' });

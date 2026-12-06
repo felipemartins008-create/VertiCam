@@ -233,7 +233,24 @@ async function getUserFromRequest(req) {
     id: res.data.id,
     email: String(res.data.email || '').trim().toLowerCase(),
     emailConfirmed: Boolean(res.data.email_confirmed_at || res.data.confirmed_at),
+    // O Supabase do projeto confirma e-mail automaticamente no cadastro, então "confirmado"
+    // não prova nada. Prova de que a pessoa é dona do e-mail = esta sessão nasceu de um link
+    // enviado ao e-mail (magic link / código / "esqueci a senha").
+    emailProven: tokenProvesEmail(token),
   };
+}
+
+const EMAIL_PROOF_METHODS = new Set(['otp', 'magiclink', 'recovery', 'email/signup', 'invite', 'email_change']);
+
+/** O token (já validado pelo Supabase acima) veio de um login por link/código enviado ao e-mail? */
+function tokenProvesEmail(token) {
+  try {
+    const payload = JSON.parse(Buffer.from(String(token).split('.')[1] || '', 'base64url').toString('utf8'));
+    const amr = Array.isArray(payload.amr) ? payload.amr : [];
+    return amr.some((a) => a && EMAIL_PROOF_METHODS.has(String(a.method || a)));
+  } catch {
+    return false;
+  }
 }
 
 async function getProfileByUserId(userId) {
