@@ -30,6 +30,7 @@ export interface WorkoutSessionDraft {
   plan: GeneratedWorkoutPlan | null;
   currentSet: number;
   currentLoadKg: number;
+  nextSessionOplKg?: number | null;
   restRemainingSec: number;
   oplRestStartedAt?: number | null;
   pendingAdjustment: OplAdjustmentResult | null;

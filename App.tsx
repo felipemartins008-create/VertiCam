@@ -21,7 +21,6 @@ import { PaywallScreen } from './src/screens/PaywallScreen';
 import { SubscriptionInactiveScreen } from './src/screens/SubscriptionInactiveScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { WorkoutPlayerScreen } from './src/screens/WorkoutPlayerScreen';
-import { DailyCheckinScreen } from './src/screens/DailyCheckinScreen';
 import { ActivateAccountScreen } from './src/screens/ActivateAccountScreen';
 import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen';
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
@@ -266,8 +265,6 @@ const RootNavigator: React.FC = () => {
         return <PaywallScreen />;
       case 'WorkoutPlayer':
         return <WorkoutPlayerScreen />;
-      case 'DailyCheckin':
-        return <DailyCheckinScreen />;
       case 'ActivateAccount':
         return <ActivateAccountScreen />;
       case 'OnboardingTutorial':

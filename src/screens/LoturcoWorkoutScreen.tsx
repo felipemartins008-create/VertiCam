@@ -45,6 +45,7 @@ import {
   CatalogExercise,
   EquipmentChoice,
   estimateInitialOplKg,
+  estimateNextSessionOplKg,
   FALLBACK_EXERCISE_CATALOG,
   GeneratedWorkoutPlan,
   generateIntelligentWorkoutPlan,
@@ -206,6 +207,14 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   // Passo 3: Execução OPL + Auto-Ajuste entre séries + cronômetro contínuo desde a calibragem
   const [currentSet, setCurrentSet] = useState<number>(initialDraft?.currentSet ?? 1);
   const [currentLoadKg, setCurrentLoadKg] = useState<number>(initialDraft?.currentLoadKg ?? 0);
+  // Carga com que a PRÓXIMA sessão começa, calculada pela última série medida pela câmera
+  const [nextSessionOplKg, setNextSessionOplKgState] = useState<number | null>(initialDraft?.nextSessionOplKg ?? null);
+  // Espelho síncrono: a última série pode terminar o treino no mesmo instante em que é medida
+  const nextSessionOplRef = useRef<number | null>(initialDraft?.nextSessionOplKg ?? null);
+  const setNextSessionOplKg = (kg: number | null) => {
+    nextSessionOplRef.current = kg;
+    setNextSessionOplKgState(kg);
+  };
   const [oplRestStartedAt, setOplRestStartedAt] = useState<number | null>(
     initialDraft?.oplRestStartedAt ?? null
   );
@@ -224,6 +233,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   });
   const [isAdvancingSet, setIsAdvancingSet] = useState<boolean>(false);
   const isAdvancingSetRef = useRef<boolean>(false);
+  // Série que acabou de terminar e está no descanso. "Próxima série" só avança UMA vez a partir
+  // dela: um duplo clique não pula série (antes, 1 → 3 sem fazer a 2).
+  const restAfterSetRef = useRef<number | null>(restoredStep === 'rest_adjust' ? initialDraft?.currentSet ?? null : null);
   const isFinishingRef = useRef<boolean>(false);
   // Trava: evita criar duas sessões de treino com toque duplo / confirmação repetida
   const isBuildingPlanRef = useRef<boolean>(false);
@@ -297,6 +309,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       plan,
       currentSet,
       currentLoadKg,
+      nextSessionOplKg,
       restRemainingSec,
       oplRestStartedAt,
       pendingAdjustment,
@@ -321,6 +334,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     plan,
     currentSet,
     currentLoadKg,
+    nextSessionOplKg,
     restRemainingSec,
     oplRestStartedAt,
     pendingAdjustment,
@@ -410,6 +424,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       setIsoPhase('ready');
       setIsoRunning(false);
       setIsoTimerSec(generated.blocks.kneeIsometric?.reps || 45);
+      if (previewStep === 'rest_adjust') restAfterSetRef.current = 1;
       setStep(previewStep);
     }
   }, [previewStep, previewNonce]);
@@ -637,6 +652,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
     setPlan(generated);
     setCurrentLoadKg(generated.prescribedOplKg);
+    setNextSessionOplKg(null);
+    restAfterSetRef.current = null;
     setCurrentSet(1);
     setOplRestStartedAt(null);
     restChimePlayedRef.current = false;
@@ -716,6 +733,18 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
           nextOutOfZoneCount = consecutiveOutOfZone + 1;
         }
         adj = firstPass;
+        // A próxima sessão começa da carga que esta medição indica (sem o limite de ±6 kg por série)
+        setNextSessionOplKg(
+          firstPass.status === 'optimal'
+            ? currentLoadKg
+            : estimateNextSessionOplKg({
+                unloadedCmjCm: unloadedRef,
+                measuredLoadKg: currentLoadKg,
+                measuredJumpCm: repJumpForOpl,
+                equipment: plan.equipmentUsed,
+                activeStrategy,
+              })
+        );
       }
       setConsecutiveOutOfZone(nextOutOfZoneCount);
 
@@ -755,13 +784,11 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         restChimePlayedRef.current = remainingSec <= 0;
         setPendingAdjustment(adj);
         setRestRemainingSec(remainingSec);
+        restAfterSetRef.current = currentSet;
         setStep('rest_adjust');
       } else {
         setOplRestStartedAt(null);
         restChimePlayedRef.current = false;
-        if (adj && adj.deltaKg !== 0) {
-          await saveEquipmentOpl(adj.suggestedLoadKg);
-        }
         if (plan?.blocks.eurComplement || plan?.blocks.kneeIsometric) {
           setStep('complement_block');
         } else {
@@ -776,6 +803,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
 
   const handleStartNextOplSet = async (acceptSuggestedLoad: boolean) => {
     if (isAdvancingSetRef.current) return;
+    const afterSet = restAfterSetRef.current;
+    if (afterSet == null) return; // descanso já consumido (duplo clique)
+    restAfterSetRef.current = null;
     isAdvancingSetRef.current = true;
     setIsAdvancingSet(true);
 
@@ -790,7 +820,7 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         await saveEquipmentOpl(nextLoad);
       }
       const totalSets = plan?.blocks.oplMain?.sets || 4;
-      const nextSetNum = Math.min(totalSets, currentSet + 1);
+      const nextSetNum = Math.min(totalSets, afterSet + 1);
       setOplRestStartedAt(null);
       restChimePlayedRef.current = false;
       setPendingAdjustment(null);
@@ -802,10 +832,14 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     }
   };
 
-  const finishEntireWorkout = async (finalLoadKg: number, totalJumps: number) => {
+  const finishEntireWorkout = async (lastUsedLoadKg: number, totalJumps: number) => {
     if (isFinishingRef.current) return;
     isFinishingRef.current = true;
     try {
+      // Carga guardada para a próxima sessão: a indicada pela última série medida pela câmera
+      // (ou, sem medição, a última carga usada)
+      const carried = nextSessionOplRef.current;
+      const finalLoadKg = carried && carried > 0 ? carried : lastUsedLoadKg;
       const nextMap: OplByEquipment = { ...(userProfile.oplByEquipment || {}) };
       if (
         finalLoadKg > 0 &&

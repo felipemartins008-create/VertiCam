@@ -5,7 +5,6 @@ import {
   JumpTestResult,
   WorkoutModule,
   AthleteBaseline,
-  PrescriptionOutput,
 } from '../types';
 import { INITIAL_USER_PROFILE, WORKOUT_MODULES } from '../data/mockData';
 import {
@@ -79,7 +78,6 @@ interface AppContextType {
   isAccessResolved: boolean;
   isInitialDataReady: boolean;
   athleteBaseline: AthleteBaseline;
-  dailyPrescription: PrescriptionOutput | null;
   navigate: (screen: ScreenName) => void;
   setDashboardTab: (tab: 'workouts' | 'evaluations' | 'profile') => void;
   updateProfile: (profile: Partial<UserProfile>) => Promise<void>;
@@ -95,7 +93,6 @@ interface AppContextType {
   incrementCompletedSessions: () => Promise<void>;
   setSubscribed: (status: boolean) => void;
   startWorkout: (module: WorkoutModule) => void;
-  runDailyCheckin: (dailyCMJHeightCm: number) => PrescriptionOutput;
   reloadUserData: () => Promise<{ profile: UserProfile | null; history: JumpTestResult[]; evals: OfficialEvaluationRecord[] }>;
   logout: () => Promise<void>;
   seedDemoJumpHistory: () => void;
@@ -204,7 +201,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Motor de Prescrição
   const [athleteBaseline, setAthleteBaseline] = useState<AthleteBaseline>(DEFAULT_BASELINE);
-  const [dailyPrescription, setDailyPrescription] = useState<PrescriptionOutput | null>(null);
 
   useEffect(() => {
     let restoredActiveFlow = false;
@@ -280,15 +276,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (history.length > 0) {
         const lastJump = history[history.length - 1];
         setLatestJumpResult(lastJump);
-        if (nextBaseline.baseline_cmj_height > 0) {
-          const pres = PrescriptionEngine.generateDailyPrescription(nextBaseline, lastJump.jumpHeightCm);
-          setDailyPrescription(pres);
-        } else {
-          setDailyPrescription(null);
-        }
       } else {
         setLatestJumpResult(null);
-        setDailyPrescription(null);
       }
     };
 
@@ -477,15 +466,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (history.length > 0) {
         const lastJump = history[history.length - 1];
         setLatestJumpResult(lastJump);
-        if (nextBaseline.baseline_cmj_height > 0) {
-          const pres = PrescriptionEngine.generateDailyPrescription(nextBaseline, lastJump.jumpHeightCm);
-          setDailyPrescription(pres);
-        } else {
-          setDailyPrescription(null);
-        }
       } else {
         setLatestJumpResult(null);
-        setDailyPrescription(null);
       }
       return { profile, history, evals };
     } catch (e) {
@@ -508,7 +490,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLatestAudit(null);
     setLatestJumpResult(null);
     setAthleteBaseline(DEFAULT_BASELINE);
-    setDailyPrescription(null);
     setIsSubscribed(false);
     setIsAuthenticated(false);
     setCurrentScreen('ActivateAccount');
@@ -537,12 +518,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const runDailyCheckin = (dailyCMJHeightCm: number): PrescriptionOutput => {
-    const prescription = PrescriptionEngine.generateDailyPrescription(athleteBaseline, dailyCMJHeightCm);
-    setDailyPrescription(prescription);
-    return prescription;
-  };
-
   const saveNewJump = async (
     flightTimeSec: number,
     standingReachOverride?: number,
@@ -568,9 +543,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setJumpHistory(prev => [...prev, newResult]);
     setLatestJumpResult(newResult);
-
-    // Atualiza automaticamente o motor de prescrição diária
-    runDailyCheckin(jumpHeightCm);
 
     if (isRecord || !userProfile.currentJumpCm) {
       updateProfile({
@@ -745,7 +717,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAccessResolved,
         isInitialDataReady,
         athleteBaseline,
-        dailyPrescription,
         navigate,
         setDashboardTab,
         updateProfile,
@@ -756,7 +727,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         incrementCompletedSessions,
         setSubscribed: setSubscribedStatus,
         startWorkout,
-        runDailyCheckin,
         reloadUserData,
         logout,
         seedDemoJumpHistory,

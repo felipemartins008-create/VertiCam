@@ -660,7 +660,10 @@ export const AdaptiveStrategyService = {
         .filter((v: number) => v > 0);
       if (vals.length < 4) return null;
 
-      const recentAvg = Math.round((vals.slice(0, 3).reduce((a: number, b: number) => a + b, 0) / 3) * 10) / 10;
+      // Compara salto com salto (nunca média): o melhor dos 3 check-ins mais recentes, cada um um
+      // salto separado, contra o melhor salto da avaliação. Média × melhor salto puxava para "platô".
+      const recentJumps = vals.slice(0, 3);
+      const recentBest = Math.max(...recentJumps);
       const oldestDate =
         recentSessions && recentSessions.length > 0
           ? getLocalDateIso(new Date(recentSessions[recentSessions.length - 1].started_at))
@@ -679,11 +682,11 @@ export const AdaptiveStrategyService = {
       const syntheticCurr: OfficialEvaluationRecord = {
         id: 'micro-curr',
         evaluatedAt: getLocalDateIso(new Date()),
-        cmjBestCm: recentAvg,
+        cmjBestCm: recentBest,
         sjBestCm: params.baselineSjCm,
         eurRatio: params.eurRatio,
         eurProfile: classifyEurProfile(params.eurRatio),
-        cmjAttemptsCm: vals.slice(0, 3),
+        cmjAttemptsCm: recentJumps,
         sjAttemptsCm: [params.baselineSjCm],
       };
 

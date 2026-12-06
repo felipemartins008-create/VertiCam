@@ -403,6 +403,35 @@ export function calculateRealtimeOplAdjustment(params: {
   };
 }
 
+/**
+ * Carga para começar a PRÓXIMA sessão a partir da última medição da câmera.
+ * Mesma interpolação carga–altura do ajuste em tempo real, mas sem o limite de ±6 kg por série:
+ * dentro da sessão a carga sobe aos poucos; a sessão seguinte já começa na carga que a medição indica.
+ * Trava de segurança: nunca mais que o dobro nem menos que a metade da carga medida.
+ */
+export function estimateNextSessionOplKg(params: {
+  unloadedCmjCm: number;
+  measuredLoadKg: number;
+  measuredJumpCm: number;
+  equipment: EquipmentChoice;
+  activeStrategy?: AdaptiveStrategyCode;
+}): number {
+  const { unloadedCmjCm, measuredLoadKg, measuredJumpCm, equipment, activeStrategy = 'opl_standard' } = params;
+  if (unloadedCmjCm < 24 || measuredLoadKg <= 0 || measuredJumpCm <= 0) return measuredLoadKg;
+  const overrides = STRATEGY_OVERRIDES_MAP[activeStrategy] || STRATEGY_OVERRIDES_MAP.opl_standard;
+  if (measuredJumpCm >= overrides.targetOplHeightMinCm && measuredJumpCm <= overrides.targetOplHeightMaxCm) {
+    return measuredLoadKg;
+  }
+  const targetMid = (overrides.targetOplHeightMinCm + overrides.targetOplHeightMaxCm) / 2;
+  const denom = Math.max(3, unloadedCmjCm - measuredJumpCm);
+  const raw = measuredLoadKg * ((unloadedCmjCm - targetMid) / denom);
+  const bounded = Math.max(measuredLoadKg * 0.5, Math.min(measuredLoadKg * 2, raw));
+  const step = equipment === 'homemade' ? 1 : 2;
+  const minLoad = equipment === 'homemade' ? 2 : 4;
+  const maxLoad = equipment === 'homemade' ? 24 : 90;
+  return Math.max(minLoad, Math.min(maxLoad, Math.round(bounded / step) * step));
+}
+
 function getExerciseText(slug: string, lang: SupportedLanguage): { name: string; cue: string } {
   const dict = EXERCISE_CATALOG_TRANSLATIONS[lang] || EXERCISE_CATALOG_TRANSLATIONS.en;
   if (!(slug in dict)) return { name: slug, cue: '' };
@@ -631,9 +660,13 @@ export function generateIntelligentWorkoutPlan(input: {
 
   let chosenComp: CatalogExercise | null = null;
   if (eligibleComplements.length > 0) {
-    // Rotação inteligente: evita repetir o mesmo exercício da última sessão se houver alternativa
-    const alternative = eligibleComplements.find((e) => e.slug !== lastComplementSlug);
-    chosenComp = alternative || eligibleComplements[0];
+    // Rotação: percorre TODAS as opções elegíveis em ordem fixa (grupo A → B → C), começando
+    // pela seguinte à da última sessão. Com 3 opções: A, B, C, A, B, C…
+    const ordered = [...eligibleComplements].sort(
+      (a, b) => (a.rotationGroup || 'A').localeCompare(b.rotationGroup || 'A') || a.slug.localeCompare(b.slug)
+    );
+    const lastIdx = ordered.findIndex((e) => e.slug === lastComplementSlug);
+    chosenComp = ordered[(lastIdx + 1) % ordered.length];
   }
 
   let eurComplement: PrescribedBlockExercise | null = null;
