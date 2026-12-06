@@ -489,12 +489,6 @@ export const StripeEmbeddedCheckoutModal: React.FC<StripeEmbeddedCheckoutModalPr
       <View style={[styles.cardBadgePill, !isDesktop && styles.cardBadgePillMobile]}>
         <Text style={[styles.cardBadgeText, !isDesktop && styles.cardBadgeTextMobile]}>Google Pay</Text>
       </View>
-      <View style={[styles.cardBadgePill, styles.cardBadgePillPaypal, !isDesktop && styles.cardBadgePillMobile]}>
-        <Text style={[styles.cardBadgePaypalText, !isDesktop && styles.cardBadgeTextMobile]}>PayPal</Text>
-      </View>
-      <View style={[styles.cardBadgePill, { borderColor: '#E2E8F0' }, !isDesktop && styles.cardBadgePillMobile]}>
-        <Text style={[styles.cardBadgeText, !isDesktop && styles.cardBadgeTextMobile, { color: '#6366F1' }]}>Klarna</Text>
-      </View>
     </View>
   );
 

@@ -66,6 +66,12 @@ module.exports = async (req, res) => {
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
     const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
     let currency = resolveCurrencyByCountry(ipCountry, langCode);
+    // Diagnóstico (só com o segredo das rotinas): força a moeda para testar o que a conta Stripe aceita
+    const cronSecret = process.env.CRON_SECRET || '';
+    const isDiagnostic = Boolean(cronSecret) && String(req.headers.authorization || '') === `Bearer ${cronSecret}`;
+    if (isDiagnostic && typeof body.testCurrency === 'string' && /^[a-z]{3}$/.test(body.testCurrency)) {
+      currency = body.testCurrency;
+    }
     const stripeLocale = LANG_TO_LOCALE[langCode] || 'en';
 
     // Cliente que volta: reaproveita o cadastro na Stripe (cartão salvo aparece no checkout)
@@ -83,7 +89,15 @@ module.exports = async (req, res) => {
       }
     }
 
-    const priceId = await getPriceId(planId, currency);
+    // Se a conta Stripe não aceitar a moeda do cliente, cobra em real (nunca trava a venda)
+    let priceId;
+    try {
+      priceId = await getPriceId(planId, currency);
+    } catch (e) {
+      console.error(`[create-checkout-session] preço em ${currency} indisponível, usando BRL:`, e && e.message);
+      currency = 'brl';
+      priceId = await getPriceId(planId, 'brl');
+    }
 
     const origin = req.headers.origin || 'https://verticam.vercel.app';
     const returnUrl = `${origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`;
@@ -123,6 +137,13 @@ module.exports = async (req, res) => {
     }
 
     let created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
+    const errMsg = String((created.data && created.data.error && created.data.error.message) || '').toLowerCase();
+    if (created.status === 400 && currency !== 'brl' && /currenc|moeda/.test(errMsg)) {
+      console.error(`[create-checkout-session] Stripe recusou ${currency}, usando BRL:`, errMsg);
+      currency = 'brl';
+      form.line_items = [{ price: await getPriceId(planId, 'brl'), quantity: 1 }];
+      created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
+    }
     const badParam = String((created.data && created.data.error && created.data.error.param) || '');
     if (created.status === 400 && badParam.startsWith('saved_payment_method_options')) {
       // Conta/versão da API sem esse recurso: segue sem listar cartões salvos
@@ -138,6 +159,8 @@ module.exports = async (req, res) => {
       sessionId: created.data.id,
       url: created.data.url,
       publishableKey: STRIPE_PUBLISHABLE_KEY,
+      currency,
+      ...(isDiagnostic ? { diagnostic: true } : {}),
     });
   } catch (err) {
     console.error('[create-checkout-session] error:', err);
