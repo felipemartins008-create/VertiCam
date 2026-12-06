@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   Platform,
   StatusBar,
@@ -14,14 +14,8 @@ import { AppProvider, useApp } from './src/context/AppContext';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
-import { SubscriptionInactiveScreen } from './src/screens/SubscriptionInactiveScreen';
-import { DashboardScreen } from './src/screens/DashboardScreen';
 import { ActivateAccountScreen } from './src/screens/ActivateAccountScreen';
-import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen';
-import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
-import { LoturcoWorkoutScreen } from './src/screens/LoturcoWorkoutScreen';
 import { WebSidebar } from './src/components/WebSidebar';
-import { JumpLabScreen } from './src/screens/JumpLabScreen';
 import { ConsentBanner } from './src/components/ConsentBanner';
 import { PasswordRecoveryModal } from './src/components/PasswordRecoveryModal';
 import { LegalDocumentView } from './src/components/LegalDocumentModal';
@@ -31,6 +25,52 @@ import { clearOnboardingStep } from './src/utils/sessionDraftStorage';
 import { initMetaPixel, trackPurchaseFromReturnUrl } from './src/services/metaPixel';
 
 const isWeb = Platform.OS === 'web';
+
+// Divisão do pacote: o funil (Welcome, Quiz, Paywall, ActivateAccount) vem no download inicial;
+// as telas de quem já assinou são baixadas só quando forem usadas (ou pré-carregadas após o login).
+// Se um pedaço falhar (ex.: deploy novo trocou os arquivos com a página aberta), recarrega a página uma vez.
+const CHUNK_RELOAD_KEY = 'vc_chunk_reload';
+function lazyScreen<T extends React.ComponentType<any>>(load: () => Promise<T>) {
+  let pending: Promise<{ default: T }> | null = null;
+  const preload = () => {
+    if (!pending) {
+      pending = load()
+        .then((component) => {
+          try { if (isWeb) sessionStorage.removeItem(CHUNK_RELOAD_KEY); } catch {}
+          return { default: component };
+        })
+        .catch((error) => {
+          pending = null;
+          try {
+            if (isWeb && typeof window !== 'undefined' && !sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+              sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+              window.location.reload();
+              return new Promise<never>(() => {});
+            }
+          } catch {}
+          throw error;
+        });
+    }
+    return pending;
+  };
+  const Component = React.lazy(preload);
+  return Object.assign(Component, { preload });
+}
+
+const DashboardScreen = lazyScreen(() => import('./src/screens/DashboardScreen').then((m) => m.DashboardScreen));
+const LoturcoWorkoutScreen = lazyScreen(() => import('./src/screens/LoturcoWorkoutScreen').then((m) => m.LoturcoWorkoutScreen));
+const BaselineEvaluationScreen = lazyScreen(() => import('./src/screens/BaselineEvaluationScreen').then((m) => m.BaselineEvaluationScreen));
+const OnboardingTutorialScreen = lazyScreen(() => import('./src/screens/OnboardingTutorialScreen').then((m) => m.OnboardingTutorialScreen));
+const SubscriptionInactiveScreen = lazyScreen(() => import('./src/screens/SubscriptionInactiveScreen').then((m) => m.SubscriptionInactiveScreen));
+const JumpLabScreen = lazyScreen(() => import('./src/screens/JumpLabScreen').then((m) => m.JumpLabScreen));
+
+const preloadAppScreens = () => {
+  DashboardScreen.preload().catch(() => {});
+  OnboardingTutorialScreen.preload().catch(() => {});
+  BaselineEvaluationScreen.preload().catch(() => {});
+  LoturcoWorkoutScreen.preload().catch(() => {});
+  SubscriptionInactiveScreen.preload().catch(() => {});
+};
 
 const SIDEBAR_SCREENS = [
   'Dashboard',
@@ -202,7 +242,20 @@ const RootNavigator: React.FC = () => {
     }
   };
 
-  const renderScreen = () => {
+  // Logado: baixa as telas do app em segundo plano para a navegação não esperar
+  useEffect(() => {
+    if (isAuthenticated) preloadAppScreens();
+  }, [isAuthenticated]);
+
+  const screenFallback = (
+    <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
+      <ActivityIndicator size="small" color={Colors.primary} />
+    </View>
+  );
+
+  const renderScreen = () => <Suspense fallback={screenFallback}>{renderScreenContent()}</Suspense>;
+
+  const renderScreenContent = () => {
     if (!isInitialDataReady) {
       return (
         <View style={{ flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center' }}>
