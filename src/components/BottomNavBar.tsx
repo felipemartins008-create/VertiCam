@@ -81,6 +81,12 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255, 255, 255, 0.08)',
     paddingBottom: Platform.OS === 'ios' ? 16 : 8,
     paddingTop: 8,
+    ...(Platform.OS === 'web'
+      ? ({
+          height: 'calc(72px + env(safe-area-inset-bottom, 0px))',
+          paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))',
+        } as any)
+      : null),
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.5,

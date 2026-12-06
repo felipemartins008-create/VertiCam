@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, SafeAreaView } from 'react-native';
+import { View, StyleSheet, SafeAreaView, Platform } from 'react-native';
 import { Colors } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { WorkoutHomeScreen } from './WorkoutHomeScreen';
@@ -23,7 +23,7 @@ export const DashboardScreen: React.FC = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, Platform.OS === 'web' && styles.webNoBottomInset]}>
       <View style={styles.tabContent}>
         {dashboardTab === 'workouts' && <WorkoutHomeScreen />}
         {dashboardTab === 'evaluations' && <EvaluationScreen />}
@@ -41,5 +41,10 @@ const styles = StyleSheet.create({
   },
   tabContent: {
     flex: 1,
+  },
+  // Web: a faixa da barra de gestos do iPhone fica dentro da barra de abas (BottomNavBar),
+  // para o fundo dela ir até a borda da tela.
+  webNoBottomInset: {
+    paddingBottom: 0,
   },
 });

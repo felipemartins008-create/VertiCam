@@ -199,6 +199,39 @@ const RootNavigator: React.FC = () => {
     } catch {}
   }, []);
 
+  // iPhone com o app instalado na tela inicial (status bar translúcida): o WebKit calcula a altura
+  // da página sem a faixa da status bar e o app termina antes do fim da tela, deixando a barra de
+  // abas "flutuando". Aqui a altura passa a ser a da tela inteira.
+  useEffect(() => {
+    if (!isWeb || typeof window === 'undefined' || typeof document === 'undefined') return;
+    const nav = window.navigator as Navigator & { standalone?: boolean };
+    const isStandalone =
+      nav.standalone === true || Boolean(window.matchMedia?.('(display-mode: standalone)').matches);
+    if (!isStandalone || !/iPhone|iPod/.test(nav.userAgent || '')) return;
+
+    if (!document.getElementById('verticam-standalone-height')) {
+      const style = document.createElement('style');
+      style.id = 'verticam-standalone-height';
+      style.textContent = 'html, body, #root { height: var(--vc-app-height, 100%) !important; }';
+      document.head.appendChild(style);
+    }
+    const fit = () => {
+      const portrait = window.innerHeight >= window.innerWidth;
+      const screenHeight = portrait
+        ? Math.max(window.screen.width, window.screen.height)
+        : Math.min(window.screen.width, window.screen.height);
+      const height = Math.max(window.innerHeight, screenHeight);
+      document.documentElement.style.setProperty('--vc-app-height', `${height}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    window.addEventListener('orientationchange', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('orientationchange', fit);
+    };
+  }, []);
+
   // Bloqueia zoom automático do iOS Safari e injeta tipografia oficial VertiCam (Space Grotesk, Inter, JetBrains Mono)
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return;
