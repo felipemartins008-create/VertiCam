@@ -13,14 +13,9 @@ import { Smartphone, Monitor, ChevronRight } from 'lucide-react-native';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { QuizScreen } from './src/screens/QuizScreen';
-import { CameraIntroScreen } from './src/screens/CameraIntroScreen';
-import { JumpInstructionScreen } from './src/screens/JumpInstructionScreen';
-import { JumpCameraScreen } from './src/screens/JumpCameraScreen';
-import { JumpResultScreen } from './src/screens/JumpResultScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
 import { SubscriptionInactiveScreen } from './src/screens/SubscriptionInactiveScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
-import { WorkoutPlayerScreen } from './src/screens/WorkoutPlayerScreen';
 import { ActivateAccountScreen } from './src/screens/ActivateAccountScreen';
 import { OnboardingTutorialScreen } from './src/screens/OnboardingTutorialScreen';
 import { BaselineEvaluationScreen } from './src/screens/BaselineEvaluationScreen';
@@ -253,18 +248,8 @@ const RootNavigator: React.FC = () => {
             forceMobile={isDesktop && isDevSimulator && useMobileFrame}
           />
         );
-      case 'CameraIntro':
-        return <CameraIntroScreen />;
-      case 'JumpInstruction':
-        return <JumpInstructionScreen />;
-      case 'JumpCamera':
-        return <JumpCameraScreen />;
-      case 'JumpResult':
-        return <JumpResultScreen />;
       case 'Paywall':
         return <PaywallScreen />;
-      case 'WorkoutPlayer':
-        return <WorkoutPlayerScreen />;
       case 'ActivateAccount':
         return <ActivateAccountScreen />;
       case 'OnboardingTutorial':
@@ -293,7 +278,7 @@ const RootNavigator: React.FC = () => {
         onClose={() => {
           setStandaloneLegalTab(null);
           if (isWeb && typeof window !== 'undefined') {
-            window.history.replaceState({}, '', `/${window.location.search || ''}`);
+            window.history.replaceState(window.history.state, '', `/${window.location.search || ''}`);
           }
         }}
       />

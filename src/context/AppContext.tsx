@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import {
   UserProfile,
@@ -105,6 +105,8 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentScreen, setCurrentScreen] = useState<ScreenName>('Quiz');
+  const currentScreenRef = useRef<ScreenName>('Quiz');
+  currentScreenRef.current = currentScreen;
   const [dashboardTab, setDashboardTab] = useState<'workouts' | 'evaluations' | 'profile'>('workouts');
   const [userProfile, setUserProfile] = useState<UserProfile>(INITIAL_USER_PROFILE);
   const [jumpHistory, setJumpHistory] = useState<JumpTestResult[]>([]);
@@ -495,11 +497,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentScreen('ActivateAccount');
   };
 
+  // Botão "voltar" do navegador/celular: volta para a tela anterior do app.
+  // Logado, não volta para telas de entrada (quiz, login, pagamento, configuração inicial).
+  const isAuthenticatedRef = useRef<boolean>(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const ENTRY_SCREENS = new Set<string>(['Welcome', 'Quiz', 'ActivateAccount', 'Paywall', 'OnboardingTutorial']);
+    try {
+      if (!window.history.state || !window.history.state.vcScreen) {
+        window.history.replaceState({ ...(window.history.state || {}), vcScreen: currentScreenRef.current }, '');
+      }
+    } catch {}
+    const onPop = (e: PopStateEvent) => {
+      const target = e.state && e.state.vcScreen;
+      if (!target) return;
+      if (isAuthenticatedRef.current && ENTRY_SCREENS.has(target) && !ENTRY_SCREENS.has(currentScreenRef.current)) {
+        // fica onde está
+        try {
+          window.history.pushState({ vcScreen: currentScreenRef.current }, '', `${window.location.pathname}${window.location.search}`);
+        } catch {}
+        return;
+      }
+      currentScreenRef.current = target as ScreenName;
+      setSessionActiveScreen(target as ScreenName);
+      setCurrentScreen(target as ScreenName);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const navigate = (screen: ScreenName) => {
-    setCurrentScreen(screen);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       setSessionActiveScreen(screen);
+      // Cada troca de tela vira um passo no histórico do navegador: o botão "voltar" do
+      // celular/navegador volta para a tela anterior em vez de fechar o app.
+      if (screen !== currentScreenRef.current) {
+        try {
+          window.history.pushState({ vcScreen: screen }, '', `${window.location.pathname}${window.location.search}`);
+        } catch {}
+      }
     }
+    currentScreenRef.current = screen;
+    setCurrentScreen(screen);
   };
 
   const updateProfile = async (partial: Partial<UserProfile>) => {

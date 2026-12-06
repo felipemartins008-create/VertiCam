@@ -32,10 +32,6 @@ import {
   WorkoutSessionDictionary,
 } from '../locales/workoutSessionTranslations';
 import {
-  CAMERA_FLOW_TRANSLATIONS,
-  CameraFlowDictionary,
-} from '../locales/cameraFlowTranslations';
-import {
   CAMERA_ANALYZER_TRANSLATIONS,
   CameraAnalyzerDictionary,
 } from '../locales/cameraAnalyzerTranslations';
@@ -53,7 +49,6 @@ export type {
   WorkoutCoreDictionary,
   EngineMessagesDictionary,
   WorkoutSessionDictionary,
-  CameraFlowDictionary,
   CameraAnalyzerDictionary,
 };
 
@@ -179,12 +174,6 @@ export function getWorkoutSessionCopy(
   lang: SupportedLanguage = activeLanguage
 ): WorkoutSessionDictionary {
   return WORKOUT_SESSION_TRANSLATIONS[lang] || WORKOUT_SESSION_TRANSLATIONS.en;
-}
-
-export function getCameraFlowCopy(
-  lang: SupportedLanguage = activeLanguage
-): CameraFlowDictionary {
-  return CAMERA_FLOW_TRANSLATIONS[lang] || CAMERA_FLOW_TRANSLATIONS.en;
 }
 
 export function getCameraAnalyzerCopy(

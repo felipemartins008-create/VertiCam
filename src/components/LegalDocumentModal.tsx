@@ -45,7 +45,7 @@ export const LegalDocumentView: React.FC<LegalDocumentViewProps> = ({
     if (standalone && Platform.OS === 'web' && typeof window !== 'undefined') {
       const targetPath = tab === 'privacy' ? '/privacy' : tab === 'terms' ? '/terms' : '/refund';
       const search = window.location.search || '';
-      window.history.replaceState({}, '', `${targetPath}${search}`);
+      window.history.replaceState(window.history.state, '', `${targetPath}${search}`);
     }
   };
 

@@ -7,6 +7,7 @@ import { initMetaPixel } from '../services/metaPixel';
 import { LegalDocumentModal } from './LegalDocumentModal';
 
 /**
+ * Compacto de propósito: no celular não pode cobrir o botão principal da tela inicial.
  * Aviso de cookies (GDPR/ePrivacy). Aparece até o usuário escolher.
  * "Aceitar" e "Recusar" têm o mesmo destaque, como exige o Garante italiano.
  * O Meta Pixel só é carregado depois de "Aceitar".
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: 12,
+    padding: 8,
     alignItems: 'center',
     zIndex: 9999,
   },
@@ -69,14 +70,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#18181B',
     borderColor: '#3F3F46',
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 8,
   },
   text: {
     color: '#E4E4E7',
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 12,
+    lineHeight: 16,
   },
   link: {
     color: '#FFFFFF',
@@ -89,8 +91,8 @@ const styles = StyleSheet.create({
   },
   btn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
     backgroundColor: '#27272A',
     borderColor: '#52525B',
     borderWidth: 1,
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
   },
   btnText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
 });

@@ -57,6 +57,20 @@ export const WorkoutHomeScreen: React.FC = () => {
     };
   }, [officialEvaluations.length]);
   const ciCopy = getCheckinHistoryCopy(language);
+  // Dias desta semana com treino concluído (antes vinha de uma tabela antiga que o treino não preenche)
+  const [doneDates, setDoneDates] = React.useState<string[]>([]);
+  React.useEffect(() => {
+    let alive = true;
+    const now = new Date();
+    const dow = now.getDay();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (dow === 0 ? -6 : 1 - dow));
+    TrainingSupabaseService.getCompletedSessionDates(monday.toISOString()).then((d) => {
+      if (alive) setDoneDates(d);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const copy = getAppCopy(language).home;
   const activeLangOption = getLanguageOption(language);
@@ -87,9 +101,7 @@ export const WorkoutHomeScreen: React.FC = () => {
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
     const dayIds = [1, 2, 3, 4, 5, 6, 0];
 
-    const historyDateSet = new Set(
-      jumpHistory.map((j) => (j.date ? String(j.date).slice(0, 10) : '')).filter(Boolean)
-    );
+    const historyDateSet = new Set(doneDates);
 
     return dayIds.map((id, idx) => {
       const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
@@ -135,28 +147,6 @@ export const WorkoutHomeScreen: React.FC = () => {
     (athleteBaseline.baseline_cmj_height || userProfile.initialJumpCm || 0).toFixed(1)
   );
   const nextGoalCm = baselineCmj > 0 ? Math.round((baselineCmj + 3) * 10) / 10 : 40;
-  const completedWorkoutsCount = jumpHistory.length;
-  const streakDays = (() => {
-    if (jumpHistory.length === 0) return isCalibrated ? 1 : 0;
-    const uniqueDays = Array.from(
-      new Set(
-        jumpHistory
-          .map((j) => (j.date ? String(j.date).slice(0, 10) : ''))
-          .filter(Boolean)
-      )
-    ).sort((a, b) => (a < b ? 1 : -1));
-    if (uniqueDays.length === 0) return 1;
-    let streak = 1;
-    for (let i = 1; i < uniqueDays.length; i++) {
-      const prev = new Date(uniqueDays[i - 1]).getTime();
-      const curr = new Date(uniqueDays[i]).getTime();
-      const diffDays = Math.round((prev - curr) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) streak++;
-      else break;
-    }
-    return streak;
-  })();
-
   const windowWidth = Dimensions.get('window').width;
   const isDesktop = windowWidth >= 768;
 

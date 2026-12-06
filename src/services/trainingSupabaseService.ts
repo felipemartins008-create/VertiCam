@@ -571,6 +571,28 @@ export const TrainingSupabaseService = {
     }
   },
 
+  /** Dias (YYYY-MM-DD, local) com treino concluído a partir de uma data. */
+  async getCompletedSessionDates(sinceIso: string): Promise<string[]> {
+    if (!isSupabaseConfigured) return [];
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      const { data, error } = await supabase
+        .from('workout_sessions')
+        .select('started_at, completed_at')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .gte('started_at', sinceIso)
+        .order('started_at', { ascending: true });
+      if (error || !Array.isArray(data)) return [];
+      return Array.from(
+        new Set((data as any[]).map((r) => getLocalDateIso(new Date(r.completed_at || r.started_at))))
+      );
+    } catch {
+      return [];
+    }
+  },
+
   async getLastComplementExerciseSlug(): Promise<string | null> {
     if (!isSupabaseConfigured) return null;
     try {
