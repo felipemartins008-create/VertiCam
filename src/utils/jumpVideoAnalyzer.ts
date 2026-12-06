@@ -34,6 +34,11 @@ export interface DetectedJump {
   /** Altura pelo método antigo (tempo de voo), mantida para conferência. */
   flightHeightCm?: number;
   heightMethod?: JumpHeightMethod;
+  /** Câmera lenta usada no cálculo deste salto e como foi decidida. */
+  slowMoFactor?: number;
+  factorSource?: SlowMoFactorSource;
+  /** Perna implícita pela gravidade (m) — diagnóstico da checagem física. */
+  legMeters?: number;
   confidence: number; // 0..1 (visibilidade dos pés nos frames de decolagem/pouso)
 }
 
@@ -388,20 +393,24 @@ function fitFlightParabolaRoots(
   return { uTakeoff, uLanding };
 }
 
+/** Ajuste da parábola do quadril no voo, em unidades de QUADRO (independe da câmera lenta). */
+export interface HipParabolaFit {
+  apexK: number; // quadro do ápice (fracionário)
+  a: number; // curvatura (fração da imagem por quadro²)
+  points: number;
+}
+
 /**
- * Acha o instante do ponto mais alto do quadril durante o voo ajustando uma parábola y = a·k² + b·k + c
- * aos quadros REALMENTE detectados entre decolagem e pouso (sem quadros repetidos de preenchimento).
- * Validações físicas: concavidade certa, resíduo pequeno e escala do corpo coerente com a gravidade
- * (comprimento da perna implícito entre 0,5 e 1,4 m).
+ * Ajusta y = a·k² + b·k + c aos quadros REALMENTE detectados entre decolagem e pouso (sem os
+ * quadros repetidos de preenchimento). Exige concavidade certa (no ar o quadril sobe e desce)
+ * e resíduo pequeno. A escala (gravidade) é validada à parte, porque depende da câmera lenta.
  */
-export function estimateHipApexFrame(
-  poses: (FramePose | null)[],
+export function fitHipParabola(
+  poses: ({ hipY: number } | null)[],
   takeoffK: number,
   landingK: number,
-  fps: number,
-  factor: number,
   legLen: number
-): number | null {
+): HipParabolaFit | null {
   const ks: number[] = [];
   const ys: number[] = [];
   const span = landingK - takeoffK;
@@ -439,21 +448,78 @@ export function estimateHipApexFrame(
     }
   }
   const a = M[0][3], b = M[1][3], c = M[2][3];
-  if (!(a > 0) || !isFinite(b)) return null; // y cresce para baixo: no ar o quadril sobe e desce (a > 0)
+  if (!(a > 0) || !isFinite(b)) return null;
   let sse = 0;
   for (let i = 0; i < n; i++) {
     const r = ys[i] - (a * ks[i] * ks[i] + b * ks[i] + c);
     sse += r * r;
   }
   if (Math.sqrt(sse / n) > 0.02 * legLen) return null;
-  // Escala implícita pela gravidade: aceleração (fração da imagem/s²) ÷ 9,81 = fração da imagem por metro
-  const realFps = fps * factor;
-  const imgPerMeter = (2 * a * realFps * realFps) / 9.81;
-  const legMeters = legLen / imgPerMeter;
-  if (!(legMeters > 0.5 && legMeters < 1.4)) return null;
   const apexU = -b / (2 * a);
   if (!(apexU > 0 && apexU < span)) return null;
-  return takeoffK + apexU;
+  return { apexK: takeoffK + apexU, a, points: n };
+}
+
+/** Comprimento de perna (m) implícito pela gravidade para um fator de câmera lenta. */
+export function impliedLegMeters(a: number, fps: number, factor: number, legLen: number): number {
+  const realFps = fps * factor;
+  const imgPerMeter = (2 * a * realFps * realFps) / 9.81;
+  return legLen / imgPerMeter;
+}
+
+const LEG_MIN_M = 0.45;
+const LEG_MAX_M = 1.5;
+const CANDIDATE_FACTORS = [1, 2, 4, 8];
+
+export type SlowMoFactorSource =
+  | 'physics_confirmed' // a física bate com a velocidade informada/estimada
+  | 'physics_corrected' // a física encontrou outro fator (o informado estava errado)
+  | 'uncertain' // nenhum ou mais de um fator passou: pedir conferência
+  | 'duration'; // sem parábola confiável: fator pela duração do voo (método antigo)
+
+/**
+ * Descobre a câmera lenta REAL de um salto pela gravidade: com o fator certo, a curvatura do quadril
+ * corresponde a uma perna de 0,45–1,5 m. Trocar 4× por 8× muda esse valor em 4 vezes, então no
+ * máximo um fator passa. `hintFactor` é o fator pela duração/escolha do atleta.
+ */
+export function resolveSlowMoFactorByPhysics(
+  fit: HipParabolaFit | null,
+  fps: number,
+  legLen: number,
+  rawDeltaSec: number,
+  hintFactor: number
+): { factor: number; source: SlowMoFactorSource; legMeters?: number } {
+  if (!fit) return { factor: hintFactor, source: 'duration' };
+  const passing = CANDIDATE_FACTORS.filter((f) => {
+    const leg = impliedLegMeters(fit.a, fps, f, legLen);
+    const flight = rawDeltaSec / f;
+    const h = (9.81 * flight * flight) / 8;
+    return leg >= LEG_MIN_M && leg <= LEG_MAX_M && flight >= 0.25 && flight <= 0.85 && h >= 0.08 && h <= 0.85;
+  });
+  if (passing.length !== 1) {
+    return { factor: hintFactor, source: 'uncertain', legMeters: impliedLegMeters(fit.a, fps, hintFactor, legLen) };
+  }
+  const f = passing[0];
+  return {
+    factor: f,
+    source: f === hintFactor ? 'physics_confirmed' : 'physics_corrected',
+    legMeters: impliedLegMeters(fit.a, fps, f, legLen),
+  };
+}
+
+/** Compatibilidade: ápice só quando a escala bate com o fator dado. */
+export function estimateHipApexFrame(
+  poses: ({ hipY: number } | null)[],
+  takeoffK: number,
+  landingK: number,
+  fps: number,
+  factor: number,
+  legLen: number
+): number | null {
+  const fit = fitHipParabola(poses, takeoffK, landingK, legLen);
+  if (!fit) return null;
+  const leg = impliedLegMeters(fit.a, fps, factor, legLen);
+  return leg > LEG_MIN_M && leg < LEG_MAX_M ? fit.apexK : null;
 }
 
 interface FramePose {
@@ -913,10 +979,16 @@ export async function analyzeJumpVideo(
     const rawDelta = landingTime - takeoffTime;
     const finalFactor = resolveEffectiveSlowMoFactor(rawDelta, speedMode);
     const flightTimeSec = rawDelta / finalFactor;
-    if (flightTimeSec < 0.25 || flightTimeSec > 1.0) continue;
+    // A câmera lenta final é decidida depois pela física; aqui basta que ALGUM fator dê um voo humano
+    // (senão um fator informado errado descartaria o salto antes da checagem)
+    const plausibleUnderSomeFactor = [finalFactor, ...CANDIDATE_FACTORS].some((f) => {
+      const fl = rawDelta / f;
+      const h = calculateJumpHeightCm(fl);
+      return fl >= 0.25 && fl <= 1.0 && h >= 8 && h <= 115;
+    });
+    if (!plausibleUnderSomeFactor) continue;
 
     const heightCm = calculateJumpHeightCm(flightTimeSec);
-    if (heightCm < 8 || heightCm > 115) continue;
 
     if (candidates.some((c) => takeoffTime < c.landingTime && landingTime > c.takeoffTime)) {
       continue;
@@ -1570,18 +1642,26 @@ export async function analyzeJumpVideo(
     // Altura final pela velocidade de decolagem (parábola do quadril), com o tempo de voo como reserva
     const tkK = Math.round(j.takeoffTime * fps);
     const lnK = Math.round(j.landingTime * fps);
-    const apexK = estimateHipApexFrame(poses, tkK, lnK, fps, j.effFactor || 1, legLen);
-    const apexTime = apexK != null ? Math.round((apexK / fps) * 10000) / 10000 : undefined;
-    const resolved = resolveJumpHeight(j.takeoffTime, j.landingTime, apexTime, j.effFactor || 1);
+    const fit = fitHipParabola(poses, tkK, lnK, legLen);
+    // Câmera lenta decidida pela física (gravidade), com a duração/escolha do atleta como palpite
+    const phys = resolveSlowMoFactorByPhysics(fit, fps, legLen, j.landingTime - j.takeoffTime, j.effFactor || 1);
+    const factor = phys.factor;
+    const apexOk = fit && (phys.source === 'physics_confirmed' || phys.source === 'physics_corrected');
+    const apexTime = apexOk ? Math.round((fit!.apexK / fps) * 10000) / 10000 : undefined;
+    const resolved = resolveJumpHeight(j.takeoffTime, j.landingTime, apexTime, factor);
+    const flightTimeSec = Math.round(((j.landingTime - j.takeoffTime) / factor) * 1000) / 1000;
     return {
       id: i + 1,
       takeoffTime: j.takeoffTime,
       landingTime: j.landingTime,
-      flightTimeSec: j.flightTimeSec,
+      flightTimeSec,
       heightCm: resolved.heightCm,
       apexTime,
-      flightHeightCm: j.heightCm,
+      flightHeightCm: calculateJumpHeightCm(flightTimeSec),
       heightMethod: resolved.method,
+      slowMoFactor: factor,
+      factorSource: phys.source,
+      legMeters: phys.legMeters != null ? Math.round(phys.legMeters * 100) / 100 : undefined,
       confidence: j.confidence,
     };
   });

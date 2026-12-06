@@ -32,6 +32,7 @@ import {
   calculateJumpHeightCm,
   resolveJumpHeight,
   JumpHeightMethod,
+  SlowMoFactorSource,
   detectVideoFpsFromUrl,
   preloadPoseModel,
   DetectedJump,
@@ -48,6 +49,10 @@ interface JumpSlot {
   landingTime: number | null;
   /** Ponto mais alto do quadril (parábola do voo) vindo da detecção automática */
   apexTime?: number | null;
+  /** Câmera lenta decidida pela física para este salto (quando a checagem foi conclusiva) */
+  physicsFactor?: number | null;
+  factorSource?: SlowMoFactorSource | null;
+  legMeters?: number | null;
 }
 
 interface RealJumpCameraProps {
@@ -256,16 +261,25 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
           takeoffTime: relevantJumps[0] ? relevantJumps[0].takeoffTime : null,
           landingTime: relevantJumps[0] ? relevantJumps[0].landingTime : null,
           apexTime: relevantJumps[0]?.apexTime ?? null,
+          physicsFactor: relevantJumps[0] ? relevantJumps[0].slowMoFactor ?? null : null,
+          factorSource: relevantJumps[0] ? relevantJumps[0].factorSource ?? null : null,
+          legMeters: relevantJumps[0] ? relevantJumps[0].legMeters ?? null : null,
         },
         {
           takeoffTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].takeoffTime : null,
           landingTime: !isSingleJump && relevantJumps[1] ? relevantJumps[1].landingTime : null,
           apexTime: !isSingleJump ? relevantJumps[1]?.apexTime ?? null : null,
+          physicsFactor: !isSingleJump && relevantJumps[1] ? relevantJumps[1].slowMoFactor ?? null : null,
+          factorSource: !isSingleJump && relevantJumps[1] ? relevantJumps[1].factorSource ?? null : null,
+          legMeters: !isSingleJump && relevantJumps[1] ? relevantJumps[1].legMeters ?? null : null,
         },
         {
           takeoffTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].takeoffTime : null,
           landingTime: !isSingleJump && relevantJumps[2] ? relevantJumps[2].landingTime : null,
           apexTime: !isSingleJump ? relevantJumps[2]?.apexTime ?? null : null,
+          physicsFactor: !isSingleJump && relevantJumps[2] ? relevantJumps[2].slowMoFactor ?? null : null,
+          factorSource: !isSingleJump && relevantJumps[2] ? relevantJumps[2].factorSource ?? null : null,
+          legMeters: !isSingleJump && relevantJumps[2] ? relevantJumps[2].legMeters ?? null : null,
         },
       ];
       setJumpSlots(newSlots);
@@ -341,7 +355,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const getSlotStats = (slot: JumpSlot) => {
     if (slot.takeoffTime !== null && slot.landingTime !== null && slot.landingTime > slot.takeoffTime) {
       const rawDelta = Math.max(0, slot.landingTime - slot.takeoffTime);
-      const effectiveFactor = resolveEffectiveSlowMoFactor(rawDelta, speedMode);
+      // Câmera lenta: a física (gravidade) decide quando foi conclusiva; senão, a duração + escolha do atleta
+      const physicsOk =
+        slot.physicsFactor != null &&
+        (slot.factorSource === 'physics_confirmed' || slot.factorSource === 'physics_corrected');
+      const effectiveFactor = physicsOk ? (slot.physicsFactor as number) : resolveEffectiveSlowMoFactor(rawDelta, speedMode);
       const flightSec = Math.round((rawDelta / effectiveFactor) * 1000) / 1000;
       // Altura pela velocidade de decolagem (ponto mais alto da parábola do quadril) quando disponível;
       // ajustar a DECOLAGEM muda a altura, o pouso só confirma o salto.
@@ -356,6 +374,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
         method: resolved.method,
         flightHeight: calculateJumpHeightCm(flightSec),
         apexRatio,
+        factorSource: slot.factorSource ?? null,
+        legMeters: slot.legMeters ?? null,
+        chosenFactor: resolveEffectiveSlowMoFactor(rawDelta, speedMode),
         valid: true,
         rawDeltaSec: rawDelta,
         effectiveFactor,
@@ -368,6 +389,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       method: 'flight_time' as JumpHeightMethod,
       flightHeight: 0,
       apexRatio: null as number | null,
+      factorSource: null as SlowMoFactorSource | null,
+      legMeters: null as number | null,
+      chosenFactor: 1,
       valid: false,
       rawDeltaSec: 0,
       effectiveFactor: 1,
@@ -1204,9 +1228,17 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
                   <Text key={i} style={{ color: '#E5E7EB', fontSize: 12 }}>
                     {`Salto ${i + 1}: NOVO ${st.height.toFixed(1)} cm (${
                       st.method === 'takeoff_velocity' ? 'parábola' : 'reserva: tempo de voo'
-                    }) · ANTIGO ${st.flightHeight.toFixed(1)} cm · diferença ${(st.height - st.flightHeight).toFixed(1)} cm · voo ${st.flightMs} ms · câmera lenta ${st.effectiveFactor}x${
+                    }) · ANTIGO ${st.flightHeight.toFixed(1)} cm · diferença ${(st.height - st.flightHeight).toFixed(1)} cm · voo ${st.flightMs} ms${
                       st.apexRatio != null ? ` · ápice em ${Math.round(st.apexRatio * 100)}% do voo` : ' · sem ápice'
-                    }`}
+                    }\n   câmera lenta usada ${st.effectiveFactor}x · ${
+                      st.factorSource === 'physics_confirmed'
+                        ? 'física CONFIRMOU'
+                        : st.factorSource === 'physics_corrected'
+                        ? `física CORRIGIU (pela duração/escolha seria ${st.chosenFactor}x)`
+                        : st.factorSource === 'uncertain'
+                        ? 'física INCERTA — conferir'
+                        : 'sem parábola: pela duração'
+                    }${st.legMeters != null ? ` · perna pela gravidade ${st.legMeters.toFixed(2)} m` : ''}`}
                   </Text>
                 ) : (
                   <Text key={i} style={{ color: '#6B7280', fontSize: 12 }}>{`Salto ${i + 1}: —`}</Text>
