@@ -40,6 +40,7 @@ import {
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { SubscriptionPlanCard } from '../components/SubscriptionPlanCard';
+import { DeleteAccountButton } from '../components/DeleteAccountModal';
 import { AuthService, SubscriptionService } from '../services/supabase';
 import { showAlert } from '../utils/showAlert';
 import { getPasswordCopy } from '../locales/passwordTranslations';
@@ -423,6 +424,11 @@ export const ProfileScreen: React.FC = () => {
             </View>
             <Switch value={mlOn} onValueChange={toggleMl} />
           </View>
+        </View>
+
+        {/* ── EXCLUIR CONTA (GDPR / LGPD) ── */}
+        <View style={{ marginTop: 18 }}>
+          <DeleteAccountButton />
         </View>
       </ScrollView>
 

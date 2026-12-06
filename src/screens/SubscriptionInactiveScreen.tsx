@@ -18,6 +18,7 @@ import { getSubscriptionCopy, formatMoney } from '../locales/subscriptionTransla
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import { PaywallScreen } from './PaywallScreen';
+import { DeleteAccountButton } from '../components/DeleteAccountModal';
 import { showAlert } from '../utils/showAlert';
 import { fmt } from '../services/i18n';
 
@@ -254,6 +255,9 @@ export const SubscriptionInactiveScreen: React.FC = () => {
             <Text style={styles.linkText}>{copy.logout}</Text>
           </TouchableOpacity>
         </View>
+        <View style={{ alignItems: 'center', marginTop: 6 }}>
+          <DeleteAccountButton variant="link" />
+        </View>
       </ScrollView>
 
       <LegalDocumentModal visible={legalOpen} initialTab="privacy" onClose={() => setLegalOpen(false)} />
@@ -368,7 +372,7 @@ const styles = StyleSheet.create({
     borderRadius: 11,
   },
   secondaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  footer: { flexDirection: 'row', justifyContent: 'center', gap: 26, marginTop: 30 },
+  footer: { flexDirection: 'row', justifyContent: 'center', gap: 26, marginTop: 30, flexWrap: 'wrap' },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
   linkText: { color: Colors.textMuted, fontSize: 13 },
 });

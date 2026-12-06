@@ -35,5 +35,15 @@
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron?job=reconcile",
+      "schedule": "17 9 * * *"
+    },
+    {
+      "path": "/api/cron?job=backup",
+      "schedule": "41 9 * * 0"
+    }
   ]
 }

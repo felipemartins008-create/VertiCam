@@ -41,6 +41,13 @@ export interface SubscriptionCopy {
   emailProofBody: string;
   emailProofCta: string;
   emailProofSent: string;
+  deleteAccount: string;
+  deleteTitle: string;
+  deleteBody: string;
+  deleteConfirm: string;
+  deleteCancel: string;
+  deleteDoneTitle: string;
+  deleteDoneBody: string;
 }
 
 export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCopy> = {
@@ -83,6 +90,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Há uma assinatura paga com o e-mail {email}. Para liberar o acesso, confirme que o e-mail é seu: enviamos um link de acesso e você entra por ele.',
     emailProofCta: 'Enviar link de acesso',
     emailProofSent: 'Link enviado para {email}. Abra seu e-mail neste aparelho e toque no link.',
+    deleteAccount: 'Excluir conta',
+    deleteTitle: 'Excluir sua conta?',
+    deleteBody: 'Isso apaga para sempre seu perfil, avaliações, treinos e histórico. Se você tiver assinatura ativa, ela é cancelada na hora, sem reembolso do período restante. Não dá para desfazer.',
+    deleteConfirm: 'Excluir definitivamente',
+    deleteCancel: 'Cancelar',
+    deleteDoneTitle: 'Conta excluída',
+    deleteDoneBody: 'Sua conta e seus dados foram apagados.',
   },
   en: {
     inactiveBadge: 'SUBSCRIPTION INACTIVE',
@@ -123,6 +137,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'There’s a paid subscription for {email}. To unlock it, confirm the email is yours: we’ll send you a sign-in link.',
     emailProofCta: 'Send sign-in link',
     emailProofSent: 'Link sent to {email}. Open your email on this device and tap the link.',
+    deleteAccount: 'Delete account',
+    deleteTitle: 'Delete your account?',
+    deleteBody: 'This permanently erases your profile, assessments, workouts and history. If you have an active subscription, it is canceled immediately with no refund for the remaining period. This can’t be undone.',
+    deleteConfirm: 'Delete permanently',
+    deleteCancel: 'Cancel',
+    deleteDoneTitle: 'Account deleted',
+    deleteDoneBody: 'Your account and data have been erased.',
   },
   es: {
     inactiveBadge: 'SUSCRIPCIÓN INACTIVA',
@@ -163,6 +184,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Hay una suscripción pagada con el correo {email}. Para activarla, confirma que el correo es tuyo: te enviamos un enlace de acceso.',
     emailProofCta: 'Enviar enlace de acceso',
     emailProofSent: 'Enlace enviado a {email}. Abre tu correo en este dispositivo y toca el enlace.',
+    deleteAccount: 'Eliminar cuenta',
+    deleteTitle: '¿Eliminar tu cuenta?',
+    deleteBody: 'Esto borra para siempre tu perfil, evaluaciones, entrenamientos e historial. Si tienes una suscripción activa, se cancela al instante, sin reembolso del periodo restante. No se puede deshacer.',
+    deleteConfirm: 'Eliminar definitivamente',
+    deleteCancel: 'Cancelar',
+    deleteDoneTitle: 'Cuenta eliminada',
+    deleteDoneBody: 'Tu cuenta y tus datos se han borrado.',
   },
   it: {
     inactiveBadge: 'ABBONAMENTO INATTIVO',
@@ -203,6 +231,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'C’è un abbonamento pagato con l’email {email}. Per sbloccarlo, conferma che l’email è tua: ti inviamo un link di accesso.',
     emailProofCta: 'Invia link di accesso',
     emailProofSent: 'Link inviato a {email}. Apri l’email su questo dispositivo e tocca il link.',
+    deleteAccount: 'Elimina account',
+    deleteTitle: 'Eliminare il tuo account?',
+    deleteBody: 'Cancella per sempre profilo, valutazioni, allenamenti e storico. Se hai un abbonamento attivo, viene disdetto subito, senza rimborso del periodo rimanente. Non si può annullare.',
+    deleteConfirm: 'Elimina definitivamente',
+    deleteCancel: 'Annulla',
+    deleteDoneTitle: 'Account eliminato',
+    deleteDoneBody: 'Il tuo account e i tuoi dati sono stati cancellati.',
   },
   fr: {
     inactiveBadge: 'ABONNEMENT INACTIF',
@@ -243,6 +278,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Un abonnement payé existe pour {email}. Pour l’activer, confirme que l’e-mail est à toi : nous t’envoyons un lien de connexion.',
     emailProofCta: 'Envoyer le lien de connexion',
     emailProofSent: 'Lien envoyé à {email}. Ouvre ton e-mail sur cet appareil et touche le lien.',
+    deleteAccount: 'Supprimer le compte',
+    deleteTitle: 'Supprimer ton compte ?',
+    deleteBody: 'Cela efface définitivement ton profil, tes évaluations, entraînements et historique. Si tu as un abonnement actif, il est résilié immédiatement, sans remboursement de la période restante. Action irréversible.',
+    deleteConfirm: 'Supprimer définitivement',
+    deleteCancel: 'Annuler',
+    deleteDoneTitle: 'Compte supprimé',
+    deleteDoneBody: 'Ton compte et tes données ont été effacés.',
   },
   de: {
     inactiveBadge: 'ABO INAKTIV',
@@ -283,6 +325,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Für {email} gibt es ein bezahltes Abo. Bestätige zum Freischalten, dass die E-Mail dir gehört: Wir senden dir einen Anmeldelink.',
     emailProofCta: 'Anmeldelink senden',
     emailProofSent: 'Link an {email} gesendet. Öffne die E-Mail auf diesem Gerät und tippe auf den Link.',
+    deleteAccount: 'Konto löschen',
+    deleteTitle: 'Konto löschen?',
+    deleteBody: 'Damit werden Profil, Tests, Trainings und Verlauf endgültig gelöscht. Ein aktives Abo wird sofort gekündigt, ohne Erstattung des Restzeitraums. Das kann nicht rückgängig gemacht werden.',
+    deleteConfirm: 'Endgültig löschen',
+    deleteCancel: 'Abbrechen',
+    deleteDoneTitle: 'Konto gelöscht',
+    deleteDoneBody: 'Dein Konto und deine Daten wurden gelöscht.',
   },
   ru: {
     inactiveBadge: 'ПОДПИСКА НЕАКТИВНА',
@@ -323,6 +372,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Для {email} есть оплаченная подписка. Чтобы открыть доступ, подтвердите, что почта ваша: мы отправим ссылку для входа.',
     emailProofCta: 'Отправить ссылку для входа',
     emailProofSent: 'Ссылка отправлена на {email}. Откройте письмо на этом устройстве и нажмите на ссылку.',
+    deleteAccount: 'Удалить аккаунт',
+    deleteTitle: 'Удалить аккаунт?',
+    deleteBody: 'Профиль, тесты, тренировки и история будут удалены навсегда. Активная подписка отменяется сразу, без возврата за оставшийся период. Это действие необратимо.',
+    deleteConfirm: 'Удалить навсегда',
+    deleteCancel: 'Отмена',
+    deleteDoneTitle: 'Аккаунт удалён',
+    deleteDoneBody: 'Ваш аккаунт и данные удалены.',
   },
   pl: {
     inactiveBadge: 'SUBSKRYPCJA NIEAKTYWNA',
@@ -363,6 +419,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: 'Dla {email} istnieje opłacona subskrypcja. Aby ją odblokować, potwierdź, że to Twój e-mail: wyślemy link do logowania.',
     emailProofCta: 'Wyślij link do logowania',
     emailProofSent: 'Link wysłany na {email}. Otwórz e-mail na tym urządzeniu i kliknij link.',
+    deleteAccount: 'Usuń konto',
+    deleteTitle: 'Usunąć konto?',
+    deleteBody: 'Spowoduje to trwałe usunięcie profilu, testów, treningów i historii. Aktywna subskrypcja zostanie anulowana od razu, bez zwrotu za pozostały okres. Tej operacji nie można cofnąć.',
+    deleteConfirm: 'Usuń na zawsze',
+    deleteCancel: 'Anuluj',
+    deleteDoneTitle: 'Konto usunięte',
+    deleteDoneBody: 'Twoje konto i dane zostały usunięte.',
   },
   tr: {
     inactiveBadge: 'ABONELİK PASİF',
@@ -403,6 +466,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: '{email} için ödenmiş bir abonelik var. Erişimi açmak için e-postanın sana ait olduğunu onayla: giriş bağlantısı gönderiyoruz.',
     emailProofCta: 'Giriş bağlantısı gönder',
     emailProofSent: 'Bağlantı {email} adresine gönderildi. E-postanı bu cihazda aç ve bağlantıya dokun.',
+    deleteAccount: 'Hesabı sil',
+    deleteTitle: 'Hesabın silinsin mi?',
+    deleteBody: 'Profilin, testlerin, antrenmanların ve geçmişin kalıcı olarak silinir. Aktif aboneliğin varsa hemen iptal edilir, kalan süre için iade yapılmaz. Bu işlem geri alınamaz.',
+    deleteConfirm: 'Kalıcı olarak sil',
+    deleteCancel: 'Vazgeç',
+    deleteDoneTitle: 'Hesap silindi',
+    deleteDoneBody: 'Hesabın ve verilerin silindi.',
   },
   ja: {
     inactiveBadge: 'サブスクリプション停止中',
@@ -443,6 +513,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: '{email} で支払い済みのサブスクリプションがあります。有効にするには、メールがご本人のものか確認します。ログインリンクをお送りします。',
     emailProofCta: 'ログインリンクを送信',
     emailProofSent: '{email} にリンクを送信しました。この端末でメールを開き、リンクをタップしてください。',
+    deleteAccount: 'アカウントを削除',
+    deleteTitle: 'アカウントを削除しますか？',
+    deleteBody: 'プロフィール、測定、トレーニング、履歴が完全に削除されます。有効なサブスクリプションはすぐに解約され、残り期間の返金はありません。元に戻せません。',
+    deleteConfirm: '完全に削除する',
+    deleteCancel: 'キャンセル',
+    deleteDoneTitle: 'アカウントを削除しました',
+    deleteDoneBody: 'アカウントとデータは削除されました。',
   },
   ko: {
     inactiveBadge: '구독 비활성',
@@ -483,6 +560,13 @@ export const SUBSCRIPTION_TRANSLATIONS: Record<SupportedLanguage, SubscriptionCo
     emailProofBody: '{email}로 결제된 구독이 있어요. 이용하려면 본인 이메일인지 확인해 주세요. 로그인 링크를 보내드려요.',
     emailProofCta: '로그인 링크 보내기',
     emailProofSent: '{email}로 링크를 보냈어요. 이 기기에서 메일을 열고 링크를 눌러 주세요.',
+    deleteAccount: '계정 삭제',
+    deleteTitle: '계정을 삭제할까요?',
+    deleteBody: '프로필, 측정, 훈련, 기록이 영구적으로 삭제돼요. 활성 구독은 즉시 해지되며 남은 기간은 환불되지 않아요. 되돌릴 수 없어요.',
+    deleteConfirm: '영구 삭제',
+    deleteCancel: '취소',
+    deleteDoneTitle: '계정이 삭제되었어요',
+    deleteDoneBody: '계정과 데이터가 삭제되었어요.',
   },
 };
 

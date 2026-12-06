@@ -435,6 +435,24 @@ export const AuthService = {
     }
   },
 
+  /** Exclui a conta e todos os dados (cancela a assinatura na Stripe antes). */
+  async deleteAccount(): Promise<{ success: boolean; error?: string }> {
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) return { success: false, error: 'not_authenticated' };
+      const res = await fetch('/api/delete-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const json = await res.json().catch(() => ({}));
+      return res.ok && json?.deleted ? { success: true } : { success: false, error: json?.error || 'delete_failed' };
+    } catch (err: any) {
+      return { success: false, error: err?.message };
+    }
+  },
+
   /** E-mail da sessão atual (ou null). */
   async getCurrentEmail(): Promise<string | null> {
     try {
