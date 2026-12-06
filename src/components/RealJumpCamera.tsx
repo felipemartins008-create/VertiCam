@@ -27,6 +27,7 @@ import {
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
+import { getSlowMoNoticeCopy } from '../locales/slowMoNoticeTranslations';
 import {
   analyzeJumpVideo,
   calculateJumpHeightCm,
@@ -1219,6 +1220,36 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               })}
             </View>
           )}
+
+          {(() => {
+            // Avisos ao atleta: velocidade corrigida pela física, ou não confirmada
+            const shown = visibleSlotStats.filter((st) => st.valid);
+            const anyUncertain = shown.some((st) => st.factorSource === 'uncertain');
+            const anyCorrected = shown.some((st) => st.factorSource === 'physics_corrected');
+            if (!anyUncertain && !anyCorrected) return null;
+            const nc = getSlowMoNoticeCopy(language);
+            const warn = anyUncertain;
+            return (
+              <View
+                style={{
+                  backgroundColor: warn ? 'rgba(245,158,11,0.12)' : 'rgba(16,185,129,0.12)',
+                  borderColor: warn ? '#F59E0B' : '#10B981',
+                  borderWidth: 1,
+                  borderRadius: 10,
+                  padding: 10,
+                  marginBottom: 10,
+                  gap: 2,
+                }}
+              >
+                <Text style={{ color: warn ? '#FBBF24' : '#34D399', fontWeight: '800', fontSize: 13 }}>
+                  {warn ? nc.uncertainTitle : nc.correctedTitle}
+                </Text>
+                <Text style={{ color: '#E4E4E7', fontSize: 12, lineHeight: 17 }}>
+                  {warn ? nc.uncertainBody : nc.correctedBody}
+                </Text>
+              </View>
+            );
+          })()}
 
           {showDiagnostics && (
             <View style={{ backgroundColor: '#111827', borderRadius: 10, padding: 10, marginBottom: 10, gap: 4 }}>
