@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,8 @@ import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { fmt, getAppCopy, getEvaluationExtrasCopy } from '../services/i18n';
 import { getStrategyDisplayName } from '../services/adaptiveStrategyEngine';
 import { clearEvalDraft } from '../utils/sessionDraftStorage';
+import { CheckinHistoryItem, TrainingSupabaseService } from '../services/trainingSupabaseService';
+import { getCheckinHistoryCopy, READINESS_ZONE_COLORS } from '../locales/checkinHistoryTranslations';
 
 interface HistoryRowItem {
   id: string;
@@ -50,6 +52,18 @@ export const EvaluationScreen: React.FC = () => {
     language,
   } = useApp();
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const [historyTab, setHistoryTab] = useState<'evaluations' | 'checkins'>('evaluations');
+  const [checkins, setCheckins] = useState<CheckinHistoryItem[]>([]);
+  const ciCopy = getCheckinHistoryCopy(language);
+  useEffect(() => {
+    let alive = true;
+    TrainingSupabaseService.getCheckinHistory().then((rows) => {
+      if (alive) setCheckins(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [officialEvaluations.length]);
   const [recalModalOpen, setRecalModalOpen] = useState(false);
   const copy = getAppCopy(language).evaluations;
   const extras = getEvaluationExtrasCopy(language);
@@ -453,7 +467,62 @@ export const EvaluationScreen: React.FC = () => {
 
           {historyExpanded && (
             <View style={styles.historyAccordionBody}>
-              {reversedHistory.length === 0 ? (
+              {/* Abas: avaliações oficiais × check-ins diários (treinos concluídos) */}
+              <View style={styles.historyTabs}>
+                {(['evaluations', 'checkins'] as const).map((tab) => {
+                  const active = historyTab === tab;
+                  return (
+                    <TouchableOpacity
+                      key={tab}
+                      style={[styles.historyTab, active && styles.historyTabActive]}
+                      onPress={() => setHistoryTab(tab)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.historyTabText, active && styles.historyTabTextActive]}>
+                        {tab === 'evaluations'
+                          ? ciCopy.tabEvaluations
+                          : `${ciCopy.tabCheckins}${checkins.length ? ` (${checkins.length})` : ''}`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {historyTab === 'checkins' ? (
+                checkins.length === 0 ? (
+                  <View style={styles.emptyHistoryInline}>
+                    <Text style={styles.emptyHistoryDesc}>{ciCopy.emptyCheckins}</Text>
+                  </View>
+                ) : (
+                  [...checkins].reverse().map((c) => {
+                    const zoneColor = c.readinessZone ? READINESS_ZONE_COLORS[c.readinessZone] : '#71717A';
+                    return (
+                      <View key={c.date} style={[styles.historyRow, styles.historyRowBorder]}>
+                        <View style={styles.historyRowLeft}>
+                          <View style={[styles.checkinZoneDot, { backgroundColor: zoneColor }]} />
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.historyItemDate}>
+                              {`${c.date.slice(8, 10)}/${c.date.slice(5, 7)}/${c.date.slice(0, 4)}`}
+                            </Text>
+                            <Text style={styles.historyFlightSub}>
+                              {c.readinessPct
+                                ? `${ciCopy.readiness}: ${Math.round(c.readinessPct)}%`
+                                : ciCopy.checkinLabel}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={styles.historyItemJump}>
+                            {c.cmjCm.toFixed(1)}
+                            <Text style={styles.historyItemUnit}> cm</Text>
+                          </Text>
+                          <Text style={styles.historyCmjTag}>{ciCopy.legendCheckin}</Text>
+                        </View>
+                      </View>
+                    );
+                  })
+                )
+              ) : reversedHistory.length === 0 ? (
                 <View style={styles.emptyHistoryInline}>
                   <Text style={styles.emptyHistoryDesc}>
                     {copy.noHistoryDesc}
@@ -943,6 +1012,38 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#52525B',
+  },
+  historyTabs: {
+    flexDirection: 'row',
+    gap: 6,
+    padding: 3,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    marginBottom: 6,
+  },
+  historyTab: {
+    flex: 1,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyTabActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  historyTabText: {
+    color: '#A1A1AA',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  historyTabTextActive: {
+    color: '#FFFFFF',
+  },
+  checkinZoneDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginRight: 10,
   },
   historyGroupCard: {
     backgroundColor: '#18181B',

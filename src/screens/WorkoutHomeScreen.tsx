@@ -32,6 +32,8 @@ import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { getAppCopy, getLanguageOption } from '../services/i18n';
+import { CheckinHistoryItem, TrainingSupabaseService } from '../services/trainingSupabaseService';
+import { getCheckinHistoryCopy } from '../locales/checkinHistoryTranslations';
 
 export const WorkoutHomeScreen: React.FC = () => {
   const {
@@ -44,6 +46,17 @@ export const WorkoutHomeScreen: React.FC = () => {
     language,
   } = useApp();
   const [selectedPointIdx, setSelectedPointIdx] = React.useState<number | null>(null);
+  const [checkins, setCheckins] = React.useState<CheckinHistoryItem[]>([]);
+  React.useEffect(() => {
+    let alive = true;
+    TrainingSupabaseService.getCheckinHistory().then((rows) => {
+      if (alive) setCheckins(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [officialEvaluations.length]);
+  const ciCopy = getCheckinHistoryCopy(language);
 
   const copy = getAppCopy(language).home;
   const activeLangOption = getLanguageOption(language);
@@ -193,51 +206,117 @@ export const WorkoutHomeScreen: React.FC = () => {
   const chartHeight = 118;
   const padX = 12;
   const padY = 14;
-  const hasRealHistory = officialPointsSource.length >= 2;
+  // Linha do tempo: avaliações oficiais (pontos marcados, linhas CMJ/SJ) + check-ins diários dos
+  // treinos concluídos (pontos menores). Os recordes continuam vindo só das avaliações.
+  const useTimeline =
+    officialEvaluations.length >= 1 && (officialEvaluations.length >= 2 || checkins.length >= 1);
+  const hasRealHistory = officialPointsSource.length >= 2 || useTimeline;
 
-  const historyPoints = hasRealHistory
-    ? officialPointsSource
+  type ChartPoint = {
+    kind: 'eval' | 'checkin' | 'plan';
+    cmj: number;
+    sj: number | null;
+    eur: number | null;
+    label: string;
+    t: number | null;
+    readinessPct?: number | null;
+  };
+  const dayLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const dayMs = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).getTime();
+
+  const historyPoints: ChartPoint[] = useTimeline
+    ? [
+        ...officialEvaluations.map((ev, idx): ChartPoint => ({
+          kind: 'eval',
+          cmj: ev.cmjBestCm,
+          sj: ev.sjBestCm,
+          eur: ev.eurRatio,
+          label: ev.evaluatedAt && ev.evaluatedAt.length >= 10 ? dayLabel(ev.evaluatedAt) : `#${idx + 1}`,
+          t: ev.evaluatedAt ? dayMs(ev.evaluatedAt) : null,
+        })),
+        ...checkins.map((c): ChartPoint => ({
+          kind: 'checkin',
+          cmj: c.cmjCm,
+          sj: null,
+          eur: null,
+          label: dayLabel(c.date),
+          t: dayMs(c.date),
+          readinessPct: c.readinessPct,
+        })),
+      ]
+        .filter((p) => p.t !== null && Number.isFinite(p.t))
+        .sort((a, b) => (a.t as number) - (b.t as number) || (a.kind === 'eval' ? -1 : 1))
+    : officialPointsSource.length >= 2
+    ? officialPointsSource.map((p): ChartPoint => ({ kind: 'eval', ...p, t: null }))
     : [
         {
+          kind: 'plan',
           cmj: currentJumpCm,
           sj: currentSjCm || Number((currentJumpCm / 1.12).toFixed(1)),
           eur: currentSjCm > 0 ? Number((currentJumpCm / currentSjCm).toFixed(2)) : 1.12,
           label: copy.baseLabel,
+          t: null,
         },
         {
+          kind: 'plan',
           cmj: nextGoalCm,
           sj: Number((nextGoalCm / 1.12).toFixed(1)),
           eur: 1.12,
           label: copy.goalLabel,
+          t: null,
         },
       ];
 
-  const allSeriesVals = historyPoints.flatMap((p) => [p.cmj, p.sj]);
+  const allSeriesVals = historyPoints.flatMap((p) => (p.sj !== null ? [p.cmj, p.sj] : [p.cmj]));
   const rawMin = Math.min(...allSeriesVals);
   const rawMax = Math.max(...allSeriesVals);
   const minVal = Math.max(0, rawMin - 2);
   const maxVal = rawMax + 2;
   const spanVal = Math.max(1, maxVal - minVal);
+  const tVals = historyPoints.map((p) => p.t).filter((t): t is number => t !== null);
+  const tMin = tVals.length ? Math.min(...tVals) : 0;
+  const tSpan = tVals.length ? Math.max(...tVals) - tMin : 0;
 
   const plottedPoints = historyPoints.map((p, idx) => {
     const x =
-      historyPoints.length === 1
+      useTimeline && p.t !== null
+        ? tSpan > 0
+          ? padX + ((p.t - tMin) / tSpan) * (chartWidth - padX * 2)
+          : chartWidth / 2
+        : historyPoints.length === 1
         ? chartWidth / 2
         : padX + (idx / (historyPoints.length - 1)) * (chartWidth - padX * 2);
-    const yCmj = chartHeight - padY - ((p.cmj - minVal) / spanVal) * (chartHeight - padY * 2);
-    const ySj = chartHeight - padY - ((p.sj - minVal) / spanVal) * (chartHeight - padY * 2);
-    return { x, y: yCmj, ySj, val: p.cmj, sj: p.sj, eur: p.eur, label: p.label };
+    const yOf = (v: number) => chartHeight - padY - ((v - minVal) / spanVal) * (chartHeight - padY * 2);
+    return {
+      x,
+      y: yOf(p.cmj),
+      ySj: p.sj !== null ? yOf(p.sj) : null,
+      val: p.cmj,
+      sj: p.sj,
+      eur: p.eur,
+      label: p.label,
+      kind: p.kind,
+      readinessPct: p.readinessPct ?? null,
+    };
   });
+  // As linhas CMJ/SJ ligam só as avaliações; check-ins ficam como pontos soltos
+  const linePoints = plottedPoints.filter((p) => p.kind !== 'checkin');
 
-  const sparklinePath = plottedPoints
+  const sparklinePath = linePoints
     .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
     .join(' ');
-  const sjLinePath = plottedPoints
-    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.ySj.toFixed(1)}`)
+  const sjLinePath = linePoints
+    .filter((pt) => pt.ySj !== null)
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${(pt.ySj as number).toFixed(1)}`)
     .join(' ');
   const lastPt = plottedPoints[plottedPoints.length - 1];
   const firstPt = plottedPoints[0];
-  const sparklineFill = `${sparklinePath} L ${lastPt.x.toFixed(1)} ${chartHeight} L ${firstPt.x.toFixed(1)} ${chartHeight} Z`;
+  const lineFirst = linePoints[0] || firstPt;
+  const lineLast = linePoints[linePoints.length - 1] || lastPt;
+  const sparklineFill =
+    linePoints.length >= 2
+      ? `${sparklinePath} L ${lineLast.x.toFixed(1)} ${chartHeight} L ${lineFirst.x.toFixed(1)} ${chartHeight} Z`
+      : '';
 
   // Ponto atualmente inspecionado pelo toque/clique no gráfico
   const safeSelectedIdx =
@@ -249,8 +328,14 @@ export const WorkoutHomeScreen: React.FC = () => {
     ? Number(inspectedPoint.val.toFixed(1))
     : currentJumpCm;
   const displaySjCm = inspectedPoint
-    ? Number(inspectedPoint.sj.toFixed(1))
+    ? inspectedPoint.sj !== null
+      ? Number(inspectedPoint.sj.toFixed(1))
+      : 0
     : currentSjCm;
+  const inspectedCaption = (p: (typeof plottedPoints)[number]) =>
+    p.kind === 'checkin'
+      ? `${p.label} • ${ciCopy.checkinLabel}${p.readinessPct ? ` • ${ciCopy.readiness} ${Math.round(p.readinessPct)}%` : ''}`
+      : `${p.label} • SJ ${(p.sj ?? 0).toFixed(1)} cm • EUR ${(p.eur ?? 0).toFixed(2)}`;
   const displayGainCm = Math.round((displayJumpCm - firstJumpCm) * 10) / 10;
 
   const selectNearestPoint = (clientX: number, rect: DOMRect) => {
@@ -379,7 +464,7 @@ export const WorkoutHomeScreen: React.FC = () => {
                   </Text>
                   <Text style={styles.progressHeroSub} numberOfLines={1}>
                     {inspectedPoint
-                      ? `${inspectedPoint.label} • SJ ${inspectedPoint.sj.toFixed(1)} cm • EUR ${inspectedPoint.eur.toFixed(2)}`
+                      ? inspectedCaption(inspectedPoint)
                       : `CMJ • SJ ${displaySjCm > 0 ? displaySjCm.toFixed(1) : '--'} cm • ${Math.max(1, officialPointsSource.length)} ${officialPointsSource.length > 1 ? copy.recordsPlural : copy.recordSingular}`}
                   </Text>
                 </View>
@@ -430,10 +515,24 @@ export const WorkoutHomeScreen: React.FC = () => {
                       <View style={{ width: 8, height: 2.5, borderRadius: 2, backgroundColor: '#94A3B8' }} />
                       <Text style={styles.chartScaleText}>SJ</Text>
                     </View>
+                    {useTimeline && checkins.length > 0 ? (
+                      <>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#E61E2A' }} />
+                          <Text style={styles.chartScaleText}>{ciCopy.legendEvaluation}</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(230, 30, 42, 0.55)' }} />
+                          <Text style={styles.chartScaleText}>{ciCopy.legendCheckin}</Text>
+                        </View>
+                      </>
+                    ) : null}
                   </View>
                   <Text style={styles.chartScaleText}>
                     {inspectedPoint
-                      ? `${inspectedPoint.label} • CMJ ${inspectedPoint.val.toFixed(1)} / SJ ${inspectedPoint.sj.toFixed(1)}`
+                      ? inspectedPoint.kind === 'checkin'
+                        ? `${inspectedPoint.label} • ${ciCopy.legendCheckin} ${inspectedPoint.val.toFixed(1)}`
+                        : `${inspectedPoint.label} • CMJ ${inspectedPoint.val.toFixed(1)} / SJ ${(inspectedPoint.sj ?? 0).toFixed(1)}`
                       : hasRealHistory
                       ? copy.tapChartHint
                       : copy.firstGoalHint}
@@ -504,7 +603,7 @@ export const WorkoutHomeScreen: React.FC = () => {
                       />
                     )}
 
-                    <Path d={sparklineFill} fill="url(#sparklineFillGrad)" />
+                    {sparklineFill ? <Path d={sparklineFill} fill="url(#sparklineFillGrad)" /> : null}
                     {/* Linha 2: SJ (Prata / Concêntrico) */}
                     <Path
                       d={sjLinePath}
@@ -525,28 +624,46 @@ export const WorkoutHomeScreen: React.FC = () => {
                       strokeLinejoin="round"
                     />
                     {plottedPoints.map((pt, idx) => {
-                      const isFirst = idx === 0;
-                      const isLast = idx === plottedPoints.length - 1;
                       const isSelected = safeSelectedIdx === idx;
-                      const isDense = plottedPoints.length > 14;
-                      if (isDense && !isFirst && !isLast && !isSelected) return null;
-                      return (
-                        <React.Fragment key={idx}>
+                      if (pt.kind === 'checkin') {
+                        // Check-in diário: ponto pequeno e mais claro
+                        return (
                           <SvgCircle
+                            key={idx}
                             cx={pt.x}
-                            cy={pt.ySj}
-                            r={isSelected ? 4.5 : isLast ? 3.5 : 2.5}
-                            fill={isSelected || isLast ? '#94A3B8' : '#71717A'}
+                            cy={pt.y}
+                            r={isSelected ? 4.2 : 2.4}
+                            fill={isSelected ? '#E61E2A' : 'rgba(230, 30, 42, 0.55)'}
                             stroke="#FFFFFF"
                             strokeWidth={isSelected ? 1.5 : 0}
                           />
+                        );
+                      }
+                      const isFirst = idx === 0;
+                      const isLast = pt === linePoints[linePoints.length - 1];
+                      const isDense = !useTimeline && plottedPoints.length > 14;
+                      if (isDense && !isFirst && !isLast && !isSelected) return null;
+                      // Avaliação oficial: sempre marcada (é o que diferencia do check-in diário)
+                      const isEval = pt.kind === 'eval' && useTimeline;
+                      return (
+                        <React.Fragment key={idx}>
+                          {pt.ySj !== null ? (
+                            <SvgCircle
+                              cx={pt.x}
+                              cy={pt.ySj}
+                              r={isSelected ? 4.5 : isLast ? 3.5 : 2.5}
+                              fill={isSelected || isLast ? '#94A3B8' : '#71717A'}
+                              stroke="#FFFFFF"
+                              strokeWidth={isSelected ? 1.5 : 0}
+                            />
+                          ) : null}
                           <SvgCircle
                             cx={pt.x}
                             cy={pt.y}
-                            r={isSelected ? 5.5 : isLast ? 4.2 : 2.8}
+                            r={isSelected ? 5.5 : isEval || isLast ? 4.2 : 2.8}
                             fill={isSelected || isLast ? '#E61E2A' : '#FFFFFF'}
-                            stroke="#FFFFFF"
-                            strokeWidth={isSelected ? 2 : isLast ? 1.5 : 0}
+                            stroke={isEval && !isSelected && !isLast ? '#E61E2A' : '#FFFFFF'}
+                            strokeWidth={isSelected ? 2 : isEval || isLast ? 1.5 : 0}
                           />
                         </React.Fragment>
                       );

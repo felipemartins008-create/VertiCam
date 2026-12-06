@@ -55,6 +55,13 @@ function getUserEvalsCacheKey(userId?: string | null): string {
 /**
  * Formata YYYY-MM-DD usando o fuso horário LOCAL do atleta (evita virar o dia às 21h UTC no Brasil!).
  */
+export interface CheckinHistoryItem {
+  date: string; // YYYY-MM-DD (dia local)
+  cmjCm: number;
+  readinessPct: number | null;
+  readinessZone: 'GREEN' | 'YELLOW' | 'RED' | null;
+}
+
 export function getLocalDateIso(d: Date = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -525,6 +532,43 @@ export const TrainingSupabaseService = {
       }
     } catch {}
     return fallbackBaselineCmj;
+  },
+
+  /**
+   * Check-ins diários para o gráfico e o histórico: só de treinos CONCLUÍDOS e um por dia
+   * (o do último treino concluído no dia). Do mais antigo para o mais novo.
+   */
+  async getCheckinHistory(limit: number = 180): Promise<CheckinHistoryItem[]> {
+    if (!isSupabaseConfigured) return [];
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      const { data, error } = await supabase
+        .from('workout_sessions')
+        .select('started_at, checkin_cmj_cm, readiness_pct, readiness_zone')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .not('checkin_cmj_cm', 'is', null)
+        .order('started_at', { ascending: true })
+        .limit(limit);
+      if (error || !Array.isArray(data)) return [];
+      const byDay = new Map<string, CheckinHistoryItem>();
+      for (const r of data as any[]) {
+        const cmj = Number(r.checkin_cmj_cm);
+        if (!(cmj > 0)) continue;
+        const date = getLocalDateIso(new Date(r.started_at));
+        const zone = r.readiness_zone === 'GREEN' || r.readiness_zone === 'YELLOW' || r.readiness_zone === 'RED' ? r.readiness_zone : null;
+        byDay.set(date, {
+          date,
+          cmjCm: Math.round(cmj * 10) / 10,
+          readinessPct: r.readiness_pct != null ? Number(r.readiness_pct) : null,
+          readinessZone: zone,
+        });
+      }
+      return Array.from(byDay.values()).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    } catch {
+      return [];
+    }
   },
 
   async getLastComplementExerciseSlug(): Promise<string | null> {
