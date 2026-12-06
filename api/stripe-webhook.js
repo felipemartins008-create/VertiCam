@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const https = require('https');
 const { sendMetaCapiEvent } = require('./meta-capi');
+const { planFromSubscription, promoteDefaultPaymentMethod } = require('./_lib/billing');
 
 const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY || '';
@@ -162,6 +163,7 @@ async function updateSupabaseProfile({
   subscriptionPlan,
   subscriptionCurrency,
   currentPeriodEndIso,
+  onlyIfSubscriptionId,
 }) {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     return { updated: false, reason: 'missing_supabase_env' };
@@ -194,8 +196,14 @@ async function updateSupabaseProfile({
     filters.push(`email=eq.${encodeURIComponent(email.trim().toLowerCase())}`);
   }
 
+  // Eventos de uma assinatura antiga (ex.: a cancelada, depois que o atleta assinou de novo)
+  // não podem mexer no perfil que já aponta para a assinatura nova.
+  const guard = onlyIfSubscriptionId
+    ? `&or=(stripe_subscription_id.is.null,stripe_subscription_id.eq.${encodeURIComponent(onlyIfSubscriptionId)})`
+    : '';
+
   for (const filter of filters) {
-    const res = await httpsJsonRequest(`${SUPABASE_URL}/rest/v1/profiles?${filter}`, {
+    const res = await httpsJsonRequest(`${SUPABASE_URL}/rest/v1/profiles?${filter}${guard}`, {
       method: 'PATCH',
       headers: baseHeaders,
       body: fullPatch,
@@ -284,7 +292,13 @@ const handler = async (req, res) => {
     email = await fetchStripeCustomerEmail(stripeCustomerId);
   }
 
-  const planId = (obj.metadata && obj.metadata.plan_id) || null;
+  // Plano: na assinatura vem do preço (metadata fica velha depois de uma troca de plano);
+  // no checkout vem da metadata da sessão; nas faturas não mexemos no plano.
+  const planId = eventType.startsWith('customer.subscription.')
+    ? planFromSubscription(obj)
+    : eventType === 'checkout.session.completed'
+    ? (obj.metadata && obj.metadata.plan_id) || null
+    : null;
   const userId =
     obj.client_reference_id ||
     (obj.metadata && obj.metadata.user_id) ||
@@ -324,6 +338,9 @@ const handler = async (req, res) => {
           subscriptionCurrency: currency,
         });
 
+        // Cartão do checkout vira o padrão do cliente → "assinar de novo" com um clique
+        await promoteDefaultPaymentMethod(stripeCustomerId, stripeSubscriptionId);
+
         // Dispara Purchase server-side na Meta CAPI (desduplicado via event_id = purchase_<session_id>)
         // GDPR: só se o comprador aceitou cookies de marketing no site (metadata.ads_consent = '1')
         const adsConsent = Boolean(obj.metadata && obj.metadata.ads_consent === '1');
@@ -356,7 +373,6 @@ const handler = async (req, res) => {
         stripeSubscriptionId,
         isSubscribed: true,
         subscriptionStatus: 'active',
-        subscriptionPlan: planId,
         subscriptionCurrency: currency,
       });
     } else if (eventType === 'invoice.payment_failed') {
@@ -370,6 +386,7 @@ const handler = async (req, res) => {
         isSubscribed: undefined,
         subscriptionStatus: 'past_due',
         subscriptionCurrency: currency,
+        onlyIfSubscriptionId: stripeSubscriptionId,
       });
     } else if (eventType === 'customer.subscription.updated') {
       const status = String(obj.status || 'inactive');
@@ -383,6 +400,7 @@ const handler = async (req, res) => {
         subscriptionPlan: planId,
         subscriptionCurrency: currency,
         currentPeriodEndIso,
+        onlyIfSubscriptionId: stripeSubscriptionId,
       });
     } else if (eventType === 'customer.subscription.deleted') {
       syncResult = await updateSupabaseProfile({
@@ -395,6 +413,7 @@ const handler = async (req, res) => {
         subscriptionPlan: planId,
         subscriptionCurrency: currency,
         currentPeriodEndIso,
+        onlyIfSubscriptionId: stripeSubscriptionId,
       });
     }
 

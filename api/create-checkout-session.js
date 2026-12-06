@@ -1,25 +1,7 @@
-const https = require('https');
-const { getUserFromRequest } = require('./_lib/billing');
+const { getUserFromRequest, getProfileByUserId, getPriceId, isPlanId, stripe } = require('./_lib/billing');
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY;
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
-
-const PLANS = {
-  '1_month': { name: 'VertiCam Pro — 1 Month', intervalCount: 1 },
-  '3_months': { name: 'VertiCam Pro — 3 Months', intervalCount: 3 },
-  '6_months': { name: 'VertiCam Pro — 6 Months', intervalCount: 6 }
-};
-
-// Tabela espelhada de preços PPP por moeda (sincronizada com src/config/pricing.ts)
-const CURRENCY_PRICING = {
-  brl: { currency: 'brl', amounts: { '1_month': 3990, '3_months': 7490, '6_months': 11990 } },
-  eur: { currency: 'eur', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  usd: { currency: 'usd', amounts: { '1_month': 1999, '3_months': 3799, '6_months': 5999 } },
-  pln: { currency: 'pln', amounts: { '1_month': 4999, '3_months': 9499, '6_months': 14999 } },
-  try: { currency: 'try', amounts: { '1_month': 24990, '3_months': 46990, '6_months': 74990 } },
-  jpy: { currency: 'jpy', amounts: { '1_month': 2480, '3_months': 4680, '6_months': 7480 } },
-  krw: { currency: 'krw', amounts: { '1_month': 22900, '3_months': 42900, '6_months': 68900 } }
-};
 
 const LANG_TO_LOCALE = {
   pt: 'pt-BR', it: 'it', fr: 'fr', de: 'de', es: 'es',
@@ -71,7 +53,7 @@ module.exports = async (req, res) => {
     }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-    const planId = PLANS[body.planId] ? body.planId : '3_months';
+    const planId = isPlanId(body.planId) ? body.planId : '3_months';
     // Se o atleta já está logado, a compra fica vinculada ao id dele (não depende do e-mail)
     let authUser = null;
     try {
@@ -83,89 +65,81 @@ module.exports = async (req, res) => {
     const uiMode = body.uiMode === 'hosted' ? 'hosted' : 'embedded_page';
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
     const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
-    const currencyKey = resolveCurrencyByCountry(ipCountry, langCode);
-    const region = CURRENCY_PRICING[currencyKey] || CURRENCY_PRICING.usd;
+    let currency = resolveCurrencyByCountry(ipCountry, langCode);
     const stripeLocale = LANG_TO_LOCALE[langCode] || 'en';
-    const plan = PLANS[planId];
+
+    // Cliente que volta: reaproveita o cadastro na Stripe (cartão salvo aparece no checkout)
+    // e mantém a moeda da assinatura anterior.
+    let customerId = null;
+    if (authUser && authUser.id) {
+      const profile = await getProfileByUserId(authUser.id).catch(() => null);
+      if (profile && profile.stripe_customer_id) {
+        const c = await stripe(`/v1/customers/${encodeURIComponent(profile.stripe_customer_id)}`);
+        if (c.status === 200 && c.data && !c.data.deleted) {
+          customerId = c.data.id;
+          if (c.data.currency) currency = String(c.data.currency).toLowerCase();
+          else if (profile.subscription_currency) currency = String(profile.subscription_currency).toLowerCase();
+        }
+      }
+    }
+
+    const priceId = await getPriceId(planId, currency);
 
     const origin = req.headers.origin || 'https://verticam.vercel.app';
     const returnUrl = `${origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`;
 
-    const params = [
-      `ui_mode=${encodeURIComponent(uiMode)}`,
-      `mode=subscription`,
-      `line_items[0][quantity]=1`,
-      `line_items[0][price_data][currency]=${encodeURIComponent(region.currency)}`,
-      `line_items[0][price_data][product_data][name]=${encodeURIComponent(plan.name)}`,
-      `line_items[0][price_data][unit_amount]=${encodeURIComponent(region.amounts[planId])}`,
-      `line_items[0][price_data][recurring][interval]=month`,
-      `line_items[0][price_data][recurring][interval_count]=${encodeURIComponent(plan.intervalCount)}`,
-      `allow_promotion_codes=true`,
-      `locale=${encodeURIComponent(stripeLocale)}`,
-      `metadata[plan_id]=${encodeURIComponent(planId)}`,
-      `metadata[country]=${encodeURIComponent(ipCountry || 'XX')}`,
-      `subscription_data[metadata][plan_id]=${encodeURIComponent(planId)}`,
-      `metadata[ads_consent]=${body.adsConsent === true ? '1' : '0'}`
-    ];
+    const form = {
+      ui_mode: uiMode,
+      mode: 'subscription',
+      line_items: [{ price: priceId, quantity: 1 }],
+      allow_promotion_codes: 'true',
+      locale: stripeLocale,
+      metadata: {
+        plan_id: planId,
+        country: ipCountry || 'XX',
+        ads_consent: body.adsConsent === true ? '1' : '0',
+      },
+      subscription_data: { metadata: { plan_id: planId } },
+    };
 
     if (uiMode === 'embedded_page') {
-      params.push(`return_url=${encodeURIComponent(returnUrl)}`);
+      form.return_url = returnUrl;
     } else {
-      params.push(`success_url=${encodeURIComponent(`${origin}/?payment=success&session_id={CHECKOUT_SESSION_ID}`)}`);
-      params.push(`cancel_url=${encodeURIComponent(`${origin}/?payment=cancel`)}`);
+      form.success_url = returnUrl;
+      form.cancel_url = `${origin}/?payment=cancel`;
     }
 
     if (authUser && authUser.id) {
-      params.push(`client_reference_id=${encodeURIComponent(authUser.id)}`);
-      params.push(`metadata[user_id]=${encodeURIComponent(authUser.id)}`);
-      params.push(`subscription_data[metadata][user_id]=${encodeURIComponent(authUser.id)}`);
+      form.client_reference_id = authUser.id;
+      form.metadata.user_id = authUser.id;
+      form.subscription_data.metadata.user_id = authUser.id;
     }
 
-    if (email && typeof email === 'string' && email.includes('@')) {
-      params.push(`customer_email=${encodeURIComponent(email.trim())}`);
+    if (customerId) {
+      form.customer = customerId;
+      form.saved_payment_method_options = { allow_redisplay_filters: ['always', 'limited', 'unspecified'] };
+    } else if (email && typeof email === 'string' && email.includes('@')) {
+      form.customer_email = email.trim();
     }
 
-    const postData = params.join('&');
-
-    const options = {
-      hostname: 'api.stripe.com',
-      port: 443,
-      path: '/v1/checkout/sessions',
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${STRIPE_SECRET_KEY}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Content-Length': Buffer.byteLength(postData)
-      }
-    };
-
-    const stripeReq = https.request(options, (stripeRes) => {
-      let data = '';
-      stripeRes.on('data', chunk => data += chunk);
-      stripeRes.on('end', () => {
-        try {
-          const parsed = JSON.parse(data);
-          if (stripeRes.statusCode >= 400) {
-            return res.status(stripeRes.statusCode).json({ error: parsed.error?.message || 'Stripe error' });
-          }
-          return res.status(200).json({ 
-            clientSecret: parsed.client_secret, 
-            sessionId: parsed.id,
-            url: parsed.url,
-            publishableKey: STRIPE_PUBLISHABLE_KEY
-          });
-        } catch (e) {
-          return res.status(500).json({ error: 'Failed to parse Stripe response' });
-        }
+    let created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
+    const badParam = String((created.data && created.data.error && created.data.error.param) || '');
+    if (created.status === 400 && badParam.startsWith('saved_payment_method_options')) {
+      // Conta/versão da API sem esse recurso: segue sem listar cartões salvos
+      delete form.saved_payment_method_options;
+      created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
+    }
+    if (created.status >= 400 || !created.data) {
+      return res.status(created.status || 502).json({
+        error: (created.data && created.data.error && created.data.error.message) || 'Stripe error',
       });
+    }
+    return res.status(200).json({
+      clientSecret: created.data.client_secret,
+      sessionId: created.data.id,
+      url: created.data.url,
+      publishableKey: STRIPE_PUBLISHABLE_KEY,
     });
-
-    stripeReq.on('error', (err) => {
-      return res.status(500).json({ error: err.message });
-    });
-
-    stripeReq.write(postData);
-    stripeReq.end();
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

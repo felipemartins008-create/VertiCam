@@ -39,6 +39,7 @@ import {
 } from '../services/i18n';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
+import { SubscriptionPlanCard } from '../components/SubscriptionPlanCard';
 import { AuthService, SubscriptionService } from '../services/supabase';
 import { showAlert } from '../utils/showAlert';
 import { getPasswordCopy } from '../locales/passwordTranslations';
@@ -365,28 +366,12 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         {/* ── ASSINATURA & FATURAMENTO ── */}
-        <View style={styles.sectionCard}>
-          <View style={styles.subCardTop}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.sectionCategory}>{copy.subscriptionEyebrow}</Text>
-              <Text style={styles.sectionTitle}>VertiCam Pro</Text>
-              <Text style={styles.subPlanCadence}>{copy.unlimitedAccess}</Text>
-            </View>
-            <View style={styles.activePill}>
-              <Text style={styles.activePillText}>{copy.activeStatus}</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={styles.stripePortalBtn}
-            onPress={handleStripePortal}
-            activeOpacity={0.85}
-          >
-            <CreditCard size={15} color="#FFFFFF" />
-            <Text style={styles.stripePortalBtnText}>{copy.managePayments}</Text>
-            <ExternalLink size={13} color="#71717A" />
-          </TouchableOpacity>
-        </View>
+        <SubscriptionPlanCard
+          eyebrow={copy.subscriptionEyebrow}
+          fallbackSubtitle={copy.unlimitedAccess}
+          manageLabel={copy.managePayments}
+          onManage={handleStripePortal}
+        />
 
         {/* ── LEGAL & PRIVACIDADE (GDPR / LGPD) ── */}
         <View style={styles.sectionCard}>

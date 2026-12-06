@@ -492,6 +492,49 @@ async function getAccessToken(): Promise<string | null> {
   }
 }
 
+export type SubscriptionPlanId = '1_month' | '3_months' | '6_months';
+
+export interface SubscriptionStatus {
+  /** none = nunca assinou · inactive = assinatura terminou · canceling = cancelou, ainda no período pago */
+  access: 'none' | 'inactive' | 'active' | 'canceling' | 'comp';
+  status: string;
+  plan: SubscriptionPlanId | 'comp' | null;
+  currentPeriodEnd?: string | null;
+  cancelAt?: string | null;
+  scheduledPlan?: SubscriptionPlanId | null;
+  scheduledAt?: string | null;
+  card: { brand: string; last4: string; expMonth: number; expYear: number } | null;
+  hasCustomer: boolean;
+  currency: string;
+  amounts: Record<SubscriptionPlanId, number>;
+  /** resubscribe: o banco pediu confirmação ou não há cartão → abrir o checkout */
+  needsCheckout?: boolean;
+  reason?: string;
+  error?: string;
+}
+
+async function callSubscriptionApi(body: Record<string, unknown>): Promise<SubscriptionStatus | null> {
+  const token = await getAccessToken();
+  if (!token) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
+  try {
+    const res = await fetch('/api/subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      signal: controller?.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return data && typeof data === 'object' ? ({ ...data, error: data.error || 'request_failed' } as SubscriptionStatus) : null;
+    return data as SubscriptionStatus;
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export const SubscriptionService = {
   getAccessToken,
 
@@ -522,6 +565,27 @@ export const SubscriptionService = {
     } finally {
       if (timer) clearTimeout(timer);
     }
+  },
+
+  /** Estado completo da assinatura (plano, troca agendada, cartão salvo, preços). */
+  async getStatus(): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'status' });
+  },
+
+  /** Assinar de novo com o cartão salvo (ou desfazer um cancelamento ainda no período pago). */
+  async resubscribe(planId: SubscriptionPlanId): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'resubscribe', planId });
+  },
+
+  /** Troca de plano que vale na próxima renovação (escolher o plano atual cancela a troca). */
+  async changePlan(planId: SubscriptionPlanId): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'change_plan', planId });
+  },
+
+  /** URL do portal da Stripe direto na tela de trocar cartão. */
+  async getUpdateCardUrl(): Promise<string | null> {
+    const data = (await callSubscriptionApi({ action: 'update_card' })) as unknown as { url?: string } | null;
+    return data && typeof data.url === 'string' ? data.url : null;
   },
 
   /** URL do Portal do Cliente Stripe da conta logada (ou null). */

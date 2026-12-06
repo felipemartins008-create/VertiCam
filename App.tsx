@@ -18,6 +18,7 @@ import { JumpInstructionScreen } from './src/screens/JumpInstructionScreen';
 import { JumpCameraScreen } from './src/screens/JumpCameraScreen';
 import { JumpResultScreen } from './src/screens/JumpResultScreen';
 import { PaywallScreen } from './src/screens/PaywallScreen';
+import { SubscriptionInactiveScreen } from './src/screens/SubscriptionInactiveScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { WorkoutPlayerScreen } from './src/screens/WorkoutPlayerScreen';
 import { DailyCheckinScreen } from './src/screens/DailyCheckinScreen';
@@ -231,7 +232,8 @@ const RootNavigator: React.FC = () => {
         );
       }
       if (!isSubscribed) {
-        return isAuthenticated ? <PaywallScreen /> : <ActivateAccountScreen />;
+        // Logado sem assinatura: quem já assinou vê "Assinatura inativa"; quem nunca assinou, o Paywall
+        return isAuthenticated ? <SubscriptionInactiveScreen /> : <ActivateAccountScreen />;
       }
     }
 

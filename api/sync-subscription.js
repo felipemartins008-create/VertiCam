@@ -16,6 +16,7 @@ const {
   subscriptionToState,
   findSubscriptionByEmail,
   writeProfileSubscription,
+  promoteDefaultPaymentMethod,
 } = require('./_lib/billing');
 
 function stateFromProfile(profile) {
@@ -82,6 +83,7 @@ module.exports = async (req, res) => {
           : { isSubscribed: true, status: 'active', customerId, subscriptionId: session.subscription || null };
         if (!state.plan && session.metadata && session.metadata.plan_id) state.plan = session.metadata.plan_id;
         await writeProfileSubscription(user, state);
+        await promoteDefaultPaymentMethod(customerId, state.subscriptionId);
         return respond(res, 200, state, 'checkout_session');
       }
       // session inválida/não paga → segue para a verificação normal
