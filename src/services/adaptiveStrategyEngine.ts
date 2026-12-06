@@ -69,6 +69,9 @@ export interface MonthlyForensicAuditResult {
 /** Mínimo de dias entre duas avaliações oficiais para rodar a auditoria mensal. */
 export const MIN_DAYS_BETWEEN_AUDITED_EVALUATIONS = 21;
 
+// Metodologia: o salto com carga é SEMPRE na zona de carga ótima de potência (OPL ≈ 20 cm de
+// altura, Loturco et al., 2015). Toda estratégia usa a mesma zona 18,5–21,5 cm; elas diferem em
+// volume, corte por fadiga, execução (SJ/CMJ), complementar, contraste e isometria.
 export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverrides> = {
   opl_standard: {
     targetOplHeightMinCm: 18.5,
@@ -80,8 +83,8 @@ export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverri
     durationDays: null,
   },
   opl_heavy_strength: {
-    targetOplHeightMinCm: 15.5,
-    targetOplHeightMaxCm: 18.5,
+    targetOplHeightMinCm: 18.5,
+    targetOplHeightMaxCm: 21.5,
     volumeMultiplier: 1.0,
     velocityLossCutoffPct: 10,
     forceIsometrics: false,
@@ -90,8 +93,8 @@ export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverri
     durationDays: 30,
   },
   opl_light_velocity: {
-    targetOplHeightMinCm: 22.0,
-    targetOplHeightMaxCm: 25.5,
+    targetOplHeightMinCm: 18.5,
+    targetOplHeightMaxCm: 21.5,
     volumeMultiplier: 0.9,
     velocityLossCutoffPct: 8,
     forceIsometrics: false,
@@ -110,8 +113,8 @@ export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverri
     durationDays: 30,
   },
   deload_supercomp: {
-    targetOplHeightMinCm: 20.0,
-    targetOplHeightMaxCm: 23.0,
+    targetOplHeightMinCm: 18.5,
+    targetOplHeightMaxCm: 21.5,
     volumeMultiplier: 0.6,
     velocityLossCutoffPct: 7,
     forceIsometrics: false,
@@ -119,8 +122,8 @@ export const STRATEGY_OVERRIDES_MAP: Record<AdaptiveStrategyCode, StrategyOverri
     durationDays: 10, // Expira automaticamente após 10 dias!
   },
   tendon_rebuild: {
-    targetOplHeightMinCm: 20.0,
-    targetOplHeightMaxCm: 23.0,
+    targetOplHeightMinCm: 18.5,
+    targetOplHeightMaxCm: 21.5,
     volumeMultiplier: 0.65,
     velocityLossCutoffPct: 8,
     forceIsometrics: true,
@@ -319,23 +322,6 @@ export function evaluateMonthlyForensicData(input: {
     nextStrategy = 'opl_standard';
     headline = fCopy.adherenceHeadline;
     explanation = fmt(fCopy.adherenceExplanation, { sessions: sessionsCompleted });
-  } else if (pctSetsTooLight >= 45) {
-    rootCauseCode = 'underloaded_opl';
-    nextStrategy = 'opl_heavy_strength';
-    headline = fCopy.underloadedHeadline;
-    const rejectedNote =
-      pctAdjustmentsRejected >= 50
-        ? fmt(fCopy.underloadedRejectedNote, { pct: pctAdjustmentsRejected })
-        : '.';
-    explanation = fmt(fCopy.underloadedExplanation, {
-      pct: pctSetsTooLight,
-      rejected: rejectedNote,
-    });
-  } else if (pctSetsTooHeavy >= 45) {
-    rootCauseCode = 'overloaded_slow_opl';
-    nextStrategy = 'opl_light_velocity';
-    headline = fCopy.overloadedHeadline;
-    explanation = fmt(fCopy.overloadedExplanation, { pct: pctSetsTooHeavy });
   } else {
     const defaultCandidates: AdaptiveStrategyCode[] =
       eurProfile === 'strength'
