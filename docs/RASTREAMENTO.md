@@ -16,7 +16,19 @@ Painel: **https://verticam.vercel.app/admin** (entre no app com a conta do dono 
 | Bio do Instagram | `https://verticam.vercel.app/ig` |
 | Links do canal do YouTube | `https://verticam.vercel.app/yt` |
 
-Cada link curto redireciona para o site com `utm_source=<rede>&utm_medium=organic&utm_campaign=bio`.
+Cada link curto redireciona para o site com `utm_source=<rede>&utm_medium=organic&utm_campaign=bio&ab=1`.
+
+### Teste A/B: quiz x landing page
+
+Os links da bio dividem as visitas: metade vai para o quiz (`/`) e metade para a landing page
+(`/lp`). O sorteio é guardado no navegador, então a mesma pessoa sempre vê o mesmo funil.
+Links fixos, se precisar: `https://verticam.vercel.app/lp` (só landing) e
+`https://verticam.vercel.app/` (só quiz). Para anúncios pagos entrarem no teste, use como
+destino `https://verticam.vercel.app/?ab=1`.
+
+O painel mostra o comparativo "Quiz x Landing page" e filtra tudo por funil.
+A landing está em português, italiano e inglês (`src/locales/landingTranslations.ts`).
+Depoimentos reais entram em `TESTIMONIALS` nesse arquivo; vazio = seção escondida.
 
 Visitas sem link marcado também são reconhecidas quando possível: navegador interno do
 TikTok/Instagram/Facebook, ou site de origem (instagram.com, youtube.com, google…).
