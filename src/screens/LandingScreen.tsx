@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Dumbbell,
+  Globe,
   Lock,
   ShieldCheck,
   TrendingUp,
@@ -49,10 +50,11 @@ const RED_DARK = '#9E1119';
 const HEADLINE_FONT =
   Platform.OS === 'web' ? '"Archivo Black", "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif' : undefined;
 
+// Idioma detectado sozinho (navegador); o globo deixa trocar
 const LANGS: Array<[LandingLanguage, string]> = [
-  ['pt', 'PT'],
-  ['it', 'IT'],
-  ['en', 'EN'],
+  ['pt', 'Português'],
+  ['it', 'Italiano'],
+  ['en', 'English'],
 ];
 const FEATURE_ICONS = [Camera, Dumbbell, Zap, Activity];
 const STEP_ICONS = [Camera, Dumbbell, TrendingUp];
@@ -330,6 +332,7 @@ export const LandingScreen: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('3_months');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [langOpen, setLangOpen] = useState(false);
 
   const planValue = (plan: PlanId) => {
     const digits = pricing.plans[plan].totalDisplay.replace(/[^\d,.]/g, '');
@@ -421,12 +424,32 @@ export const LandingScreen: React.FC = () => {
                   </Text>
                 </>
               ) : null}
-              <View style={styles.langRow}>
-                {LANGS.map(([code, label]) => (
-                  <TouchableOpacity key={code} onPress={() => setLanguage(code)} style={[styles.langChip, lang === code && styles.langChipOn]}>
-                    <Text style={[styles.langText, lang === code && styles.langTextOn]}>{label}</Text>
-                  </TouchableOpacity>
-                ))}
+              <View style={{ zIndex: 50 }}>
+                <TouchableOpacity
+                  onPress={() => setLangOpen((o) => !o)}
+                  style={[styles.globeBtn, langOpen && styles.globeBtnOn]}
+                  accessibilityLabel="Language"
+                  activeOpacity={0.8}
+                >
+                  <Globe size={18} color={Colors.textPrimary} strokeWidth={2} />
+                </TouchableOpacity>
+                {langOpen ? (
+                  <View style={styles.langMenu}>
+                    {LANGS.map(([code, label]) => (
+                      <TouchableOpacity
+                        key={code}
+                        onPress={() => {
+                          setLanguage(code);
+                          setLangOpen(false);
+                        }}
+                        style={[styles.langItem, lang === code && styles.langItemOn]}
+                      >
+                        <Text style={[styles.langItemText, lang === code && { color: Colors.textPrimary }]}>{label}</Text>
+                        {lang === code ? <View style={styles.langCheck} /> : null}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
               </View>
               <TouchableOpacity onPress={() => openLink('/')} style={styles.loginBtn}>
                 <Text style={styles.loginText}>{t.nav.login}</Text>
@@ -705,6 +728,7 @@ const styles = StyleSheet.create({
   inner: { maxWidth: 1080, width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 14 },
 
   nav: {
+    zIndex: 20,
     backgroundColor: 'rgba(10,10,11,0.92)',
     borderBottomWidth: 1,
     borderBottomColor: Colors.cardBorder,
@@ -722,11 +746,35 @@ const styles = StyleSheet.create({
   },
   navRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   navLink: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
-  langRow: { flexDirection: 'row', gap: 2 },
-  langChip: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8 },
-  langChipOn: { backgroundColor: Colors.surfaceHighlight },
-  langText: { color: Colors.textMuted, fontSize: 12, fontWeight: '700' },
-  langTextOn: { color: Colors.textPrimary },
+  globeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  globeBtnOn: { backgroundColor: Colors.surfaceHighlight },
+  langMenu: {
+    position: 'absolute',
+    top: 44,
+    right: 0,
+    width: 160,
+    backgroundColor: '#17171A',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  langItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8 },
+  langItemOn: { backgroundColor: Colors.surfaceHighlight },
+  langItemText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  langCheck: { width: 7, height: 7, borderRadius: 4, backgroundColor: RED },
   loginBtn: { backgroundColor: RED, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, ...solidShadow(RED_DARK) },
   loginText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
 
