@@ -18,6 +18,7 @@ import {
   Activity,
   Camera,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Dumbbell,
   Lock,
@@ -213,6 +214,94 @@ const SecondaryButton: React.FC<{ label: string; onPress: () => void; full?: boo
     <Text style={styles.btnSecondaryText}>{label}</Text>
   </TouchableOpacity>
 );
+
+// Carrossel das telas reais: passa sozinho, para quando a pessoa mexe; setas no computador
+const ShowcaseCarousel: React.FC<{
+  items: Array<{ title: string; text: string }>;
+  images: any[];
+  screenWidth: number;
+}> = ({ items, images, screenWidth }) => {
+  const scrollRef = useRef<ScrollView>(null);
+  const [index, setIndex] = useState(0);
+  const pausedUntil = useRef(0);
+  const containerW = Math.min(screenWidth, 1080) - 40;
+  const gap = 18;
+  const visible = screenWidth >= 1100 ? 4 : screenWidth >= 900 ? 3 : screenWidth >= 600 ? 2 : 1;
+  const itemW = visible === 1 ? Math.min(240, Math.round(containerW * 0.72)) : Math.floor((containerW - gap * (visible - 1)) / visible);
+  const step = itemW + gap;
+  const lastIndex = Math.max(0, items.length - visible);
+
+  const goTo = (i: number, user = false) => {
+    const next = i > lastIndex ? 0 : i < 0 ? lastIndex : i;
+    if (user) pausedUntil.current = Date.now() + 8000;
+    setIndex(next);
+    scrollRef.current?.scrollTo({ x: next * step, animated: true });
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (Date.now() < pausedUntil.current) return;
+      setIndex((i) => {
+        const next = i >= lastIndex ? 0 : i + 1;
+        scrollRef.current?.scrollTo({ x: next * step, animated: true });
+        return next;
+      });
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [lastIndex, step]);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / step);
+    if (i !== index && i >= 0 && i <= lastIndex) setIndex(i);
+  };
+
+  return (
+    <View style={{ width: containerW, alignSelf: 'center' }}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        onScrollBeginDrag={() => (pausedUntil.current = Date.now() + 8000)}
+        // @ts-ignore eventos de mouse/toque no web
+        onMouseEnter={() => (pausedUntil.current = Date.now() + 60000)}
+        onMouseLeave={() => (pausedUntil.current = Date.now() + 1500)}
+        onTouchStart={() => (pausedUntil.current = Date.now() + 8000)}
+        contentContainerStyle={{ gap, paddingVertical: 10, paddingRight: visible === 1 ? containerW - itemW : 0 }}
+      >
+        {items.map((item, i) => (
+          <View key={item.title} style={{ width: itemW, gap: 4 }}>
+            <Image source={images[i]} style={{ width: itemW, height: Math.round(itemW * 2) }} resizeMode="contain" />
+            <Text style={styles.showcaseTitle}>{item.title}</Text>
+            <Text style={styles.showcaseText}>{item.text}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.carouselControls}>
+        {screenWidth >= 600 ? (
+          <TouchableOpacity onPress={() => goTo(index - 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
+            <ChevronLeft size={18} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+        <View style={styles.carouselDots}>
+          {Array.from({ length: lastIndex + 1 }).map((_, i) => (
+            <TouchableOpacity key={i} onPress={() => goTo(i, true)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+              <View style={[styles.carouselDot, i === index && styles.carouselDotOn]} />
+            </TouchableOpacity>
+          ))}
+        </View>
+        {screenWidth >= 600 ? (
+          <TouchableOpacity onPress={() => goTo(index + 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
+            <ChevronRight size={18} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+};
 
 const H2: React.FC<{ children: React.ReactNode; center?: boolean }> = ({ children, center }) => (
   <Text style={[styles.h2, center && { textAlign: 'center' }]}>{children}</Text>
@@ -446,15 +535,7 @@ export const LandingScreen: React.FC = () => {
         <View style={[styles.section, styles.sectionTint]}>
           <View style={styles.inner}>
             <H2>{t.showcase.title}</H2>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.showcaseRow}>
-              {t.showcase.items.map((item, i) => (
-                <View key={item.title} style={styles.showcaseItem}>
-                  <Image source={showcaseImages[i]} style={styles.showcaseImage} resizeMode="contain" />
-                  <Text style={styles.showcaseTitle}>{item.title}</Text>
-                  <Text style={styles.showcaseText}>{item.text}</Text>
-                </View>
-              ))}
-            </ScrollView>
+            <ShowcaseCarousel items={t.showcase.items} images={showcaseImages} screenWidth={width} />
           </View>
         </View>
 
@@ -820,9 +901,20 @@ const styles = StyleSheet.create({
   stepHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   stepNumber: { color: Colors.textMuted, fontSize: 22, fontWeight: '800', fontFamily: Fonts.mono },
 
-  showcaseRow: { gap: 18, paddingVertical: 10, paddingRight: 20 },
-  showcaseItem: { width: 200, gap: 4 },
-  showcaseImage: { width: 200, height: 400 },
+  carouselControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 14 },
+  carouselArrow: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    backgroundColor: Colors.cardBackground,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  carouselDots: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  carouselDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#3A3A40' },
+  carouselDotOn: { width: 22, backgroundColor: RED },
   showcaseTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', marginTop: 6 },
   showcaseText: { color: Colors.textSecondary, fontSize: 13.5, lineHeight: 19 },
 
