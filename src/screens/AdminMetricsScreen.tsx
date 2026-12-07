@@ -104,9 +104,18 @@ const KIND_NAMES: Record<string, string> = { new: 'Venda', renewal: 'Renovação
 
 const SITE = 'https://verticam.vercel.app';
 const SHORT_LINKS: Array<[string, string]> = [
-  ['TikTok (bio) · divide 50/50 quiz e landing', `${SITE}/tt`],
-  ['Instagram (bio) · divide 50/50 quiz e landing', `${SITE}/ig`],
-  ['YouTube (canal) · divide 50/50 quiz e landing', `${SITE}/yt`],
+  ['TikTok Brasil (Quiz · PT)', `${SITE}/tt-br`],
+  ['TikTok Itália (Quiz · IT)', `${SITE}/tt-it`],
+  ['TikTok Inglês (Quiz · EN)', `${SITE}/tt-en`],
+  ['Instagram Brasil (Quiz · PT)', `${SITE}/ig-br`],
+  ['Instagram Itália (Quiz · IT)', `${SITE}/ig-it`],
+  ['Instagram Inglês (Quiz · EN)', `${SITE}/ig-en`],
+  ['YouTube Brasil (Quiz · PT)', `${SITE}/yt-br`],
+  ['YouTube Itália (Quiz · IT)', `${SITE}/yt-it`],
+  ['YouTube Inglês (Quiz · EN)', `${SITE}/yt-en`],
+  ['TikTok geral · divide 50/50 quiz e landing', `${SITE}/tt`],
+  ['Instagram geral · divide 50/50 quiz e landing', `${SITE}/ig`],
+  ['YouTube geral · divide 50/50 quiz e landing', `${SITE}/yt`],
   ['Só a landing page', `${SITE}/lp`],
   ['Só o quiz', `${SITE}/`],
 ];
