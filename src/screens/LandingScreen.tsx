@@ -76,6 +76,8 @@ const fmt = (n: number, lang: LandingLanguage, digits = 1) =>
   lang === 'en' ? n.toFixed(digits) : n.toFixed(digits).replace('.', ',');
 
 // ── Celular com o app "funcionando" ─────────────────────────────────────────
+// Ciclo de cada série: filma o salto em câmera lenta → marca decolagem e pouso → calcula a
+// altura pelo tempo de voo (h = g·t²/8) → mostra se ficou na zona e ajusta a carga.
 const PHONE_STATES: Array<{ set: number; cm: number; status: 'above' | 'in' | 'below'; load: number; delta: number }> = [
   { set: 1, cm: 23.4, status: 'above', load: 42.5, delta: 2.5 },
   { set: 2, cm: 20.2, status: 'in', load: 42.5, delta: 0 },
@@ -83,35 +85,115 @@ const PHONE_STATES: Array<{ set: number; cm: number; status: 'above' | 'in' | 'b
 ];
 const ZONE_MIN = 10;
 const ZONE_MAX = 30;
+const SLOWMO = 2.6; // a animação do voo roda 2,6× mais lenta que o tempo real
+const flightSeconds = (cm: number) => Math.sqrt((8 * (cm / 100)) / 9.81);
+
+type Phase = 'ready' | 'flight' | 'landed' | 'calc' | 'result';
+
+const Athlete: React.FC = () => (
+  <Svg width={64} height={104} viewBox="0 0 64 104">
+    {/* barra com anilhas */}
+    <Path d="M4 25 H60" stroke="#D9D9DE" strokeWidth={3} strokeLinecap="round" />
+    <Path d="M7 17 V33 M12 19 V31 M52 19 V31 M57 17 V33" stroke={RED} strokeWidth={4} strokeLinecap="round" />
+    {/* cabeça, tronco, braços */}
+    <Path d="M32 6 a7 7 0 1 0 0.01 0" fill="#E8E8EC" />
+    <Path d="M32 22 V54" stroke="#E8E8EC" strokeWidth={10} strokeLinecap="round" />
+    <Path d="M28 28 L19 25 M36 28 L45 25" stroke="#E8E8EC" strokeWidth={5} strokeLinecap="round" />
+    {/* pernas */}
+    <Path d="M29 54 L25 78 L26 98 M35 54 L39 78 L38 98" stroke="#E8E8EC" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    <Path d="M21 99 H30 M34 99 H43" stroke="#E8E8EC" strokeWidth={4} strokeLinecap="round" />
+  </Svg>
+);
 
 const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; width: number }> = ({ t, lang, width }) => {
   const [idx, setIdx] = useState(0);
-  const [shown, setShown] = useState(0);
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [flightMs, setFlightMs] = useState(0);
+  const [shownCm, setShownCm] = useState(0);
+  const [blink, setBlink] = useState(true);
+  const lift = useRef(new Animated.Value(0)).current; // 0 chão → 1 topo do voo
+  const squat = useRef(new Animated.Value(0)).current; // agachamento antes do salto
   const marker = useRef(new Animated.Value(0)).current;
   const state = PHONE_STATES[idx];
+  const realFlight = flightSeconds(state.cm);
+  const viewH = Math.round(width * 0.7);
+  const liftPx = Math.round(state.cm * 1.15);
 
+  // ponto do REC piscando
   useEffect(() => {
-    const timer = setInterval(() => setIdx((i) => (i + 1) % PHONE_STATES.length), 2800);
+    const timer = setInterval(() => setBlink((b) => !b), 600);
     return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    const target = state.cm;
-    const start = Date.now();
+    let alive = true;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     let frame = 0;
-    const tick = () => {
-      const p = Math.min(1, (Date.now() - start) / 700);
-      setShown(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) frame = requestAnimationFrame(tick);
+    const at = (ms: number, fn: () => void) => timers.push(setTimeout(() => alive && fn(), ms));
+    const half = (realFlight * SLOWMO * 1000) / 2;
+
+    setPhase('ready');
+    setFlightMs(0);
+    setShownCm(0);
+    lift.setValue(0);
+    squat.setValue(0);
+
+    // agacha
+    at(500, () => Animated.timing(squat, { toValue: 1, duration: 280, useNativeDriver: false }).start());
+    // decola
+    at(800, () => {
+      setPhase('flight');
+      Animated.parallel([
+        Animated.timing(squat, { toValue: 0, duration: 120, useNativeDriver: false }),
+        Animated.sequence([
+          Animated.timing(lift, { toValue: 1, duration: half, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+          Animated.timing(lift, { toValue: 0, duration: half, easing: Easing.in(Easing.quad), useNativeDriver: false }),
+        ]),
+      ]).start();
+      const start = Date.now();
+      const tick = () => {
+        const elapsed = (Date.now() - start) / SLOWMO;
+        setFlightMs(Math.min(realFlight * 1000, elapsed));
+        if (elapsed < realFlight * 1000 && alive) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    });
+    // pousa
+    at(800 + half * 2, () => {
+      setPhase('landed');
+      setFlightMs(realFlight * 1000);
+      Animated.sequence([
+        Animated.timing(squat, { toValue: 0.6, duration: 120, useNativeDriver: false }),
+        Animated.timing(squat, { toValue: 0, duration: 200, useNativeDriver: false }),
+      ]).start();
+    });
+    // calcula
+    at(800 + half * 2 + 500, () => setPhase('calc'));
+    // resultado
+    at(800 + half * 2 + 1200, () => {
+      setPhase('result');
+      const start = Date.now();
+      const tick = () => {
+        const p = Math.min(1, (Date.now() - start) / 600);
+        setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
+        if (p < 1 && alive) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+      Animated.timing(marker, {
+        toValue: (state.cm - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
+        duration: 600,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start();
+    });
+    // próxima série
+    at(800 + half * 2 + 1200 + 2600, () => setIdx((i) => (i + 1) % PHONE_STATES.length));
+
+    return () => {
+      alive = false;
+      timers.forEach(clearTimeout);
+      cancelAnimationFrame(frame);
     };
-    frame = requestAnimationFrame(tick);
-    Animated.timing(marker, {
-      toValue: (target - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
-      duration: 700,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-    return () => cancelAnimationFrame(frame);
   }, [idx]);
 
   const statusColor = state.status === 'in' ? Colors.accentGreen : state.status === 'above' ? '#F59E0B' : '#60A5FA';
@@ -119,67 +201,110 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   const deltaText = state.delta === 0 ? '=' : `${state.delta > 0 ? '+' : '−'}${fmt(Math.abs(state.delta), lang)} kg`;
   const zoneLeft = `${((18.5 - ZONE_MIN) / (ZONE_MAX - ZONE_MIN)) * 100}%`;
   const zoneWidth = `${((21.5 - 18.5) / (ZONE_MAX - ZONE_MIN)) * 100}%`;
-  // largura útil da barra: celular - bordas (12) - margens (20) - padding do cartão (28)
   const track = width - 60;
+  const showResult = phase === 'result';
+  const tookOff = phase !== 'ready';
+  const landed = phase === 'landed' || phase === 'calc' || phase === 'result';
+  const secs = (ms: number) => `${fmt(ms / 1000, lang, 3)}s`;
 
   return (
-    <View style={[styles.phone, { width, height: Math.round(width * 1.78) }]}>
+    <View style={[styles.phone, { width, height: Math.round(width * 1.86) }]}>
       <View style={styles.phoneNotch} />
       <View style={styles.phoneStatus}>
         <Text style={styles.phoneTime}>9:41</Text>
         <Text style={styles.phoneDots}>●●●●</Text>
       </View>
       <View style={styles.phoneBody}>
-        <Text style={styles.phoneGreeting}>{t.greeting}</Text>
-        <Text style={styles.phoneName}>Luca</Text>
+        <View style={styles.phoneCardHead}>
+          <Text style={styles.phoneKicker}>{t.session.toUpperCase()}</Text>
+          <Text style={styles.phoneSet}>{t.setLabel.replace('{{n}}', String(state.set))}</Text>
+        </View>
 
+        {/* Visor da câmera */}
+        <View style={[styles.viewfinder, { height: viewH }]}>
+          <View style={styles.vfTop}>
+            <View style={styles.recRow}>
+              <View style={[styles.recDot, { opacity: blink ? 1 : 0.25 }]} />
+              <Text style={styles.recText}>REC</Text>
+            </View>
+            <Text style={styles.vfTag}>{t.slowmo} · 240 fps</Text>
+          </View>
+          {/* contador do voo */}
+          {tookOff ? (
+            <View style={styles.flightBadge}>
+              <Text style={styles.flightLabel}>{t.flight}</Text>
+              <Text style={styles.flightValue}>{Math.round(flightMs)} ms</Text>
+            </View>
+          ) : null}
+          {/* atleta */}
+          <Animated.View
+            style={[
+              styles.athlete,
+              {
+                transform: [
+                  { translateY: Animated.add(lift.interpolate({ inputRange: [0, 1], outputRange: [0, -liftPx] }), squat.interpolate({ inputRange: [0, 1], outputRange: [0, 6] })) },
+                  { scaleY: squat.interpolate({ inputRange: [0, 1], outputRange: [1, 0.88] }) },
+                ],
+              },
+            ]}
+          >
+            <Athlete />
+          </Animated.View>
+          {/* chão + marcas de decolagem / pouso */}
+          <View style={styles.ground} />
+          <View style={styles.vfBottom}>
+            <View style={[styles.eventTag, tookOff && { borderColor: RED }]}>
+              <Text style={[styles.eventLabel, tookOff && { color: '#FF6B73' }]}>↑ {t.takeoff}</Text>
+              <Text style={styles.eventValue}>{tookOff ? secs(0) : '—'}</Text>
+            </View>
+            <View style={[styles.eventTag, landed && { borderColor: '#60A5FA' }]}>
+              <Text style={[styles.eventLabel, landed && { color: '#60A5FA' }]}>↓ {t.landing}</Text>
+              <Text style={styles.eventValue}>{landed ? secs(realFlight * 1000) : '—'}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Resultado */}
         <View style={styles.phoneCard}>
-          <View style={styles.phoneCardHead}>
-            <Text style={styles.phoneKicker}>{t.session.toUpperCase()}</Text>
-            <Text style={styles.phoneSet}>{t.setLabel.replace('{{n}}', String(state.set))}</Text>
-          </View>
-          <View style={styles.phoneNumberRow}>
-            <Text style={styles.phoneNumber}>{fmt(shown, lang)}</Text>
-            <Text style={styles.phoneUnit}>cm</Text>
-          </View>
+          {phase === 'calc' ? (
+            <Text style={styles.calcText}>{t.calculating}</Text>
+          ) : (
+            <View style={styles.phoneNumberRow}>
+              <Text style={styles.phoneNumber}>{showResult ? fmt(shownCm, lang) : '––,–'}</Text>
+              <Text style={styles.phoneUnit}>cm</Text>
+            </View>
+          )}
           <Text style={styles.phoneLabel}>{t.jumpLabel}</Text>
           <View style={styles.zoneTrack}>
             <View style={[styles.zoneBand, { left: zoneLeft as any, width: zoneWidth as any }]} />
-            <Animated.View
-              style={[
-                styles.zoneMarker,
-                {
-                  backgroundColor: statusColor,
-                  left: marker.interpolate({ inputRange: [0, 1], outputRange: [-9, track - 9] }),
-                },
-              ]}
-            />
+            {showResult ? (
+              <Animated.View
+                style={[
+                  styles.zoneMarker,
+                  { backgroundColor: statusColor, left: marker.interpolate({ inputRange: [0, 1], outputRange: [-9, track - 9] }) },
+                ]}
+              />
+            ) : null}
           </View>
           <Text style={styles.zoneCaption}>{t.zone}</Text>
-          <View style={[styles.statusPill, { borderColor: statusColor }]}>
-            <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusText, { color: statusColor }]}>{statusText}</Text>
-          </View>
-        </View>
-
-        <View style={styles.phoneNext}>
-          <View>
-            <Text style={styles.phoneNextLabel}>{t.nextLoad}</Text>
-            <Text style={styles.phoneNextValue}>{fmt(state.load, lang)} kg</Text>
-          </View>
-          <View style={[styles.deltaPill, state.delta === 0 && { backgroundColor: 'rgba(16,185,129,0.18)' }]}>
-            <Text style={[styles.deltaText, state.delta === 0 && { color: Colors.accentGreen }]}>{deltaText}</Text>
-          </View>
-        </View>
-
-        <View style={styles.phoneMiniRow}>
-          <View style={styles.phoneMini}>
-            <Text style={styles.phoneMiniLabel}>{t.cmj}</Text>
-            <Text style={styles.phoneMiniValue}>{fmt(36, lang)} cm</Text>
-          </View>
-          <View style={styles.phoneMini}>
-            <Text style={styles.phoneMiniLabel}>{t.readiness}</Text>
-            <Text style={[styles.phoneMiniValue, { color: Colors.accentGreen }]}>{t.ready}</Text>
+          <View style={styles.resultRow}>
+            <View style={[styles.statusPill, { borderColor: showResult ? statusColor : Colors.cardBorder }]}>
+              <View style={[styles.statusDot, { backgroundColor: showResult ? statusColor : Colors.textMuted }]} />
+              <Text style={[styles.statusText, { color: showResult ? statusColor : Colors.textMuted }]}>
+                {showResult ? statusText : '…'}
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.phoneNextLabel}>{t.nextLoad}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={styles.phoneNextValue}>{fmt(showResult ? state.load : PHONE_STATES[(idx + 2) % 3].load, lang)} kg</Text>
+                {showResult ? (
+                  <View style={[styles.deltaPill, state.delta === 0 && { backgroundColor: 'rgba(16,185,129,0.18)' }]}>
+                    <Text style={[styles.deltaText, state.delta === 0 && { color: Colors.accentGreen }]}>{deltaText}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
           </View>
         </View>
       </View>
@@ -849,6 +974,47 @@ const styles = StyleSheet.create({
   phoneTime: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
   phoneDots: { color: Colors.textPrimary, fontSize: 8, marginTop: 2 },
   phoneBody: { paddingHorizontal: 10, paddingTop: 22, gap: 10 },
+  viewfinder: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#1B1416',
+    borderWidth: 1,
+    borderColor: '#2A2023',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  vfTop: { position: 'absolute', top: 8, left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  recRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: RED },
+  recText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', fontFamily: Fonts.mono },
+  vfTag: { color: 'rgba(255,255,255,0.6)', fontSize: 9, fontFamily: Fonts.mono },
+  flightBadge: {
+    position: 'absolute',
+    top: 30,
+    right: 10,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignItems: 'flex-end',
+  },
+  flightLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 8.5, fontFamily: Fonts.mono },
+  flightValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
+  athlete: { marginBottom: 40 },
+  ground: { position: 'absolute', left: 0, right: 0, bottom: 38, height: 2, backgroundColor: 'rgba(16,185,129,0.6)' },
+  vfBottom: { position: 'absolute', bottom: 6, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
+  eventTag: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  eventLabel: { color: 'rgba(255,255,255,0.45)', fontSize: 8, fontWeight: '800', fontFamily: Fonts.mono },
+  eventValue: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '700', fontFamily: Fonts.mono },
+  calcText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '700', marginTop: 14, marginBottom: 12, fontFamily: Fonts.mono },
+  resultRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
   phoneGreeting: { color: Colors.textMuted, fontSize: 12, paddingHorizontal: 4 },
   phoneName: { color: Colors.textPrimary, fontSize: 19, fontWeight: '800', paddingHorizontal: 4, marginTop: -8 },
   phoneCard: { backgroundColor: Colors.cardBackground, borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder, padding: 14, gap: 4 },
@@ -856,7 +1022,7 @@ const styles = StyleSheet.create({
   phoneKicker: { color: RED, fontSize: 10, fontWeight: '800', letterSpacing: 1, fontFamily: Fonts.mono },
   phoneSet: { color: Colors.textMuted, fontSize: 10.5, fontFamily: Fonts.mono },
   phoneNumberRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 },
-  phoneNumber: { color: Colors.textPrimary, fontSize: 46, fontWeight: '800', fontFamily: Fonts.mono, letterSpacing: -1 },
+  phoneNumber: { color: Colors.textPrimary, fontSize: 40, fontWeight: '800', fontFamily: Fonts.mono, letterSpacing: -1 },
   phoneUnit: { color: Colors.textSecondary, fontSize: 16, fontFamily: Fonts.mono },
   phoneLabel: { color: Colors.textMuted, fontSize: 11, marginTop: -4 },
   zoneTrack: { height: 10, borderRadius: 5, backgroundColor: '#242428', marginTop: 12 },

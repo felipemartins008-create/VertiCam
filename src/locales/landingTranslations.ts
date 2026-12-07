@@ -47,6 +47,11 @@ export interface LandingCopy {
     cmj: string;
     readiness: string;
     ready: string;
+    takeoff: string;
+    landing: string;
+    flight: string;
+    calculating: string;
+    slowmo: string;
   };
   features: { title: string; items: Array<{ title: string; text: string }> };
   discovery: { kicker: string; title: string; text: string; statLabel: string; problems: string[] };
@@ -110,6 +115,11 @@ const pt: LandingCopy = {
     cmj: 'CMJ',
     readiness: 'Check-in',
     ready: 'Pronto',
+    takeoff: 'DECOLAGEM',
+    landing: 'POUSO',
+    flight: 'TEMPO DE VOO',
+    calculating: 'Calculando a altura…',
+    slowmo: 'CÂMERA LENTA',
   },
   features: {
     title: 'Tudo para o seu salto subir.',
@@ -219,6 +229,11 @@ const it: LandingCopy = {
     cmj: 'CMJ',
     readiness: 'Check-in',
     ready: 'Pronto',
+    takeoff: 'STACCO',
+    landing: 'ATTERRAGGIO',
+    flight: 'TEMPO DI VOLO',
+    calculating: 'Calcolo dell’altezza…',
+    slowmo: 'RALLENTATORE',
   },
   features: {
     title: 'Tutto per far salire il tuo salto.',
@@ -328,6 +343,11 @@ const en: LandingCopy = {
     cmj: 'CMJ',
     readiness: 'Check-in',
     ready: 'Ready',
+    takeoff: 'TAKEOFF',
+    landing: 'LANDING',
+    flight: 'FLIGHT TIME',
+    calculating: 'Calculating height…',
+    slowmo: 'SLOW MOTION',
   },
   features: {
     title: 'Everything to push your vertical up.',
