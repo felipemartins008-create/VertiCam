@@ -92,6 +92,7 @@ export const LandingScreen: React.FC = () => {
 
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
+  const heroImageSize = isDesktop ? Math.min(480, Math.round(width * 0.38)) : Math.min(width - 36, 520);
 
   const scrollRef = useRef<ScrollView>(null);
   const pricingY = useRef(0);
@@ -225,7 +226,11 @@ export const LandingScreen: React.FC = () => {
               <Text style={styles.heroMicro}>{t.hero.micro}</Text>
             </View>
             <View style={[styles.heroImageWrap, isDesktop && { flex: 0.9 }]}>
-              <Image source={require('../../assets/proof-jump.webp')} style={styles.heroImage} resizeMode="cover" />
+              <Image
+                source={require('../../assets/proof-jump.webp')}
+                style={[styles.heroImage, { width: heroImageSize, height: heroImageSize }]}
+                resizeMode="cover"
+              />
               <Text style={styles.imageCaption}>{t.hero.imageCaption}</Text>
             </View>
           </View>
@@ -537,7 +542,7 @@ const styles = StyleSheet.create({
   heroSubtitle: { color: Colors.textSecondary, fontSize: 16, lineHeight: 24, fontFamily: Fonts.body },
   heroMicro: { color: Colors.textMuted, fontSize: 12.5, fontFamily: Fonts.body },
   heroImageWrap: { marginTop: 28, gap: 6 },
-  heroImage: { width: '100%', aspectRatio: 1, borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder },
+  heroImage: { alignSelf: 'center', borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder },
   imageCaption: { color: Colors.textMuted, fontSize: 11, textAlign: 'right' },
 
   section: { paddingVertical: 52 },
