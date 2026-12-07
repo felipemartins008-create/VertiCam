@@ -139,7 +139,19 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
         usingVideo = false;
       }
     }
-    const now = () => (usingVideo && video && !video.paused ? video.currentTime : (Date.now() - startedAt) / 1000);
+    // Se o vídeo travar carregando (rede lenta), segue no relógio próprio para a animação não parar
+    let clockStart = startedAt;
+    const now = () => {
+      if (usingVideo && video) {
+        if (video.currentTime < 0.05 && Date.now() - startedAt > 2000) {
+          usingVideo = false;
+          clockStart = Date.now() - 2000;
+        } else if (!video.paused) {
+          return video.currentTime;
+        }
+      }
+      return (Date.now() - clockStart) / 1000;
+    };
 
     let finished = false;
     const loop = () => {
