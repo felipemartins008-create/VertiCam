@@ -19,47 +19,47 @@
     },
     {
       "source": "/tt-br",
-      "destination": "/?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_br&lang=pt",
+      "destination": "/lp?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_br&lang=pt",
       "permanent": false
     },
     {
       "source": "/tt-it",
-      "destination": "/?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_it&lang=it",
+      "destination": "/lp?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_it&lang=it",
       "permanent": false
     },
     {
       "source": "/tt-en",
-      "destination": "/?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_en&lang=en",
+      "destination": "/lp?utm_source=tiktok&utm_medium=organic&utm_campaign=tiktok_en&lang=en",
       "permanent": false
     },
     {
       "source": "/ig-br",
-      "destination": "/?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_br&lang=pt",
+      "destination": "/lp?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_br&lang=pt",
       "permanent": false
     },
     {
       "source": "/ig-it",
-      "destination": "/?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_it&lang=it",
+      "destination": "/lp?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_it&lang=it",
       "permanent": false
     },
     {
       "source": "/ig-en",
-      "destination": "/?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_en&lang=en",
+      "destination": "/lp?utm_source=instagram&utm_medium=organic&utm_campaign=instagram_en&lang=en",
       "permanent": false
     },
     {
       "source": "/yt-br",
-      "destination": "/?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_br&lang=pt",
+      "destination": "/lp?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_br&lang=pt",
       "permanent": false
     },
     {
       "source": "/yt-it",
-      "destination": "/?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_it&lang=it",
+      "destination": "/lp?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_it&lang=it",
       "permanent": false
     },
     {
       "source": "/yt-en",
-      "destination": "/?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_en&lang=en",
+      "destination": "/lp?utm_source=youtube&utm_medium=organic&utm_campaign=youtube_en&lang=en",
       "permanent": false
     }
   ],
