@@ -76,8 +76,8 @@ const fmt = (n: number, lang: LandingLanguage, digits = 1) =>
   lang === 'en' ? n.toFixed(digits) : n.toFixed(digits).replace('.', ',');
 
 // ── Celular com o app "funcionando" ─────────────────────────────────────────
-// Ciclo de cada série: filma o salto em câmera lenta → marca decolagem e pouso → calcula a
-// altura pelo tempo de voo (h = g·t²/8) → mostra se ficou na zona e ajusta a carga.
+// Ciclo de cada série: vídeo real de um salto com halteres (câmera lenta 2×) → decolagem e
+// pouso marcados no tempo do vídeo → altura pelo tempo de voo (h = g·t²/8) → zona e carga.
 const PHONE_STATES: Array<{ set: number; cm: number; status: 'above' | 'in' | 'below'; load: number; delta: number }> = [
   { set: 1, cm: 23.4, status: 'above', load: 42.5, delta: 2.5 },
   { set: 2, cm: 20.2, status: 'in', load: 42.5, delta: 0 },
@@ -85,25 +85,17 @@ const PHONE_STATES: Array<{ set: number; cm: number; status: 'above' | 'in' | 'b
 ];
 const ZONE_MIN = 10;
 const ZONE_MAX = 30;
-const SLOWMO = 2.6; // a animação do voo roda 2,6× mais lenta que o tempo real
 const flightSeconds = (cm: number) => Math.sqrt((8 * (cm / 100)) / 9.81);
 
-type Phase = 'ready' | 'flight' | 'landed' | 'calc' | 'result';
+// Clipe /assets/lp-jump.mp4 (480×588, sem áudio): pés saem do chão e voltam nestes instantes
+const CLIP_SRC = '/assets/lp-jump.mp4';
+const CLIP_POSTER = '/assets/lp-jump.jpg';
+const CLIP_TAKEOFF = 1.375;
+const CLIP_LANDING = 2.25;
+const CLIP_END = 3.65;
+const CLIP_RATIO = 588 / 480;
 
-const Athlete: React.FC = () => (
-  <Svg width={64} height={104} viewBox="0 0 64 104">
-    {/* barra com anilhas */}
-    <Path d="M4 25 H60" stroke="#D9D9DE" strokeWidth={3} strokeLinecap="round" />
-    <Path d="M7 17 V33 M12 19 V31 M52 19 V31 M57 17 V33" stroke={RED} strokeWidth={4} strokeLinecap="round" />
-    {/* cabeça, tronco, braços */}
-    <Path d="M32 6 a7 7 0 1 0 0.01 0" fill="#E8E8EC" />
-    <Path d="M32 22 V54" stroke="#E8E8EC" strokeWidth={10} strokeLinecap="round" />
-    <Path d="M28 28 L19 25 M36 28 L45 25" stroke="#E8E8EC" strokeWidth={5} strokeLinecap="round" />
-    {/* pernas */}
-    <Path d="M29 54 L25 78 L26 98 M35 54 L39 78 L38 98" stroke="#E8E8EC" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    <Path d="M21 99 H30 M34 99 H43" stroke="#E8E8EC" strokeWidth={4} strokeLinecap="round" />
-  </Svg>
-);
+type Phase = 'ready' | 'flight' | 'landed' | 'calc' | 'result';
 
 const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; width: number }> = ({ t, lang, width }) => {
   const [idx, setIdx] = useState(0);
@@ -111,15 +103,13 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   const [flightMs, setFlightMs] = useState(0);
   const [shownCm, setShownCm] = useState(0);
   const [blink, setBlink] = useState(true);
-  const lift = useRef(new Animated.Value(0)).current; // 0 chão → 1 topo do voo
-  const squat = useRef(new Animated.Value(0)).current; // agachamento antes do salto
   const marker = useRef(new Animated.Value(0)).current;
+  const videoRef = useRef<any>(null);
   const state = PHONE_STATES[idx];
   const realFlight = flightSeconds(state.cm);
-  const viewH = Math.round(width * 0.7);
-  const liftPx = Math.round(state.cm * 1.15);
+  const innerW = width - 32; // bordas do celular + margens
+  const viewH = Math.round(innerW * CLIP_RATIO);
 
-  // ponto do REC piscando
   useEffect(() => {
     const timer = setInterval(() => setBlink((b) => !b), 600);
     return () => clearInterval(timer);
@@ -127,67 +117,71 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
 
   useEffect(() => {
     let alive = true;
-    const timers: ReturnType<typeof setTimeout>[] = [];
     let frame = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, fn: () => void) => timers.push(setTimeout(() => alive && fn(), ms));
-    const half = (realFlight * SLOWMO * 1000) / 2;
 
     setPhase('ready');
     setFlightMs(0);
     setShownCm(0);
-    lift.setValue(0);
-    squat.setValue(0);
 
-    // agacha
-    at(500, () => Animated.timing(squat, { toValue: 1, duration: 280, useNativeDriver: false }).start());
-    // decola
-    at(800, () => {
-      setPhase('flight');
-      Animated.parallel([
-        Animated.timing(squat, { toValue: 0, duration: 120, useNativeDriver: false }),
-        Animated.sequence([
-          Animated.timing(lift, { toValue: 1, duration: half, easing: Easing.out(Easing.quad), useNativeDriver: false }),
-          Animated.timing(lift, { toValue: 0, duration: half, easing: Easing.in(Easing.quad), useNativeDriver: false }),
-        ]),
-      ]).start();
-      const start = Date.now();
-      const tick = () => {
-        const elapsed = (Date.now() - start) / SLOWMO;
-        setFlightMs(Math.min(realFlight * 1000, elapsed));
-        if (elapsed < realFlight * 1000 && alive) frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
-    });
-    // pousa
-    at(800 + half * 2, () => {
-      setPhase('landed');
-      setFlightMs(realFlight * 1000);
-      Animated.sequence([
-        Animated.timing(squat, { toValue: 0.6, duration: 120, useNativeDriver: false }),
-        Animated.timing(squat, { toValue: 0, duration: 200, useNativeDriver: false }),
-      ]).start();
-    });
-    // calcula
-    at(800 + half * 2 + 500, () => setPhase('calc'));
-    // resultado
-    at(800 + half * 2 + 1200, () => {
-      setPhase('result');
-      const start = Date.now();
-      const tick = () => {
-        const p = Math.min(1, (Date.now() - start) / 600);
-        setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
-        if (p < 1 && alive) frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
-      Animated.timing(marker, {
-        toValue: (state.cm - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
-        duration: 600,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start();
-    });
-    // próxima série
-    at(800 + half * 2 + 1200 + 2600, () => setIdx((i) => (i + 1) % PHONE_STATES.length));
+    // Relógio: o tempo do vídeo; se o navegador não deixar tocar (modo economia), um relógio próprio
+    const video = videoRef.current as HTMLVideoElement | null;
+    let usingVideo = false;
+    const startedAt = Date.now();
+    if (video && typeof video.play === 'function') {
+      try {
+        video.currentTime = 0;
+        const p = video.play();
+        usingVideo = true;
+        if (p && typeof p.catch === 'function') p.catch(() => (usingVideo = false));
+      } catch {
+        usingVideo = false;
+      }
+    }
+    const now = () => (usingVideo && video && !video.paused ? video.currentTime : (Date.now() - startedAt) / 1000);
+
+    let finished = false;
+    const loop = () => {
+      if (!alive) return;
+      const tSec = now();
+      if (tSec < CLIP_TAKEOFF) {
+        setPhase('ready');
+      } else if (tSec < CLIP_LANDING) {
+        setPhase('flight');
+        setFlightMs(((tSec - CLIP_TAKEOFF) / (CLIP_LANDING - CLIP_TAKEOFF)) * realFlight * 1000);
+      } else if (!finished) {
+        setPhase('landed');
+        setFlightMs(realFlight * 1000);
+      }
+      if (tSec >= CLIP_END && !finished) {
+        finished = true;
+        try {
+          video?.pause();
+        } catch {}
+        at(150, () => setPhase('calc'));
+        at(850, () => {
+          setPhase('result');
+          const start = Date.now();
+          const tick = () => {
+            const p = Math.min(1, (Date.now() - start) / 600);
+            setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
+            if (p < 1 && alive) frame = requestAnimationFrame(tick);
+          };
+          frame = requestAnimationFrame(tick);
+          Animated.timing(marker, {
+            toValue: (state.cm - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
+            duration: 600,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: false,
+          }).start();
+        });
+        at(850 + 2800, () => setIdx((i) => (i + 1) % PHONE_STATES.length));
+        return;
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
 
     return () => {
       alive = false;
@@ -220,38 +214,38 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
           <Text style={styles.phoneSet}>{t.setLabel.replace('{{n}}', String(state.set))}</Text>
         </View>
 
-        {/* Visor da câmera */}
+        {/* Visor da câmera com o salto real */}
         <View style={[styles.viewfinder, { height: viewH }]}>
+          {Platform.OS === 'web' ? (
+            <video
+              ref={videoRef}
+              src={CLIP_SRC}
+              poster={CLIP_POSTER}
+              muted
+              playsInline
+              autoPlay
+              preload="auto"
+              // @ts-ignore atributo do Safari antigo
+              webkit-playsinline="true"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+            />
+          ) : (
+            <Image source={{ uri: CLIP_POSTER }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          )}
+          <View style={styles.vfShade} pointerEvents="none" />
           <View style={styles.vfTop}>
             <View style={styles.recRow}>
               <View style={[styles.recDot, { opacity: blink ? 1 : 0.25 }]} />
               <Text style={styles.recText}>REC</Text>
             </View>
-            <Text style={styles.vfTag}>{t.slowmo} · 240 fps</Text>
+            <Text style={styles.vfTag}>{t.slowmo}</Text>
           </View>
-          {/* contador do voo */}
           {tookOff ? (
             <View style={styles.flightBadge}>
               <Text style={styles.flightLabel}>{t.flight}</Text>
               <Text style={styles.flightValue}>{Math.round(flightMs)} ms</Text>
             </View>
           ) : null}
-          {/* atleta */}
-          <Animated.View
-            style={[
-              styles.athlete,
-              {
-                transform: [
-                  { translateY: Animated.add(lift.interpolate({ inputRange: [0, 1], outputRange: [0, -liftPx] }), squat.interpolate({ inputRange: [0, 1], outputRange: [0, 6] })) },
-                  { scaleY: squat.interpolate({ inputRange: [0, 1], outputRange: [1, 0.88] }) },
-                ],
-              },
-            ]}
-          >
-            <Athlete />
-          </Animated.View>
-          {/* chão + marcas de decolagem / pouso */}
-          <View style={styles.ground} />
           <View style={styles.vfBottom}>
             <View style={[styles.eventTag, tookOff && { borderColor: RED }]}>
               <Text style={[styles.eventLabel, tookOff && { color: '#FF6B73' }]}>↑ {t.takeoff}</Text>
@@ -999,8 +993,7 @@ const styles = StyleSheet.create({
   },
   flightLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 8.5, fontFamily: Fonts.mono },
   flightValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
-  athlete: { marginBottom: 40 },
-  ground: { position: 'absolute', left: 0, right: 0, bottom: 38, height: 2, backgroundColor: 'rgba(16,185,129,0.6)' },
+  vfShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.12)' },
   vfBottom: { position: 'absolute', bottom: 6, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
   eventTag: {
     borderWidth: 1,
