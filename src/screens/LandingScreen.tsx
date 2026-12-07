@@ -287,24 +287,23 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
             ) : null}
           </View>
           <Text style={styles.zoneCaption}>{t.zone}</Text>
-          <View style={styles.resultRow}>
-            <View style={[styles.statusPill, { borderColor: showResult ? statusColor : Colors.cardBorder }]}>
-              <View style={[styles.statusDot, { backgroundColor: showResult ? statusColor : Colors.textMuted }]} />
-              <Text style={[styles.statusText, { color: showResult ? statusColor : Colors.textMuted }]}>
-                {showResult ? statusText : '…'}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.phoneNextLabel}>{t.nextLoad}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.phoneNextValue}>{fmt(showResult ? state.load : PHONE_STATES[(idx + 2) % 3].load, lang)} kg</Text>
-                {showResult ? (
-                  <View style={[styles.deltaPill, state.delta === 0 && { backgroundColor: 'rgba(16,185,129,0.18)' }]}>
-                    <Text style={[styles.deltaText, state.delta === 0 && { color: Colors.accentGreen }]}>{deltaText}</Text>
-                  </View>
-                ) : null}
+          <View style={[styles.statusPill, { borderColor: showResult ? statusColor : Colors.cardBorder }]}>
+            <View style={[styles.statusDot, { backgroundColor: showResult ? statusColor : Colors.textMuted }]} />
+            <Text style={[styles.statusText, { color: showResult ? statusColor : Colors.textMuted }]}>
+              {showResult ? statusText : '…'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.phoneNext}>
+          <Text style={styles.phoneNextLabel}>{t.nextLoad}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={styles.phoneNextValue}>{fmt(showResult ? state.load : PHONE_STATES[(idx + 2) % 3].load, lang)} kg</Text>
+            {showResult ? (
+              <View style={[styles.deltaPill, state.delta === 0 && { backgroundColor: 'rgba(16,185,129,0.18)' }]}>
+                <Text style={[styles.deltaText, state.delta === 0 && { color: Colors.accentGreen }]}>{deltaText}</Text>
               </View>
-            </View>
+            ) : null}
           </View>
         </View>
       </View>
@@ -1047,11 +1046,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#17171A',
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   phoneNextLabel: { color: Colors.textMuted, fontSize: 11 },
-  phoneNextValue: { color: Colors.textPrimary, fontSize: 20, fontWeight: '800', fontFamily: Fonts.mono },
+  phoneNextValue: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800', fontFamily: Fonts.mono },
   deltaPill: { backgroundColor: 'rgba(230,30,42,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   deltaText: { color: '#FF6B73', fontSize: 12, fontWeight: '800', fontFamily: Fonts.mono },
   phoneMiniRow: { flexDirection: 'row', gap: 8 },
