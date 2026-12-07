@@ -208,7 +208,7 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   const secs = (ms: number) => `${fmt(ms / 1000, lang, 3)}s`;
 
   return (
-    <View style={[styles.phone, { width, height: Math.round(width * 1.86) }]}>
+    <View style={[styles.phone, { width, paddingBottom: 16 }]}>
       <View style={styles.phoneNotch} />
       <View style={styles.phoneStatus}>
         <Text style={styles.phoneTime}>9:41</Text>
