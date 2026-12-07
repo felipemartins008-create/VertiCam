@@ -1,5 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -11,18 +13,17 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import {
   Activity,
-  AlertTriangle,
   Camera,
-  Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  Clock,
   Dumbbell,
+  Globe,
   Lock,
   ShieldCheck,
-  Target,
   TrendingUp,
   X,
   Zap,
@@ -33,56 +34,540 @@ import { VertiCamLogo } from '../components/VertiCamLogo';
 import { StripeEmbeddedCheckoutModal } from '../components/StripeEmbeddedCheckoutModal';
 import { getPricingForRegion } from '../config/pricing';
 import { getShowcasePhoneImages } from '../config/showcaseAssets';
-import { getLandingCopy, toLandingLanguage, TESTIMONIALS, LandingLanguage } from '../locales/landingTranslations';
+import { getLandingCopy, toLandingLanguage, TESTIMONIALS, LandingLanguage, LandingCopy } from '../locales/landingTranslations';
 import { trackInitiateCheckout, trackOfferView } from '../services/metaPixel';
 
 /**
- * Landing page (/lp): funil alternativo ao quiz, com o mesmo checkout, os mesmos planos e o
- * mesmo rastreio de origem. Português, italiano e inglês.
+ * Landing page (/lp): funil alternativo ao quiz, no ritmo de página de produto (pouco texto,
+ * celular "vivo" no topo), com as cores do VertiCam. Mesmo checkout, mesmos planos e mesmo
+ * rastreio de origem do quiz. Português, italiano e inglês.
  */
 
 type PlanId = '1_month' | '3_months' | '6_months';
 
+const RED = Colors.primary;
+const RED_DARK = '#9E1119';
+const HEADLINE_FONT =
+  Platform.OS === 'web' ? '"Archivo Black", "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif' : undefined;
+
+// Idioma detectado sozinho (navegador); o globo deixa trocar
 const LANGS: Array<[LandingLanguage, string]> = [
-  ['pt', 'PT'],
-  ['it', 'IT'],
-  ['en', 'EN'],
+  ['pt', 'Português'],
+  ['it', 'Italiano'],
+  ['en', 'English'],
 ];
+const FEATURE_ICONS = [Camera, Dumbbell, Zap, Activity];
+const STEP_ICONS = [Camera, Dumbbell, TrendingUp];
 
-const PROBLEM_ICONS = [Target, Dumbbell, AlertTriangle, Activity];
-const STEP_ICONS = [Camera, Zap, TrendingUp];
+// Fonte dos títulos só nesta página (não pesa no quiz)
+function useHeadlineFont() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (document.getElementById('vc-lp-font')) return;
+    const link = document.createElement('link');
+    link.id = 'vc-lp-font';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap';
+    document.head.appendChild(link);
+  }, []);
+}
 
-const Section: React.FC<{ children: React.ReactNode; alt?: boolean; onLayoutY?: (y: number) => void }> = ({
-  children,
-  alt,
-  onLayoutY,
-}) => (
-  <View
-    style={[styles.section, alt && styles.sectionAlt]}
-    onLayout={onLayoutY ? (e) => onLayoutY(e.nativeEvent.layout.y) : undefined}
-  >
-    <View style={styles.sectionInner}>{children}</View>
-  </View>
-);
+const fmt = (n: number, lang: LandingLanguage, digits = 1) =>
+  lang === 'en' ? n.toFixed(digits) : n.toFixed(digits).replace('.', ',');
 
-const Kicker: React.FC<{ text: string }> = ({ text }) => (
-  <View style={styles.kickerPill}>
-    <View style={styles.kickerDot} />
-    <Text style={styles.kickerText}>{text}</Text>
-  </View>
-);
+// ── Celular com o app "funcionando" ─────────────────────────────────────────
+// Ciclo de cada série: vídeo real de um salto com halteres (câmera lenta 2×) → decolagem e
+// pouso marcados no tempo do vídeo → altura pelo tempo de voo (h = g·t²/8) → zona e carga.
+const PHONE_STATES: Array<{ set: number; cm: number; status: 'above' | 'in' | 'below'; load: number; delta: number }> = [
+  { set: 1, cm: 23.4, status: 'above', load: 42.5, delta: 2.5 },
+  { set: 2, cm: 20.2, status: 'in', load: 42.5, delta: 0 },
+  { set: 3, cm: 17.6, status: 'below', load: 40, delta: -2.5 },
+];
+const ZONE_MIN = 10;
+const ZONE_MAX = 30;
+const flightSeconds = (cm: number) => Math.sqrt((8 * (cm / 100)) / 9.81);
 
-const CtaButton: React.FC<{ label: string; onPress: () => void; full?: boolean }> = ({ label, onPress, full }) => (
-  <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={[styles.cta, full && { alignSelf: 'stretch' }]}>
-    <Text style={styles.ctaText}>{label}</Text>
-    <View style={styles.ctaArrow}>
-      <ChevronRight size={16} color="#FFFFFF" strokeWidth={3} />
+// Clipe /lp-jump.mp4 (480×598, sem áudio, atleta centralizado): pés saem do chão e voltam nestes instantes
+const CLIP_SRC = '/lp-jump.mp4';
+const CLIP_POSTER = '/lp-jump.jpg';
+const CLIP_TAKEOFF = 1.375;
+const CLIP_LANDING = 2.25;
+const CLIP_END = 3.65;
+const CLIP_RATIO = 598 / 480;
+
+type Phase = 'ready' | 'takeoff_pause' | 'flight' | 'landing_pause' | 'landed' | 'calc' | 'result';
+
+const PAUSE_MARK_MS = 1000;
+
+const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; width: number }> = ({ t, lang, width }) => {
+  const [idx, setIdx] = useState(0);
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [flightMs, setFlightMs] = useState(0);
+  const [shownCm, setShownCm] = useState(0);
+  const [blink, setBlink] = useState(true);
+  const marker = useRef(new Animated.Value(0)).current;
+  const videoRef = useRef<any>(null);
+  const state = PHONE_STATES[idx];
+  const realFlight = flightSeconds(state.cm);
+  const innerW = width - 32; // bordas do celular + margens
+  // Altura compacta com objectFit: 'contain' para manter o celular enxuto sem cortar cabeça nem pés
+  const viewH = Math.round(innerW * 1.0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setBlink((b) => !b), 600);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(setTimeout(() => alive && fn(), ms));
+
+    setPhase('ready');
+    setFlightMs(0);
+    setShownCm(0);
+
+    // Relógio: o tempo do vídeo; se o navegador não deixar tocar (modo economia), um relógio próprio
+    const video = videoRef.current as HTMLVideoElement | null;
+    let usingVideo = false;
+    const startedAt = Date.now();
+    if (video && typeof video.play === 'function') {
+      try {
+        video.currentTime = 0;
+        const p = video.play();
+        usingVideo = true;
+        if (p && typeof p.catch === 'function') p.catch(() => (usingVideo = false));
+      } catch {
+        usingVideo = false;
+      }
+    }
+
+    let clockStart = startedAt;
+    let totalPausedMs = 0;
+    let pauseStartedAt: number | null = null;
+    let isPaused = false;
+    let takeoffMarked = false;
+    let landingMarked = false;
+
+    const resumeVideo = () => {
+      if (!alive) return;
+      if (pauseStartedAt != null) {
+        totalPausedMs += Date.now() - pauseStartedAt;
+        pauseStartedAt = null;
+      }
+      isPaused = false;
+      if (usingVideo && video && typeof video.play === 'function') {
+        try {
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {}
+      }
+    };
+
+    const now = () => {
+      if (usingVideo && video) {
+        if (video.currentTime < 0.05 && Date.now() - startedAt > 2200) {
+          usingVideo = false;
+          clockStart = Date.now() - 2200;
+        } else {
+          return video.currentTime;
+        }
+      }
+      return (Date.now() - clockStart - totalPausedMs) / 1000;
+    };
+
+    let finished = false;
+    const ticker = setInterval(() => {
+      if (!alive || finished || isPaused) return;
+      const tSec = now();
+
+      // 1. Pausa congelada no instante exato da DECOLAGEM
+      if (!takeoffMarked && tSec >= CLIP_TAKEOFF) {
+        takeoffMarked = true;
+        isPaused = true;
+        pauseStartedAt = Date.now();
+        if (usingVideo && video) {
+          try {
+            video.pause();
+            video.currentTime = CLIP_TAKEOFF;
+          } catch {}
+        }
+        setPhase('takeoff_pause');
+        setFlightMs(0);
+        at(PAUSE_MARK_MS, () => {
+          setPhase('flight');
+          resumeVideo();
+        });
+        return;
+      }
+
+      // 2. Pausa congelada no instante exato do POUSO
+      if (takeoffMarked && !landingMarked && tSec >= CLIP_LANDING) {
+        landingMarked = true;
+        isPaused = true;
+        pauseStartedAt = Date.now();
+        if (usingVideo && video) {
+          try {
+            video.pause();
+            video.currentTime = CLIP_LANDING;
+          } catch {}
+        }
+        setPhase('landing_pause');
+        setFlightMs(Math.round(realFlight * 1000));
+        at(PAUSE_MARK_MS, () => {
+          setPhase('landed');
+          resumeVideo();
+        });
+        return;
+      }
+
+      if (tSec < CLIP_TAKEOFF) {
+        setPhase('ready');
+      } else if (tSec < CLIP_LANDING) {
+        setPhase('flight');
+        setFlightMs(Math.round(((tSec - CLIP_TAKEOFF) / (CLIP_LANDING - CLIP_TAKEOFF)) * realFlight * 1000));
+      } else {
+        setPhase('landed');
+        setFlightMs(Math.round(realFlight * 1000));
+      }
+
+      if (tSec >= CLIP_END) {
+        finished = true;
+        clearInterval(ticker);
+        try {
+          video?.pause();
+        } catch {}
+        at(150, () => setPhase('calc'));
+        at(850, () => {
+          setPhase('result');
+          const start = Date.now();
+          const countUp = setInterval(() => {
+            const p = Math.min(1, (Date.now() - start) / 600);
+            if (alive) setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
+            if (p >= 1) clearInterval(countUp);
+          }, 30);
+          timers.push(countUp as any);
+          Animated.timing(marker, {
+            toValue: (state.cm - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
+            duration: 600,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: false,
+          }).start();
+        });
+        at(850 + 2800, () => setIdx((i) => (i + 1) % PHONE_STATES.length));
+      }
+    }, 35);
+
+    return () => {
+      alive = false;
+      clearInterval(ticker);
+      timers.forEach((id) => {
+        clearTimeout(id);
+        clearInterval(id as any);
+      });
+    };
+  }, [idx]);
+
+  const statusColor = state.status === 'in' ? Colors.accentGreen : state.status === 'above' ? '#F59E0B' : '#60A5FA';
+  const statusText = state.status === 'in' ? t.inZone : state.status === 'above' ? t.above : t.below;
+  const deltaText = state.delta === 0 ? '=' : `${state.delta > 0 ? '+' : '−'}${fmt(Math.abs(state.delta), lang)} kg`;
+  const zoneLeft = `${((18.5 - ZONE_MIN) / (ZONE_MAX - ZONE_MIN)) * 100}%`;
+  const zoneWidth = `${((21.5 - 18.5) / (ZONE_MAX - ZONE_MIN)) * 100}%`;
+  const track = width - 60;
+  const showResult = phase === 'result';
+  const tookOff = phase !== 'ready';
+  const landed = phase === 'landing_pause' || phase === 'landed' || phase === 'calc' || phase === 'result';
+  const isTakeoffFreeze = phase === 'takeoff_pause';
+  const isLandingFreeze = phase === 'landing_pause';
+  const secs = (ms: number) => `${fmt(ms / 1000, lang, 3)}s`;
+
+  return (
+    <View style={[styles.phone, { width, paddingBottom: 16 }]}>
+      <View style={styles.phoneNotch} />
+      <View style={styles.phoneStatus}>
+        <Text style={styles.phoneTime}>9:41</Text>
+        <Text style={styles.phoneDots}>●●●●</Text>
+      </View>
+      <View style={styles.phoneBody}>
+        <View style={styles.phoneCardHead}>
+          <Text style={styles.phoneKicker}>{t.session.toUpperCase()}</Text>
+          <Text style={styles.phoneSet}>{t.setLabel.replace('{{n}}', String(state.set))}</Text>
+        </View>
+
+        {/* Visor da câmera mais aberto + pausas congeladas de Decolagem e Pouso */}
+        <View
+          style={[
+            styles.viewfinder,
+            { height: viewH },
+            isTakeoffFreeze && { borderColor: RED },
+            isLandingFreeze && { borderColor: '#60A5FA' },
+          ]}
+        >
+          {Platform.OS === 'web' ? (
+            <video
+              ref={videoRef}
+              src={CLIP_SRC}
+              poster={CLIP_POSTER}
+              muted
+              playsInline
+              autoPlay
+              preload="auto"
+              // @ts-ignore atributo do Safari antigo
+              webkit-playsinline="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain',
+                backgroundColor: '#121215',
+                pointerEvents: 'none',
+              }}
+            />
+          ) : (
+            <Image source={{ uri: CLIP_POSTER }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+          )}
+          <View style={styles.vfShade} pointerEvents="none" />
+          <View style={styles.vfTop}>
+            <View style={styles.recRow}>
+              <View
+                style={[
+                  styles.recDot,
+                  {
+                    backgroundColor: isLandingFreeze ? '#60A5FA' : RED,
+                    opacity: isTakeoffFreeze || isLandingFreeze ? 1 : blink ? 1 : 0.25,
+                  },
+                ]}
+              />
+              <Text style={styles.recText}>
+                {isTakeoffFreeze || isLandingFreeze ? 'PAUSE' : 'REC'}
+              </Text>
+            </View>
+            <Text style={styles.vfTag}>{t.slowmo}</Text>
+          </View>
+
+          {tookOff ? (
+            <View style={styles.flightBadge}>
+              <Text style={styles.flightLabel}>{t.flight}</Text>
+              <Text style={styles.flightValue}>{Math.round(flightMs)} ms</Text>
+            </View>
+          ) : null}
+
+          {/* Marcação congelada no frame exato da DECOLAGEM (igual ao app) */}
+          {isTakeoffFreeze ? (
+            <View style={styles.freezeOverlay} pointerEvents="none">
+              <View style={[styles.freezeFloorLine, { borderColor: RED }]} />
+              <View style={[styles.freezeMarkPill, { backgroundColor: RED }]}>
+                <Text style={styles.freezeMarkText}>↑ {t.takeoff.toUpperCase()} • {secs(0)}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {/* Marcação congelada no frame exato do POUSO (igual ao app) */}
+          {isLandingFreeze ? (
+            <View style={styles.freezeOverlay} pointerEvents="none">
+              <View style={[styles.freezeFloorLine, { borderColor: '#60A5FA' }]} />
+              <View style={[styles.freezeMarkPill, { backgroundColor: '#2563EB' }]}>
+                <Text style={styles.freezeMarkText}>↓ {t.landing.toUpperCase()} • {secs(realFlight * 1000)}</Text>
+              </View>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Cards de Decolagem e Pouso abaixo do visor (sem tampar os pés, igual ao analisador do app) */}
+        <View style={styles.eventCardsRow}>
+          <View
+            style={[
+              styles.eventCard,
+              tookOff && { borderColor: RED, backgroundColor: 'rgba(230, 30, 42, 0.12)' },
+            ]}
+          >
+            <Text style={[styles.eventLabel, tookOff && { color: '#FF6B73' }]}>↑ {t.takeoff.toUpperCase()}</Text>
+            <Text style={styles.eventValue}>{tookOff ? secs(0) : '—'}</Text>
+          </View>
+          <View
+            style={[
+              styles.eventCard,
+              landed && { borderColor: '#60A5FA', backgroundColor: 'rgba(96, 165, 250, 0.12)' },
+            ]}
+          >
+            <Text style={[styles.eventLabel, landed && { color: '#60A5FA' }]}>↓ {t.landing.toUpperCase()}</Text>
+            <Text style={styles.eventValue}>{landed ? secs(realFlight * 1000) : '—'}</Text>
+          </View>
+        </View>
+
+        {/* Resultado */}
+        <View style={styles.phoneCard}>
+          {phase === 'calc' ? (
+            <Text style={styles.calcText}>{t.calculating}</Text>
+          ) : (
+            <View style={styles.phoneNumberRow}>
+              <Text style={styles.phoneNumber}>{showResult ? fmt(shownCm, lang) : '––,–'}</Text>
+              <Text style={styles.phoneUnit}>cm</Text>
+            </View>
+          )}
+          <Text style={styles.phoneLabel}>{t.jumpLabel}</Text>
+          <View style={styles.zoneTrack}>
+            <View style={[styles.zoneBand, { left: zoneLeft as any, width: zoneWidth as any }]} />
+            {showResult ? (
+              <Animated.View
+                style={[
+                  styles.zoneMarker,
+                  { backgroundColor: statusColor, left: marker.interpolate({ inputRange: [0, 1], outputRange: [-9, track - 9] }) },
+                ]}
+              />
+            ) : null}
+          </View>
+          <Text style={styles.zoneCaption}>{t.zone}</Text>
+          <View style={[styles.statusPill, { borderColor: showResult ? statusColor : Colors.cardBorder }]}>
+            <View style={[styles.statusDot, { backgroundColor: showResult ? statusColor : Colors.textMuted }]} />
+            <Text style={[styles.statusText, { color: showResult ? statusColor : Colors.textMuted }]}>
+              {showResult ? statusText : '…'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.phoneNext}>
+          <Text style={styles.phoneNextLabel}>{t.nextLoad}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={styles.phoneNextValue}>{fmt(showResult ? state.load : PHONE_STATES[(idx + 2) % 3].load, lang)} kg</Text>
+            {showResult ? (
+              <View style={[styles.deltaPill, state.delta === 0 && { backgroundColor: 'rgba(16,185,129,0.18)' }]}>
+                <Text style={[styles.deltaText, state.delta === 0 && { color: Colors.accentGreen }]}>{deltaText}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </View>
     </View>
+  );
+};
+
+// ── Peças visuais ───────────────────────────────────────────────────────────
+const HeroCurves: React.FC = () => (
+  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" viewBox="0 0 400 600" preserveAspectRatio="none">
+      <Path d="M-20 140 C 80 60, 200 220, 420 90" stroke="rgba(255,255,255,0.07)" strokeWidth={1.5} fill="none" />
+      <Path d="M-20 330 C 120 240, 260 420, 420 300" stroke="rgba(230,30,42,0.2)" strokeWidth={1.5} fill="none" />
+      <Path d="M-20 520 C 140 430, 240 600, 420 480" stroke="rgba(255,255,255,0.05)" strokeWidth={1.5} fill="none" />
+    </Svg>
+  </View>
+);
+
+const Wave: React.FC<{ color: string }> = ({ color }) => (
+  <Svg width="100%" height={46} viewBox="0 0 400 46" preserveAspectRatio="none">
+    <Path d="M0 30 C 70 0, 140 46, 210 22 C 280 0, 340 40, 400 14 L400 46 L0 46 Z" fill={color} />
+  </Svg>
+);
+
+const PrimaryButton: React.FC<{ label: string; onPress: () => void; full?: boolean }> = ({ label, onPress, full }) => (
+  <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={[styles.btnPrimary, full && styles.btnFull]}>
+    <Text style={styles.btnPrimaryText}>{label}</Text>
+    <ChevronRight size={18} color="#FFFFFF" strokeWidth={2.8} />
   </TouchableOpacity>
 );
 
+const SecondaryButton: React.FC<{ label: string; onPress: () => void; full?: boolean }> = ({ label, onPress, full }) => (
+  <TouchableOpacity activeOpacity={0.9} onPress={onPress} style={[styles.btnSecondary, full && styles.btnFull]}>
+    <Text style={styles.btnSecondaryText}>{label}</Text>
+  </TouchableOpacity>
+);
 
+// Carrossel das telas reais: passa sozinho, para quando a pessoa mexe; setas no computador
+const ShowcaseCarousel: React.FC<{
+  items: Array<{ title: string; text: string }>;
+  images: any[];
+  screenWidth: number;
+}> = ({ items, images, screenWidth }) => {
+  const scrollRef = useRef<ScrollView>(null);
+  const [index, setIndex] = useState(0);
+  const pausedUntil = useRef(0);
+  const containerW = Math.min(screenWidth, 1080) - 40;
+  const gap = 18;
+  const visible = screenWidth >= 1100 ? 4 : screenWidth >= 900 ? 3 : screenWidth >= 600 ? 2 : 1;
+  const itemW = visible === 1 ? Math.min(240, Math.round(containerW * 0.72)) : Math.floor((containerW - gap * (visible - 1)) / visible);
+  const step = itemW + gap;
+  const lastIndex = Math.max(0, items.length - visible);
+
+  const goTo = (i: number, user = false) => {
+    const next = i > lastIndex ? 0 : i < 0 ? lastIndex : i;
+    if (user) pausedUntil.current = Date.now() + 8000;
+    setIndex(next);
+    scrollRef.current?.scrollTo({ x: next * step, animated: true });
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (Date.now() < pausedUntil.current) return;
+      setIndex((i) => {
+        const next = i >= lastIndex ? 0 : i + 1;
+        scrollRef.current?.scrollTo({ x: next * step, animated: true });
+        return next;
+      });
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [lastIndex, step]);
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = Math.round(e.nativeEvent.contentOffset.x / step);
+    if (i !== index && i >= 0 && i <= lastIndex) setIndex(i);
+  };
+
+  return (
+    <View style={{ width: containerW, alignSelf: 'center' }}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        onScrollBeginDrag={() => (pausedUntil.current = Date.now() + 8000)}
+        // @ts-ignore eventos de mouse/toque no web
+        onMouseEnter={() => (pausedUntil.current = Date.now() + 60000)}
+        onMouseLeave={() => (pausedUntil.current = Date.now() + 1500)}
+        onTouchStart={() => (pausedUntil.current = Date.now() + 8000)}
+        contentContainerStyle={{ gap, paddingVertical: 10, paddingRight: visible === 1 ? containerW - itemW : 0 }}
+      >
+        {items.map((item, i) => (
+          <View key={item.title} style={{ width: itemW, gap: 4 }}>
+            <Image source={images[i]} style={{ width: itemW, height: Math.round(itemW * 2) }} resizeMode="contain" />
+            <Text style={styles.showcaseTitle}>{item.title}</Text>
+            <Text style={styles.showcaseText}>{item.text}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <View style={styles.carouselControls}>
+        {screenWidth >= 600 ? (
+          <TouchableOpacity onPress={() => goTo(index - 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
+            <ChevronLeft size={18} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+        <View style={styles.carouselDots}>
+          {Array.from({ length: lastIndex + 1 }).map((_, i) => (
+            <TouchableOpacity key={i} onPress={() => goTo(i, true)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
+              <View style={[styles.carouselDot, i === index && styles.carouselDotOn]} />
+            </TouchableOpacity>
+          ))}
+        </View>
+        {screenWidth >= 600 ? (
+          <TouchableOpacity onPress={() => goTo(index + 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
+            <ChevronRight size={18} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+const H2: React.FC<{ children: React.ReactNode; center?: boolean }> = ({ children, center }) => (
+  <Text style={[styles.h2, center && { textAlign: 'center' }]}>{children}</Text>
+);
+
+// ── Tela ───────────────────────────────────────────────────────────────────
 export const LandingScreen: React.FC = () => {
+  useHeadlineFont();
   const { language, setLanguage, countryCode } = useApp();
   const lang = toLandingLanguage(language);
   const t = getLandingCopy(lang);
@@ -92,30 +577,29 @@ export const LandingScreen: React.FC = () => {
 
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
-  const heroImageSize = isDesktop ? Math.min(480, Math.round(width * 0.38)) : Math.min(width - 36, 520);
+  const phoneWidth = isDesktop ? 300 : Math.min(280, width - 90);
 
   const scrollRef = useRef<ScrollView>(null);
   const pricingY = useRef(0);
-  const heroBottom = useRef(600);
+  const howY = useRef(0);
+  const heroBottom = useRef(700);
   const offerTracked = useRef(false);
   const [showSticky, setShowSticky] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('3_months');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [langOpen, setLangOpen] = useState(false);
 
   const planValue = (plan: PlanId) => {
     const digits = pricing.plans[plan].totalDisplay.replace(/[^\d,.]/g, '');
-    // "74,90" | "37.99" | "1.990" (JPY/KRW) → número
     const normalized = /,\d{2}$/.test(digits) ? digits.replace(/\./g, '').replace(',', '.') : digits.replace(/,/g, '');
     const n = parseFloat(normalized);
     return isNaN(n) ? 0 : n;
   };
-
   const planNames: Record<PlanId, string> = { '1_month': t.pricing.plan1, '3_months': t.pricing.plan3, '6_months': t.pricing.plan6 };
 
-  const scrollToPricing = () => {
-    scrollRef.current?.scrollTo({ y: Math.max(0, pricingY.current - 12), animated: true });
-  };
+  const scrollTo = (y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 70), animated: true });
+  const scrollToPricing = () => scrollTo(pricingY.current);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
@@ -130,29 +614,17 @@ export const LandingScreen: React.FC = () => {
   };
 
   const startCheckout = () => {
-    trackInitiateCheckout({
-      planId: selectedPlan,
-      value: planValue(selectedPlan),
-      currency: pricing.currency,
-      sport: 'volleyball',
-    });
+    trackInitiateCheckout({ planId: selectedPlan, value: planValue(selectedPlan), currency: pricing.currency, sport: 'volleyball' });
     setCheckoutOpen(true);
   };
 
-  const legalHref = (doc: 'terms' | 'privacy' | 'refund') => `/${doc}`;
   const openLink = (href: string) => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = href;
   };
 
-  const costNew = useMemo(
-    () => t.compare.costNew.replace('{{price}}', pricing.plans['6_months'].perDayDisplay),
-    [t, pricing]
-  );
-
   const planCard = (plan: PlanId) => {
     const p = pricing.plans[plan];
     const selected = selectedPlan === plan;
-    const popular = plan === '3_months';
     const badge = plan === '3_months' ? t.pricing.save3 : plan === '6_months' ? t.pricing.save6 : null;
     const billed = plan === '1_month' ? t.pricing.billed1 : plan === '3_months' ? t.pricing.billed3 : t.pricing.billed6;
     return (
@@ -160,9 +632,9 @@ export const LandingScreen: React.FC = () => {
         key={plan}
         activeOpacity={0.9}
         onPress={() => setSelectedPlan(plan)}
-        style={[styles.planCard, isDesktop && styles.planCardDesktop, selected && styles.planCardSelected]}
+        style={[styles.planCard, isDesktop && { flex: 1 }, selected && styles.planCardSelected]}
       >
-        {popular ? (
+        {plan === '3_months' ? (
           <View style={styles.popularBadge}>
             <Text style={styles.popularText}>{t.pricing.popular}</Text>
           </View>
@@ -188,22 +660,54 @@ export const LandingScreen: React.FC = () => {
     );
   };
 
+  const titleSize = isDesktop ? 64 : Math.min(44, Math.round(width * 0.112));
+
   return (
     <View style={styles.root}>
-      <ScrollView ref={scrollRef} style={styles.root} onScroll={onScroll} scrollEventThrottle={64}>
-        {/* Topo */}
+      <ScrollView ref={scrollRef} style={styles.root} onScroll={onScroll} scrollEventThrottle={64} stickyHeaderIndices={[0]}>
+        {/* Topo fixo */}
         <View style={styles.nav}>
           <View style={styles.navInner}>
             <VertiCamLogo size="small" />
             <View style={styles.navRight}>
-              <View style={styles.langRow}>
-                {LANGS.map(([code, label]) => (
-                  <TouchableOpacity key={code} onPress={() => setLanguage(code)} style={[styles.langChip, lang === code && styles.langChipOn]}>
-                    <Text style={[styles.langText, lang === code && styles.langTextOn]}>{label}</Text>
-                  </TouchableOpacity>
-                ))}
+              {isDesktop ? (
+                <>
+                  <Text style={styles.navLink} onPress={() => scrollTo(howY.current)}>
+                    {t.nav.how}
+                  </Text>
+                  <Text style={styles.navLink} onPress={scrollToPricing}>
+                    {t.nav.plans}
+                  </Text>
+                </>
+              ) : null}
+              <View style={{ zIndex: 50 }}>
+                <TouchableOpacity
+                  onPress={() => setLangOpen((o) => !o)}
+                  style={[styles.globeBtn, langOpen && styles.globeBtnOn]}
+                  accessibilityLabel="Language"
+                  activeOpacity={0.8}
+                >
+                  <Globe size={18} color={Colors.textPrimary} strokeWidth={2} />
+                </TouchableOpacity>
+                {langOpen ? (
+                  <View style={styles.langMenu}>
+                    {LANGS.map(([code, label]) => (
+                      <TouchableOpacity
+                        key={code}
+                        onPress={() => {
+                          setLanguage(code);
+                          setLangOpen(false);
+                        }}
+                        style={[styles.langItem, lang === code && styles.langItemOn]}
+                      >
+                        <Text style={[styles.langItemText, lang === code && { color: Colors.textPrimary }]}>{label}</Text>
+                        {lang === code ? <View style={styles.langCheck} /> : null}
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
               </View>
-              <TouchableOpacity onPress={() => openLink('/')} style={styles.loginBtn}>
+              <TouchableOpacity onPress={() => openLink('/?login=true')} style={styles.loginBtn}>
                 <Text style={styles.loginText}>{t.nav.login}</Text>
               </TouchableOpacity>
             </View>
@@ -212,287 +716,237 @@ export const LandingScreen: React.FC = () => {
 
         {/* Hero */}
         <View style={styles.hero} onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          <View style={[styles.sectionInner, isDesktop && styles.heroRow]}>
-            <View style={[styles.heroText, isDesktop && { flex: 1.1 }]}>
-              <View style={styles.heroBadge}>
-                <Zap size={13} color={Colors.primary} strokeWidth={2.6} />
-                <Text style={styles.heroBadgeText}>{t.hero.badge}</Text>
-              </View>
-              <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>
-                {t.hero.title} <Text style={{ color: Colors.primary }}>{t.hero.titleAccent}</Text>
+          <HeroCurves />
+          <View style={[styles.inner, isDesktop && styles.heroRow]}>
+            <View style={[styles.heroText, isDesktop && { flex: 1 }]}>
+              <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
+                {t.hero.titleA.toUpperCase()} <Text style={styles.highlight}>{` ${t.hero.highlight.toUpperCase()} `}</Text>{' '}
+                {t.hero.titleB.toUpperCase()}
               </Text>
               <Text style={styles.heroSubtitle}>{t.hero.subtitle}</Text>
-              <CtaButton label={t.hero.cta} onPress={scrollToPricing} full={!isDesktop} />
+              <View style={[styles.heroButtons, !isDesktop && { flexDirection: 'column' }]}>
+                <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full={!isDesktop} />
+                <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full={!isDesktop} />
+              </View>
               <Text style={styles.heroMicro}>{t.hero.micro}</Text>
             </View>
-            <View style={[styles.heroImageWrap, isDesktop && { flex: 0.9 }]}>
-              <View style={[styles.heroImage, { width: heroImageSize, height: heroImageSize }]}>
-                <Image
-                  source={require('../../assets/proof-jump.webp')}
-                  style={{ width: heroImageSize, height: heroImageSize }}
-                  resizeMode="cover"
-                />
-                {/* Rótulos Antes/Depois traduzidos (cobrem os rótulos fixos da imagem), como no quiz */}
-                <View style={styles.proofBadges} pointerEvents="none">
-                  <View style={styles.proofHalf}>
-                    <View style={[styles.proofPill, { borderColor: 'rgba(212,175,55,0.72)' }]}>
-                      <Text style={styles.proofPillText} numberOfLines={1}>
-                        {t.hero.before}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.proofHalf}>
-                    <View style={[styles.proofPill, { borderColor: 'rgba(16,185,129,0.85)' }]}>
-                      <Text style={styles.proofPillText} numberOfLines={1}>
-                        {t.hero.after}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-              <Text style={styles.imageCaption}>{t.hero.imageCaption}</Text>
+            <View style={[styles.phoneWrap, isDesktop && { flex: 0.8, marginTop: 0 }]}>
+              <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
             </View>
           </View>
         </View>
 
-        {/* Problema */}
-        <Section alt>
-          <Kicker text={t.problem.kicker} />
-          <Text style={styles.h2}>{t.problem.title}</Text>
-          <View style={styles.grid}>
-            {t.problem.items.map((item, i) => {
-              const Icon = PROBLEM_ICONS[i % PROBLEM_ICONS.length];
-              return (
-                <View key={item.title} style={[styles.card, isDesktop && styles.cardHalf]}>
-                  <View style={styles.iconBubbleRed}>
-                    <Icon size={18} color={Colors.primary} strokeWidth={2.4} />
+        {/* Recursos */}
+        <View style={styles.section}>
+          <View style={styles.inner}>
+            <H2>{t.features.title}</H2>
+            <View style={styles.grid}>
+              {t.features.items.map((item, i) => {
+                const Icon = FEATURE_ICONS[i % FEATURE_ICONS.length];
+                return (
+                  <View key={item.title} style={[styles.featureCard, isDesktop && styles.featureCardHalf]}>
+                    <View style={styles.iconBox}>
+                      <Icon size={18} color={RED} strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.cardTitle}>{item.title}</Text>
+                    <Text style={styles.cardText}>{item.text}</Text>
                   </View>
-                  <Text style={styles.cardTitle}>{item.title}</Text>
-                  <Text style={styles.cardText}>{item.text}</Text>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
           </View>
-        </Section>
+        </View>
 
-        {/* Mecanismo */}
-        <Section>
-          <Kicker text={t.mechanism.kicker} />
-          <Text style={styles.h2}>{t.mechanism.title}</Text>
-          <Text style={styles.body}>{t.mechanism.body}</Text>
-          <Text style={[styles.body, styles.bodyStrong]}>{t.mechanism.body2}</Text>
-          <View style={[styles.statsRow, !isDesktop && styles.statsCol]}>
-            {t.mechanism.stats.map((s) => (
-              <View key={s.value} style={styles.statBox}>
-                <Text style={styles.statValue}>{s.value}</Text>
-                <Text style={styles.statLabel}>{s.label}</Text>
+        {/* A descoberta */}
+        <View style={[styles.section, styles.sectionTint]}>
+          <View style={[styles.inner, isDesktop && styles.twoCol]}>
+            <View style={[{ gap: 14 }, isDesktop && { flex: 1.2 }]}>
+              <Text style={styles.kicker}>{t.discovery.kicker}</Text>
+              <H2>{t.discovery.title}</H2>
+              <Text style={styles.body}>{t.discovery.text}</Text>
+              <View style={{ gap: 8, marginTop: 4 }}>
+                {t.discovery.problems.map((p) => (
+                  <View key={p} style={styles.problemRow}>
+                    <X size={15} color={Colors.textMuted} strokeWidth={2.8} />
+                    <Text style={styles.problemText}>{p}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
+            </View>
+            <View style={[styles.statCard, isDesktop ? { flex: 0.8 } : { marginTop: 22 }]}>
+              <Text style={styles.statValue}>~20 cm</Text>
+              <Text style={styles.statLabel}>{t.discovery.statLabel}</Text>
+              <View style={styles.statBar}>
+                <View style={styles.statBarZone} />
+              </View>
+              <View style={styles.statScale}>
+                <Text style={styles.statScaleText}>10</Text>
+                <Text style={[styles.statScaleText, { color: RED }]}>{lang === 'en' ? '18.5–21.5' : '18,5–21,5'}</Text>
+                <Text style={styles.statScaleText}>30</Text>
+              </View>
+            </View>
           </View>
-        </Section>
+        </View>
 
         {/* Como funciona */}
-        <Section alt>
-          <Kicker text={t.how.kicker} />
-          <Text style={styles.h2}>{t.how.title}</Text>
-          <View style={[styles.stepsRow, !isDesktop && styles.stepsCol]}>
-            {t.how.steps.map((step, i) => {
-              const Icon = STEP_ICONS[i % STEP_ICONS.length];
-              return (
-                <View key={step.title} style={[styles.stepCard, isDesktop && { flex: 1 }]}>
-                  <View style={styles.stepHead}>
-                    <Text style={styles.stepNumber}>{i + 1}</Text>
-                    <Icon size={20} color={Colors.primary} strokeWidth={2.4} />
+        <View style={styles.section} onLayout={(e) => (howY.current = e.nativeEvent.layout.y)}>
+          <View style={styles.inner}>
+            <H2>{t.how.title}</H2>
+            <View style={[styles.stepsRow, !isDesktop && { flexDirection: 'column' }]}>
+              {t.how.steps.map((step, i) => {
+                const Icon = STEP_ICONS[i % STEP_ICONS.length];
+                return (
+                  <View key={step.title} style={[styles.stepCard, isDesktop && { flex: 1 }]}>
+                    <View style={styles.stepHead}>
+                      <Text style={styles.stepNumber}>0{i + 1}</Text>
+                      <Icon size={18} color={RED} strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.cardTitle}>{step.title}</Text>
+                    <Text style={styles.cardText}>{step.text}</Text>
                   </View>
-                  <Text style={styles.cardTitle}>{step.title}</Text>
-                  <Text style={styles.cardText}>{step.text}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={styles.noteRow}>
-            <Clock size={15} color={Colors.textSecondary} />
-            <Text style={styles.noteText}>{t.how.note}</Text>
-          </View>
-        </Section>
-
-        {/* Comparativo */}
-        <Section>
-          <Kicker text={t.compare.kicker} />
-          <Text style={styles.h2}>{t.compare.title}</Text>
-          <View style={styles.table}>
-            <View style={[styles.tableRow, styles.tableHead]}>
-              <Text style={[styles.tableFeature, styles.tableHeadText]} />
-              <Text style={[styles.tableCell, styles.tableHeadText]}>{t.compare.oldLabel}</Text>
-              <Text style={[styles.tableCell, styles.tableHeadText, { color: Colors.primary }]}>{t.compare.newLabel}</Text>
-            </View>
-            {[...t.compare.rows, { feature: t.compare.costFeature, old: t.compare.costOld, modern: costNew }].map((row) => (
-              <View key={row.feature} style={styles.tableRow}>
-                <Text style={styles.tableFeature}>{row.feature}</Text>
-                <View style={styles.tableCellBox}>
-                  <X size={14} color={Colors.textMuted} strokeWidth={2.6} />
-                  <Text style={styles.tableOld}>{row.old}</Text>
-                </View>
-                <View style={styles.tableCellBox}>
-                  <Check size={14} color={Colors.accentGreen} strokeWidth={3} />
-                  <Text style={styles.tableNew}>{row.modern}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </Section>
-
-        {/* Telas do app */}
-        <Section alt>
-          <Kicker text={t.showcase.kicker} />
-          <Text style={styles.h2}>{t.showcase.title}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.showcaseRow}>
-            {t.showcase.items.map((item, i) => (
-              <View key={item.title} style={styles.showcaseItem}>
-                <Image source={showcaseImages[i]} style={styles.phoneImage} resizeMode="contain" />
-                <Text style={styles.showcaseTitle}>{item.title}</Text>
-                <Text style={styles.showcaseText}>{item.text}</Text>
-              </View>
-            ))}
-          </ScrollView>
-        </Section>
-
-        {/* O que recebe + para quem */}
-        <Section>
-          <View style={[isDesktop && styles.twoCol]}>
-            <View style={[isDesktop && { flex: 1 }]}>
-              <Kicker text={t.includes.kicker} />
-              <Text style={styles.h2}>{t.includes.title}</Text>
-              {t.includes.items.map((item) => (
-                <View key={item} style={styles.checkRow}>
-                  <View style={styles.checkBubble}>
-                    <Check size={13} color="#FFFFFF" strokeWidth={3.2} />
-                  </View>
-                  <Text style={styles.checkText}>{item}</Text>
-                </View>
-              ))}
-            </View>
-            <View style={[isDesktop ? { flex: 1 } : { marginTop: 36 }]}>
-              <Kicker text={t.forWho.kicker} />
-              <Text style={styles.h2}>{t.forWho.title}</Text>
-              {t.forWho.items.map((item) => (
-                <View key={item} style={styles.checkRow}>
-                  <View style={[styles.checkBubble, { backgroundColor: Colors.surfaceHighlight }]}>
-                    <ChevronRight size={13} color={Colors.primary} strokeWidth={3.2} />
-                  </View>
-                  <Text style={styles.checkText}>{item}</Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           </View>
-        </Section>
+        </View>
+
+        {/* Telas reais */}
+        <View style={[styles.section, styles.sectionTint]}>
+          <View style={styles.inner}>
+            <H2>{t.showcase.title}</H2>
+            <ShowcaseCarousel items={t.showcase.items} images={showcaseImages} screenWidth={width} />
+          </View>
+        </View>
 
         {/* Depoimentos reais (só aparece quando houver) */}
         {testimonials.length > 0 ? (
-          <Section alt>
-            <Kicker text={t.testimonials.kicker} />
-            <Text style={styles.h2}>{t.testimonials.title}</Text>
-            <View style={styles.grid}>
-              {testimonials.map((item) => (
-                <View key={item.name} style={[styles.card, isDesktop && styles.cardHalf]}>
-                  {typeof item.resultCm === 'number' ? (
-                    <Text style={styles.testimonialGain}>{t.testimonials.gain.replace('{{cm}}', String(item.resultCm))}</Text>
-                  ) : null}
-                  <Text style={styles.cardText}>“{item.text}”</Text>
-                  <Text style={styles.testimonialName}>
-                    {item.name} · <Text style={styles.testimonialDetail}>{item.detail}</Text>
-                  </Text>
-                </View>
-              ))}
+          <View style={styles.section}>
+            <View style={styles.inner}>
+              <H2>{t.testimonials.title}</H2>
+              <View style={styles.grid}>
+                {testimonials.map((item) => (
+                  <View key={item.name} style={[styles.featureCard, isDesktop && styles.featureCardHalf]}>
+                    {typeof item.resultCm === 'number' ? (
+                      <Text style={styles.testimonialGain}>{t.testimonials.gain.replace('{{cm}}', String(item.resultCm))}</Text>
+                    ) : null}
+                    <Text style={styles.cardText}>“{item.text}”</Text>
+                    <Text style={styles.testimonialName}>
+                      {item.name} · <Text style={{ color: Colors.textMuted, fontWeight: '500' }}>{item.detail}</Text>
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
-          </Section>
+          </View>
         ) : null}
 
         {/* Planos */}
-        <Section alt={testimonials.length === 0} onLayoutY={(y) => (pricingY.current = y)}>
-          <View style={{ alignItems: 'center' }}>
-            <Kicker text={t.pricing.kicker} />
-          </View>
-          <Text style={[styles.h2, { textAlign: 'center' }]}>{t.pricing.title}</Text>
-          <Text style={[styles.body, { textAlign: 'center' }]}>{t.pricing.subtitle}</Text>
-          <View style={[styles.plans, isDesktop && styles.plansDesktop]}>
-            {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCard)}
-          </View>
-          <View style={styles.pricingCtaWrap}>
-            <CtaButton label={t.pricing.cta} onPress={startCheckout} full />
-            <Text style={styles.renews}>{t.pricing.renews}</Text>
-            <View style={styles.secureRow}>
-              <Lock size={13} color={Colors.textSecondary} />
-              <Text style={styles.secureText}>{t.pricing.secure}</Text>
+        <View style={styles.section} onLayout={(e) => (pricingY.current = e.nativeEvent.layout.y)}>
+          <View style={styles.inner}>
+            <H2 center>{t.pricing.title}</H2>
+            <Text style={[styles.body, { textAlign: 'center' }]}>{t.pricing.subtitle}</Text>
+            <View style={[styles.plans, isDesktop && { flexDirection: 'row', alignItems: 'stretch' }]}>
+              {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCard)}
             </View>
-            <View style={styles.brandsRow}>
-              {['VISA', 'Mastercard', 'Apple Pay', 'Google Pay'].map((b) => (
-                <Text key={b} style={styles.brand}>
-                  {b}
-                </Text>
-              ))}
+            <View style={styles.pricingCtaWrap}>
+              <PrimaryButton label={t.pricing.cta} onPress={startCheckout} full />
+              <Text style={styles.renews}>{t.pricing.renews}</Text>
+              <View style={styles.secureRow}>
+                <Lock size={13} color={Colors.textSecondary} />
+                <Text style={styles.secureText}>{t.pricing.secure}</Text>
+              </View>
             </View>
-          </View>
-          <View style={styles.guarantee}>
-            <ShieldCheck size={34} color={Colors.accentGreen} strokeWidth={2} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.guaranteeTitle}>{t.guarantee.title}</Text>
-              <Text style={styles.cardText}>{t.guarantee.text}</Text>
+            <View style={styles.guarantee}>
+              <ShieldCheck size={32} color={Colors.accentGreen} strokeWidth={2} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.guaranteeTitle}>{t.guarantee.title}</Text>
+                <Text style={styles.cardText}>{t.guarantee.text}</Text>
+              </View>
             </View>
           </View>
-        </Section>
+        </View>
 
-        {/* FAQ */}
-        <Section>
-          <Kicker text={t.faq.kicker} />
-          <Text style={styles.h2}>{t.faq.title}</Text>
-          {t.faq.items.map((item, i) => {
-            const open = openFaq === i;
-            return (
-              <TouchableOpacity key={item.q} activeOpacity={0.85} onPress={() => setOpenFaq(open ? null : i)} style={styles.faqItem}>
-                <View style={styles.faqHead}>
-                  <Text style={styles.faqQ}>{item.q}</Text>
-                  <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-                    <ChevronDown size={18} color={Colors.textSecondary} />
-                  </View>
-                </View>
-                {open ? <Text style={styles.faqA}>{item.a}</Text> : null}
-              </TouchableOpacity>
-            );
-          })}
-        </Section>
+        {/* Dúvidas */}
+        <View style={[styles.section, styles.sectionTint]}>
+          <View style={[styles.inner, { maxWidth: 760 }]}>
+            <H2>{t.faq.title}</H2>
+            <View style={styles.faqList}>
+              {t.faq.items.map((item, i) => {
+                const open = openFaq === i;
+                return (
+                  <TouchableOpacity key={item.q} activeOpacity={0.85} onPress={() => setOpenFaq(open ? null : i)} style={styles.faqItem}>
+                    <View style={styles.faqHead}>
+                      <Text style={styles.faqQ}>{item.q}</Text>
+                      <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+                        <ChevronDown size={18} color={Colors.textSecondary} />
+                      </View>
+                    </View>
+                    {open ? <Text style={styles.faqA}>{item.a}</Text> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
 
-        {/* CTA final */}
-        <View style={styles.finalWrap}>
-          <View style={[styles.sectionInner, { alignItems: 'center' }]}>
-            <Text style={[styles.h2, { textAlign: 'center' }]}>{t.final.title}</Text>
-            <Text style={[styles.body, { textAlign: 'center', maxWidth: 560 }]}>{t.final.subtitle}</Text>
-            <CtaButton label={t.final.cta} onPress={scrollToPricing} />
+        {/* Faixa final */}
+        <View style={{ backgroundColor: '#0F0F11' }}>
+          <Wave color={RED} />
+        </View>
+        <View style={styles.finalBand}>
+          <View style={[styles.inner, { alignItems: isDesktop ? 'flex-start' : 'stretch' }]}>
+            <Text style={[styles.finalTitle, { fontSize: isDesktop ? 46 : 32, lineHeight: isDesktop ? 52 : 37 }]}>
+              {t.final.title.toUpperCase()}
+            </Text>
+            <Text style={styles.finalSubtitle}>{t.final.subtitle}</Text>
+            <TouchableOpacity activeOpacity={0.9} onPress={scrollToPricing} style={[styles.btnWhite, !isDesktop && styles.btnFull]}>
+              <Text style={styles.btnWhiteText}>{t.final.cta}</Text>
+              <ChevronRight size={18} color={RED} strokeWidth={2.8} />
+            </TouchableOpacity>
           </View>
         </View>
 
         {/* Rodapé */}
         <View style={styles.footer}>
-          <View style={styles.footerLinks}>
-            <Text style={styles.footerLink} onPress={() => openLink(legalHref('terms'))}>
-              {t.footer.terms}
-            </Text>
-            <Text style={styles.footerDot}>•</Text>
-            <Text style={styles.footerLink} onPress={() => openLink(legalHref('privacy'))}>
-              {t.footer.privacy}
-            </Text>
-            <Text style={styles.footerDot}>•</Text>
-            <Text style={styles.footerLink} onPress={() => openLink(legalHref('refund'))}>
-              {t.footer.refund}
+          <View style={[styles.inner, isDesktop && { flexDirection: 'row', gap: 60 }]}>
+            <View style={[{ gap: 10 }, isDesktop && { flex: 1.4 }]}>
+              <VertiCamLogo size="small" />
+              <Text style={styles.footerTagline}>{t.footer.tagline}</Text>
+            </View>
+            <View style={[styles.footerCol, isDesktop && { flex: 1, marginTop: 0 }]}>
+              <Text style={styles.footerHead}>{t.footer.product}</Text>
+              <Text style={styles.footerLink} onPress={() => scrollTo(howY.current)}>
+                {t.nav.how}
+              </Text>
+              <Text style={styles.footerLink} onPress={scrollToPricing}>
+                {t.nav.plans}
+              </Text>
+              <Text style={styles.footerLink} onPress={() => openLink('/?login=true')}>
+                {t.nav.login}
+              </Text>
+            </View>
+            <View style={[styles.footerCol, isDesktop && { flex: 1, marginTop: 0 }]}>
+              <Text style={styles.footerHead}>{t.footer.legal}</Text>
+              <Text style={styles.footerLink} onPress={() => openLink('/terms')}>
+                {t.footer.terms}
+              </Text>
+              <Text style={styles.footerLink} onPress={() => openLink('/privacy')}>
+                {t.footer.privacy}
+              </Text>
+              <Text style={styles.footerLink} onPress={() => openLink('/refund')}>
+                {t.footer.refund}
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.inner, styles.footerBottom]}>
+            <Text style={styles.footerRights}>
+              © {new Date().getFullYear()} VertiCam · {t.footer.rights}
             </Text>
           </View>
-          <Text style={styles.footerRights}>
-            © {new Date().getFullYear()} VertiCam. {t.footer.rights}
-          </Text>
         </View>
       </ScrollView>
 
-      {/* CTA fixo no celular */}
+      {/* Botão fixo no celular */}
       {showSticky ? (
         <View style={styles.sticky}>
           <View style={{ flex: 1 }}>
@@ -518,170 +972,345 @@ export const LandingScreen: React.FC = () => {
   );
 };
 
+const solidShadow = (color: string) => ({
+  shadowColor: color,
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 1,
+  shadowRadius: 0,
+});
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.background },
-  nav: { borderBottomWidth: 1, borderBottomColor: Colors.cardBorder },
+  inner: { maxWidth: 1080, width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 14 },
+
+  nav: {
+    zIndex: 20,
+    backgroundColor: 'rgba(10,10,11,0.92)',
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.cardBorder,
+    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(10px)' } as any) : null),
+  },
   navInner: {
-    maxWidth: 1120,
+    maxWidth: 1080,
     width: '100%',
     alignSelf: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  navRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  langRow: { flexDirection: 'row', gap: 4 },
-  langChip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
-  langChipOn: { backgroundColor: Colors.surfaceHighlight },
-  langText: { color: Colors.textMuted, fontSize: 12, fontWeight: '700' },
-  langTextOn: { color: Colors.textPrimary },
-  loginBtn: { borderWidth: 1, borderColor: Colors.cardBorder, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
-  loginText: { color: Colors.textPrimary, fontSize: 13, fontWeight: '700' },
+  navRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  navLink: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  globeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  globeBtnOn: { backgroundColor: Colors.surfaceHighlight },
+  langMenu: {
+    position: 'absolute',
+    top: 44,
+    right: 0,
+    width: 160,
+    backgroundColor: '#17171A',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    padding: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  langItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8 },
+  langItemOn: { backgroundColor: Colors.surfaceHighlight },
+  langItemText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  langCheck: { width: 7, height: 7, borderRadius: 4, backgroundColor: RED },
+  loginBtn: { backgroundColor: RED, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, ...solidShadow(RED_DARK) },
+  loginText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
 
-  hero: { paddingTop: 28, paddingBottom: 44 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 48 },
-  heroText: { gap: 16 },
-  heroBadge: {
+  hero: { paddingTop: 44, paddingBottom: 56, overflow: 'hidden', backgroundColor: '#100B0C' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 40 },
+  heroText: { gap: 18 },
+  heroTitle: { color: Colors.textPrimary, fontFamily: HEADLINE_FONT, fontWeight: '900', letterSpacing: -0.5 },
+  highlight: {
+    backgroundColor: RED,
+    color: '#FFFFFF',
+    ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : null),
+  },
+  heroSubtitle: { color: Colors.textSecondary, fontSize: 17, lineHeight: 26, maxWidth: 520, fontFamily: Fonts.body },
+  heroButtons: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  heroMicro: { color: Colors.textMuted, fontSize: 12.5, lineHeight: 18 },
+  phoneWrap: { alignItems: 'center', marginTop: 36 },
+
+  btnPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: RED,
+    borderRadius: 12,
+    height: 54,
+    paddingHorizontal: 24,
+    ...solidShadow(RED_DARK),
+  },
+  btnPrimaryText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', fontFamily: Fonts.display },
+  btnSecondary: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1A1A1D',
+    borderRadius: 12,
+    height: 54,
+    paddingHorizontal: 24,
+    borderWidth: 1,
+    borderColor: '#2E2E33',
+    ...solidShadow('#000000'),
+  },
+  btnSecondaryText: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700', fontFamily: Fonts.display },
+  btnFull: { alignSelf: 'stretch' },
+  btnWhite: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    height: 54,
+    paddingHorizontal: 26,
+    marginTop: 6,
+    ...solidShadow('rgba(0,0,0,0.35)'),
+  },
+  btnWhiteText: { color: RED, fontSize: 16, fontWeight: '800', fontFamily: Fonts.display },
+
+  // Celular
+  phone: {
+    backgroundColor: '#0C0C0E',
+    borderRadius: 40,
+    borderWidth: 6,
+    borderColor: '#2A2A2E',
+    overflow: 'hidden',
+    shadowColor: RED,
+    shadowOpacity: 0.25,
+    shadowRadius: 40,
+    shadowOffset: { width: 0, height: 10 },
+  },
+  phoneNotch: { position: 'absolute', top: 10, alignSelf: 'center', width: 90, height: 24, borderRadius: 14, backgroundColor: '#000' },
+  phoneStatus: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 14 },
+  phoneTime: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  phoneDots: { color: Colors.textPrimary, fontSize: 8, marginTop: 2 },
+  phoneBody: { paddingHorizontal: 10, paddingTop: 18, gap: 8 },
+  viewfinder: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#1B1416',
+    borderWidth: 1,
+    borderColor: '#2A2023',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  vfTop: { position: 'absolute', top: 8, left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  recRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: RED },
+  recText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800', fontFamily: Fonts.mono },
+  vfTag: { color: 'rgba(255,255,255,0.6)', fontSize: 9, fontFamily: Fonts.mono },
+  flightBadge: {
+    position: 'absolute',
+    top: 30,
+    right: 10,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignItems: 'flex-end',
+  },
+  flightLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 8.5, fontFamily: Fonts.mono },
+  flightValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
+  vfShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.08)' },
+  freezeOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 6,
+    alignItems: 'center',
+    gap: 5,
+  },
+  freezeFloorLine: {
+    width: '88%',
+    borderTopWidth: 2,
+    borderStyle: 'dashed',
+  },
+  freezeMarkPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    shadowColor: '#000',
+    shadowOpacity: 0.45,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  freezeMarkText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    fontFamily: Fonts.mono,
+    letterSpacing: 0.5,
+  },
+  eventCardsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  eventCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: '#141417',
+    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    gap: 1,
+  },
+  vfBottom: { position: 'absolute', bottom: 6, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
+  eventTag: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  eventLabel: { color: 'rgba(255,255,255,0.55)', fontSize: 8.5, fontWeight: '800', fontFamily: Fonts.mono },
+  eventValue: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', fontFamily: Fonts.mono },
+  calcText: { color: Colors.textSecondary, fontSize: 15, fontWeight: '700', marginTop: 14, marginBottom: 12, fontFamily: Fonts.mono },
+  resultRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 8 },
+  phoneGreeting: { color: Colors.textMuted, fontSize: 12, paddingHorizontal: 4 },
+  phoneName: { color: Colors.textPrimary, fontSize: 19, fontWeight: '800', paddingHorizontal: 4, marginTop: -8 },
+  phoneCard: { backgroundColor: Colors.cardBackground, borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder, padding: 14, gap: 4 },
+  phoneCardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  phoneKicker: { color: RED, fontSize: 10, fontWeight: '800', letterSpacing: 1, fontFamily: Fonts.mono },
+  phoneSet: { color: Colors.textMuted, fontSize: 10.5, fontFamily: Fonts.mono },
+  phoneNumberRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 },
+  phoneNumber: { color: Colors.textPrimary, fontSize: 40, fontWeight: '800', fontFamily: Fonts.mono, letterSpacing: -1 },
+  phoneUnit: { color: Colors.textSecondary, fontSize: 16, fontFamily: Fonts.mono },
+  phoneLabel: { color: Colors.textMuted, fontSize: 11, marginTop: -4 },
+  zoneTrack: { height: 10, borderRadius: 5, backgroundColor: '#242428', marginTop: 12 },
+  zoneBand: { position: 'absolute', top: 0, bottom: 0, backgroundColor: 'rgba(16,185,129,0.45)', borderRadius: 5 },
+  zoneMarker: { position: 'absolute', top: -4, width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: '#0C0C0E' },
+  zoneCaption: { color: Colors.textMuted, fontSize: 10, marginTop: 6, fontFamily: Fonts.mono },
+  statusPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderColor: 'rgba(230,30,42,0.45)',
-    backgroundColor: Colors.primarySubtle,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 8,
   },
-  heroBadgeText: { color: Colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1, fontFamily: Fonts.mono },
-  heroTitle: { color: Colors.textPrimary, fontSize: 32, lineHeight: 38, fontWeight: '800', fontFamily: Fonts.display },
-  heroTitleDesktop: { fontSize: 50, lineHeight: 56 },
-  heroSubtitle: { color: Colors.textSecondary, fontSize: 16, lineHeight: 24, fontFamily: Fonts.body },
-  heroMicro: { color: Colors.textMuted, fontSize: 12.5, fontFamily: Fonts.body },
-  heroImageWrap: { marginTop: 28, gap: 6 },
-  heroImage: { alignSelf: 'center', borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder, overflow: 'hidden' },
-  proofBadges: { position: 'absolute', top: '5.5%', left: 0, right: 0, height: '11%', flexDirection: 'row', alignItems: 'center' },
-  proofHalf: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' },
-  proofPill: {
-    minWidth: '50%',
-    height: '100%',
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: '#0A0A0B',
-    borderWidth: 1.5,
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontSize: 11.5, fontWeight: '800' },
+  phoneNext: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#17171A',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  proofPillText: { fontFamily: Fonts.display, fontSize: 15, fontWeight: '800', color: '#FFFFFF', letterSpacing: 1.1 },
-  imageCaption: { color: Colors.textMuted, fontSize: 11, textAlign: 'right' },
+  phoneNextLabel: { color: Colors.textMuted, fontSize: 11 },
+  phoneNextValue: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800', fontFamily: Fonts.mono },
+  deltaPill: { backgroundColor: 'rgba(230,30,42,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  deltaText: { color: '#FF6B73', fontSize: 12, fontWeight: '800', fontFamily: Fonts.mono },
+  phoneMiniRow: { flexDirection: 'row', gap: 8 },
+  phoneMini: { flex: 1, backgroundColor: Colors.cardBackground, borderRadius: 14, borderWidth: 1, borderColor: Colors.cardBorder, padding: 10 },
+  phoneMiniLabel: { color: Colors.textMuted, fontSize: 10.5 },
+  phoneMiniValue: { color: Colors.textPrimary, fontSize: 14, fontWeight: '800', marginTop: 2 },
 
-  section: { paddingVertical: 52 },
-  sectionAlt: { backgroundColor: '#0F0F11', borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.cardBorder },
-  sectionInner: { maxWidth: 1080, width: '100%', alignSelf: 'center', paddingHorizontal: 18, gap: 14 },
-  kickerPill: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start' },
-  kickerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.primary },
-  kickerText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '800', letterSpacing: 2, fontFamily: Fonts.mono },
-  h2: { color: Colors.textPrimary, fontSize: 27, lineHeight: 33, fontWeight: '800', fontFamily: Fonts.display },
-  body: { color: Colors.textSecondary, fontSize: 16, lineHeight: 25, fontFamily: Fonts.body },
-  bodyStrong: { color: Colors.textPrimary, fontWeight: '600' },
+  // Seções
+  section: { paddingVertical: 64 },
+  sectionTint: { backgroundColor: '#0F0F11' },
+  h2: { color: Colors.textPrimary, fontSize: 30, lineHeight: 35, fontFamily: HEADLINE_FONT, fontWeight: '900', letterSpacing: -0.3 },
+  body: { color: Colors.textSecondary, fontSize: 16.5, lineHeight: 26, fontFamily: Fonts.body },
+  kicker: { color: RED, fontSize: 12, fontWeight: '800', letterSpacing: 2, fontFamily: Fonts.mono },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 },
-  card: {
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 10 },
+  featureCard: {
     width: '100%',
     backgroundColor: Colors.cardBackground,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
-    padding: 18,
+    padding: 20,
     gap: 8,
+    ...solidShadow('#000000'),
   },
-  cardHalf: { width: '48.8%' },
-  iconBubbleRed: {
-    width: 38,
-    height: 38,
+  featureCardHalf: { width: '48.9%' },
+  iconBox: {
+    width: 40,
+    height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.primarySubtle,
+    borderWidth: 1,
+    borderColor: 'rgba(230,30,42,0.4)',
+    backgroundColor: 'rgba(230,30,42,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
   },
   cardTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800', fontFamily: Fonts.display },
   cardText: { color: Colors.textSecondary, fontSize: 15, lineHeight: 22, fontFamily: Fonts.body },
 
-  statsRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  statsCol: { flexDirection: 'column' },
-  statBox: {
-    flex: 1,
-    borderRadius: 16,
+  twoCol: { flexDirection: 'row', alignItems: 'center', gap: 48 },
+  problemRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  problemText: { color: Colors.textMuted, fontSize: 15, textDecorationLine: 'line-through' },
+  statCard: {
+    backgroundColor: Colors.cardBackground,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(230,30,42,0.35)',
-    backgroundColor: 'rgba(230,30,42,0.06)',
-    padding: 18,
-    gap: 4,
+    padding: 24,
+    gap: 6,
   },
-  statValue: { color: Colors.primary, fontSize: 28, fontWeight: '800', fontFamily: Fonts.mono },
-  statLabel: { color: Colors.textSecondary, fontSize: 14, lineHeight: 20 },
+  statValue: { color: RED, fontSize: 56, lineHeight: 62, fontFamily: HEADLINE_FONT, fontWeight: '900' },
+  statLabel: { color: Colors.textSecondary, fontSize: 15 },
+  statBar: { height: 10, borderRadius: 5, backgroundColor: '#242428', marginTop: 14 },
+  statBarZone: { position: 'absolute', left: '42.5%', width: '15%', top: 0, bottom: 0, borderRadius: 5, backgroundColor: RED },
+  statScale: { flexDirection: 'row', justifyContent: 'space-between' },
+  statScaleText: { color: Colors.textMuted, fontSize: 11, fontFamily: Fonts.mono },
 
-  stepsRow: { flexDirection: 'row', gap: 12, marginTop: 6 },
-  stepsCol: { flexDirection: 'column' },
-  stepCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 16,
+  stepsRow: { flexDirection: 'row', gap: 14, marginTop: 10 },
+  stepCard: { backgroundColor: Colors.cardBackground, borderRadius: 16, borderWidth: 1, borderColor: Colors.cardBorder, padding: 20, gap: 6 },
+  stepHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  stepNumber: { color: Colors.textMuted, fontSize: 22, fontWeight: '800', fontFamily: Fonts.mono },
+
+  carouselControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 14 },
+  carouselArrow: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     borderColor: Colors.cardBorder,
-    padding: 18,
-    gap: 8,
-  },
-  stepHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  stepNumber: { color: Colors.textMuted, fontSize: 30, fontWeight: '800', fontFamily: Fonts.mono },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  noteText: { color: Colors.textSecondary, fontSize: 14, flex: 1 },
-
-  table: { borderRadius: 16, borderWidth: 1, borderColor: Colors.cardBorder, overflow: 'hidden', marginTop: 6 },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: Colors.cardBorder,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    gap: 8,
     backgroundColor: Colors.cardBackground,
-  },
-  tableHead: { borderTopWidth: 0, backgroundColor: Colors.surfaceDark },
-  tableHeadText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '800', letterSpacing: 1, fontFamily: Fonts.mono },
-  tableFeature: { width: '28%', color: Colors.textPrimary, fontSize: 13.5, fontWeight: '700' },
-  tableCell: { flex: 1 },
-  tableCellBox: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  tableOld: { flex: 1, color: Colors.textMuted, fontSize: 13.5, lineHeight: 19 },
-  tableNew: { flex: 1, color: Colors.textPrimary, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
-
-  showcaseRow: { gap: 16, paddingVertical: 8, paddingRight: 18 },
-  showcaseItem: { width: 210, gap: 6 },
-  phoneImage: { width: 210, height: 420 },
-  showcaseTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', marginTop: 4 },
-  showcaseText: { color: Colors.textSecondary, fontSize: 13.5, lineHeight: 19 },
-
-  twoCol: { flexDirection: 'row', gap: 48 },
-  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 10 },
-  checkBubble: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 1,
   },
-  checkText: { flex: 1, color: Colors.textPrimary, fontSize: 15.5, lineHeight: 23 },
+  carouselDots: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  carouselDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#3A3A40' },
+  carouselDotOn: { width: 22, backgroundColor: RED },
+  showcaseTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', marginTop: 6 },
+  showcaseText: { color: Colors.textSecondary, fontSize: 13.5, lineHeight: 19 },
 
   testimonialGain: { color: Colors.accentGreen, fontSize: 13, fontWeight: '800', fontFamily: Fonts.mono },
   testimonialName: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  testimonialDetail: { color: Colors.textMuted, fontWeight: '500' },
 
-  plans: { gap: 12, marginTop: 12 },
-  plansDesktop: { flexDirection: 'row', alignItems: 'stretch' },
+  // Planos
+  plans: { gap: 14, marginTop: 14 },
   planCard: {
     backgroundColor: Colors.cardBackground,
     borderRadius: 16,
@@ -691,59 +1320,31 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     gap: 8,
   },
-  planCardDesktop: { flex: 1 },
-  planCardSelected: { borderColor: Colors.primary, backgroundColor: 'rgba(230,30,42,0.07)' },
-  popularBadge: {
-    position: 'absolute',
-    top: -11,
-    right: 16,
-    backgroundColor: Colors.primary,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
+  planCardSelected: { borderColor: RED, backgroundColor: 'rgba(230,30,42,0.07)' },
+  popularBadge: { position: 'absolute', top: -11, right: 16, backgroundColor: RED, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   popularText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Colors.textMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOn: { borderColor: Colors.primary },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.primary },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Colors.textMuted, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: RED },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: RED },
   planName: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800', fontFamily: Fonts.display },
   saveBadge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: Colors.primarySubtle },
   saveBadgeGreen: { backgroundColor: 'rgba(16,185,129,0.14)' },
-  saveText: { color: Colors.primary, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 },
+  saveText: { color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 },
   planPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
   planPerDay: { color: Colors.textPrimary, fontSize: 30, fontWeight: '800', fontFamily: Fonts.mono },
   planPerDayLabel: { color: Colors.textSecondary, fontSize: 14 },
   planBilled: { color: Colors.textMuted, fontSize: 13 },
-  pricingCtaWrap: { maxWidth: 460, width: '100%', alignSelf: 'center', gap: 10, marginTop: 18, alignItems: 'center' },
+  pricingCtaWrap: { maxWidth: 460, width: '100%', alignSelf: 'center', gap: 10, marginTop: 20, alignItems: 'center' },
   renews: { color: Colors.textMuted, fontSize: 12.5, textAlign: 'center', lineHeight: 18 },
   secureRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   secureText: { color: Colors.textSecondary, fontSize: 12.5 },
-  brandsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
-  brand: {
-    color: Colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
   guarantee: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
-    marginTop: 22,
-    maxWidth: 640,
+    marginTop: 16,
+    maxWidth: 560,
     width: '100%',
     alignSelf: 'center',
     borderRadius: 16,
@@ -752,48 +1353,32 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(16,185,129,0.06)',
     padding: 18,
   },
-  guaranteeTitle: { color: Colors.textPrimary, fontSize: 17, fontWeight: '800', marginBottom: 4 },
+  guaranteeTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '800', marginBottom: 2 },
 
-  cta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primary,
+  // Dúvidas
+  faqList: { marginTop: 8, gap: 10 },
+  faqItem: {
+    backgroundColor: Colors.cardBackground,
     borderRadius: 14,
-    height: 58,
-    paddingHorizontal: 26,
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
-  ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', letterSpacing: 0.5, fontFamily: Fonts.display },
-  ctaArrow: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  faqItem: { borderBottomWidth: 1, borderBottomColor: Colors.cardBorder, paddingVertical: 16 },
   faqHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  faqQ: { flex: 1, color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  faqQ: { flex: 1, color: Colors.textPrimary, fontSize: 15.5, fontWeight: '700' },
   faqA: { color: Colors.textSecondary, fontSize: 15, lineHeight: 23, marginTop: 10 },
 
-  finalWrap: {
-    paddingVertical: 56,
-    backgroundColor: '#120A0B',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(230,30,42,0.25)',
-  },
-  footer: { paddingVertical: 28, paddingBottom: 100, alignItems: 'center', gap: 8, paddingHorizontal: 18 },
-  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  footerLink: { color: Colors.textSecondary, fontSize: 12.5, textDecorationLine: 'underline' },
-  footerDot: { color: Colors.textMuted, fontSize: 12.5 },
+  // Final + rodapé
+  finalBand: { backgroundColor: RED, paddingTop: 30, paddingBottom: 60 },
+  finalTitle: { color: '#FFFFFF', fontFamily: HEADLINE_FONT, fontWeight: '900' },
+  finalSubtitle: { color: 'rgba(255,255,255,0.88)', fontSize: 16.5, lineHeight: 25, maxWidth: 560 },
+  footer: { backgroundColor: '#050506', paddingTop: 44, paddingBottom: 110 },
+  footerTagline: { color: Colors.textMuted, fontSize: 14, lineHeight: 21, maxWidth: 340 },
+  footerCol: { gap: 10, marginTop: 26 },
+  footerHead: { color: Colors.textPrimary, fontSize: 14, fontWeight: '800', marginBottom: 2 },
+  footerLink: { color: Colors.textSecondary, fontSize: 14 },
+  footerBottom: { borderTopWidth: 1, borderTopColor: '#1C1C1F', paddingTop: 18, marginTop: 30 },
   footerRights: { color: Colors.textMuted, fontSize: 12 },
 
   sticky: {
@@ -814,6 +1399,6 @@ const styles = StyleSheet.create({
   stickyPrice: { color: Colors.textPrimary, fontSize: 18, fontWeight: '800', fontFamily: Fonts.mono },
   stickyPriceLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '500' },
   stickySub: { color: Colors.textMuted, fontSize: 11.5 },
-  stickyBtn: { backgroundColor: Colors.primary, borderRadius: 12, paddingHorizontal: 20, height: 48, justifyContent: 'center' },
-  stickyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800', letterSpacing: 0.5 },
+  stickyBtn: { backgroundColor: RED, borderRadius: 12, paddingHorizontal: 20, height: 48, justifyContent: 'center', ...solidShadow(RED_DARK) },
+  stickyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 });
