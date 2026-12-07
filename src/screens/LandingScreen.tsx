@@ -117,7 +117,6 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
 
   useEffect(() => {
     let alive = true;
-    let frame = 0;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, fn: () => void) => timers.push(setTimeout(() => alive && fn(), ms));
 
@@ -154,20 +153,22 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
     };
 
     let finished = false;
-    const loop = () => {
-      if (!alive) return;
+    // Relógio fixo de 40 ms (mais estável que requestAnimationFrame em aba pesada ou economia de bateria)
+    const ticker = setInterval(() => {
+      if (!alive || finished) return;
       const tSec = now();
       if (tSec < CLIP_TAKEOFF) {
         setPhase('ready');
       } else if (tSec < CLIP_LANDING) {
         setPhase('flight');
-        setFlightMs(((tSec - CLIP_TAKEOFF) / (CLIP_LANDING - CLIP_TAKEOFF)) * realFlight * 1000);
-      } else if (!finished) {
+        setFlightMs(Math.round(((tSec - CLIP_TAKEOFF) / (CLIP_LANDING - CLIP_TAKEOFF)) * realFlight * 1000));
+      } else {
         setPhase('landed');
-        setFlightMs(realFlight * 1000);
+        setFlightMs(Math.round(realFlight * 1000));
       }
-      if (tSec >= CLIP_END && !finished) {
+      if (tSec >= CLIP_END) {
         finished = true;
+        clearInterval(ticker);
         try {
           video?.pause();
         } catch {}
@@ -175,12 +176,12 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
         at(850, () => {
           setPhase('result');
           const start = Date.now();
-          const tick = () => {
+          const countUp = setInterval(() => {
             const p = Math.min(1, (Date.now() - start) / 600);
-            setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
-            if (p < 1 && alive) frame = requestAnimationFrame(tick);
-          };
-          frame = requestAnimationFrame(tick);
+            if (alive) setShownCm(state.cm * (1 - Math.pow(1 - p, 3)));
+            if (p >= 1) clearInterval(countUp);
+          }, 30);
+          timers.push(countUp as any);
           Animated.timing(marker, {
             toValue: (state.cm - ZONE_MIN) / (ZONE_MAX - ZONE_MIN),
             duration: 600,
@@ -189,16 +190,16 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
           }).start();
         });
         at(850 + 2800, () => setIdx((i) => (i + 1) % PHONE_STATES.length));
-        return;
       }
-      frame = requestAnimationFrame(loop);
-    };
-    frame = requestAnimationFrame(loop);
+    }, 40);
 
     return () => {
       alive = false;
-      timers.forEach(clearTimeout);
-      cancelAnimationFrame(frame);
+      clearInterval(ticker);
+      timers.forEach((id) => {
+        clearTimeout(id);
+        clearInterval(id as any);
+      });
     };
   }, [idx]);
 
