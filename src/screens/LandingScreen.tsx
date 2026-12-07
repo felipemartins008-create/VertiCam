@@ -402,7 +402,7 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
             <Text style={styles.calcText}>{t.calculating}</Text>
           ) : (
             <View style={styles.phoneNumberRow}>
-              <Text style={styles.phoneNumber}>{showResult ? fmt(shownCm, lang) : '––,–'}</Text>
+              <Text style={styles.phoneNumber}>{showResult ? fmt(shownCm, lang) : lang === 'en' ? '––.–' : '––,–'}</Text>
               <Text style={styles.phoneUnit}>cm</Text>
             </View>
           )}
@@ -572,7 +572,7 @@ export const LandingScreen: React.FC = () => {
   const lang = toLandingLanguage(language);
   const t = getLandingCopy(lang);
   const pricing = getPricingForRegion(language, countryCode);
-  const showcaseImages = getShowcasePhoneImages(lang === 'pt' ? 'pt' : 'it');
+  const showcaseImages = getShowcasePhoneImages(lang);
   const testimonials = TESTIMONIALS[lang];
 
   const { width } = useWindowDimensions();

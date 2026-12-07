@@ -249,7 +249,7 @@ const it: LandingCopy = {
     title: 'Esiste un carico esatto che massimizza la tua potenza.',
     text: 'La scienza dello sport dimostra che lo squat jump con carico esprime la massima potenza quando salti intorno ai 20 cm. Ma quel carico cambia ogni giorno in base alla fatica: per questo VertiCam misura ogni singolo salto.',
     statLabel: 'altezza ideale con carico nella zona ottimale',
-    problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Salto che nessuno misura'],
+    problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Nessuno misura i tuoi salti'],
   },
   how: {
     title: 'Tre passi, solo con il telefono.',
@@ -266,13 +266,13 @@ const it: LandingCopy = {
       { title: 'Dashboard', text: 'Progressi e routine della settimana.' },
       { title: 'Valutazioni', text: 'CMJ, SJ e rivalutazione mensile.' },
       { title: 'Attivazione', text: 'Riscaldamento guidato prima delle serie.' },
-      { title: 'Attrezzatura', text: 'Bilanciere, manubri o zaino a casa.' },
+      { title: 'Attrezzatura', text: 'Bilanciere, manubri o zaino zavorrato a casa.' },
     ],
   },
   testimonials: { title: 'Chi si allena già con VertiCam.', gain: '+{{cm}} cm misurati nell’app' },
   pricing: {
     title: 'Scegli il tuo piano.',
-    subtitle: 'Accesso completo in tutti i piani.',
+    subtitle: 'Accesso completo con tutti i piani.',
     popular: 'IL PIÙ SCELTO',
     plan1: 'Mensile',
     plan3: 'Trimestrale',
@@ -298,13 +298,13 @@ const it: LandingCopy = {
       { q: 'Mi serve attrezzatura?', a: 'Solo il telefono per registrare e un po’ di peso: bilanciere, manubri o anche uno zaino zavorrato. L’app ti indica il carico giusto per quello che hai.' },
       { q: 'Funziona per i principianti?', a: 'Sì. Ogni atleta parte dalla propria calibrazione iniziale, anche chi si allena già da anni.' },
       { q: 'Come fa il telefono a misurare il salto?', a: 'Registri in slow-motion con tutto il corpo inquadrato. L’IA rileva stacco e atterraggio e calcola l’altezza dal tempo di volo.' },
-      { q: 'Devo scaricare un’app?', a: 'No. Funziona direttamente dal browser su iPhone e Android, e puoi aggiungerlo alla schermata Home come un’app.' },
+      { q: 'Devo scaricare un’app?', a: 'No. Funziona direttamente dal browser su iPhone e Android, e puoi aggiungere VertiCam alla schermata Home come un’app.' },
       { q: 'Come funziona l’abbonamento?', a: 'Scegli il piano mensile, trimestrale o semestrale. Il rinnovo è automatico e puoi disdire quando vuoi, direttamente dal tuo account. Nei primi 7 giorni, se non ti convince, ti rimborsiamo il 100%.' },
     ],
   },
   final: {
     title: 'Porta la tua elevazione al livello successivo.',
-    subtitle: 'Misura, allenati con il carico giusto e guarda crescere la tua elevazione, centimetro dopo centimetro.',
+    subtitle: 'Misura, allenati con il carico giusto e vedi salire il tuo salto, centimetro dopo centimetro.',
     cta: 'Vedi i piani',
   },
   footer: {
@@ -328,7 +328,7 @@ const en: LandingCopy = {
     subtitle: 'The app measures every jump with your phone camera and adjusts your load set by set, so you always train in your peak power zone.',
     cta: 'See plans',
     secondary: 'How it works',
-    micro: 'Monthly, quarterly or 6-month plans • Cancel anytime • 7-day guarantee',
+    micro: 'Monthly, quarterly, or 6-month plans • Cancel anytime • 7-day guarantee',
   },
   phone: {
     greeting: 'Good session,',
@@ -362,15 +362,15 @@ const en: LandingCopy = {
     kicker: 'THE DISCOVERY',
     title: 'There’s one exact load that maximizes your power.',
     text: 'Sports science shows loaded jumps build the most power around a 20 cm jump height. That optimal load shifts daily with fatigue — which is why VertiCam measures every single jump.',
-    statLabel: 'loaded jump in the peak power zone',
-    problems: ['The same program for everyone', 'Guessing the load', 'Jumps nobody measures'],
+    statLabel: 'target height in your peak power zone',
+    problems: ['The same program for everyone', 'Guessing the load', 'Never measuring your jumps'],
   },
   how: {
     title: 'Three steps, just your phone.',
     steps: [
       { title: 'Measure', text: 'Test your jump with the camera.' },
       { title: 'Train', text: 'Follow the plan at the ideal load.' },
-      { title: 'Improve', text: 'A re-test every month, in centimeters.' },
+      { title: 'Improve', text: 'Monthly re-tests, tracked in centimeters.' },
     ],
   },
   showcase: {
@@ -378,9 +378,9 @@ const en: LandingCopy = {
     items: [
       { title: 'Measurement', text: 'Height and flight time, frame by frame.' },
       { title: 'Dashboard', text: 'Progress and your weekly routine.' },
-      { title: 'Assessments', text: 'CMJ, SJ and a monthly re-test.' },
+      { title: 'Assessments', text: 'CMJ, SJ, and monthly re-tests.' },
       { title: 'Activation', text: 'Guided warm-up before your sets.' },
-      { title: 'Equipment', text: 'Barbell, dumbbells or a backpack at home.' },
+      { title: 'Equipment', text: 'Barbell, dumbbells, or a weighted backpack.' },
     ],
   },
   testimonials: { title: 'Athletes already training with VertiCam.', gain: '+{{cm}} cm measured in the app' },
@@ -418,7 +418,7 @@ const en: LandingCopy = {
   },
   final: {
     title: 'Take your vertical to the next level.',
-    subtitle: 'Measure, train at the right load, and watch your vertical climb, centimeter by centimeter.',
+    subtitle: 'Measure, train at the right load, and watch your numbers climb, centimeter by centimeter.',
     cta: 'See plans',
   },
   footer: {
