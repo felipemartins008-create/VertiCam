@@ -120,7 +120,7 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   const track = width - 60;
 
   return (
-    <View style={[styles.phone, { width, height: Math.round(width * 2.02) }]}>
+    <View style={[styles.phone, { width, height: Math.round(width * 1.78) }]}>
       <View style={styles.phoneNotch} />
       <View style={styles.phoneStatus}>
         <Text style={styles.phoneTime}>9:41</Text>
@@ -653,7 +653,11 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 40 },
   heroText: { gap: 18 },
   heroTitle: { color: Colors.textPrimary, fontFamily: HEADLINE_FONT, fontWeight: '900', letterSpacing: -0.5 },
-  highlight: { backgroundColor: RED, color: '#FFFFFF' },
+  highlight: {
+    backgroundColor: RED,
+    color: '#FFFFFF',
+    ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : null),
+  },
   heroSubtitle: { color: Colors.textSecondary, fontSize: 17, lineHeight: 26, maxWidth: 520, fontFamily: Fonts.body },
   heroButtons: { flexDirection: 'row', gap: 12, marginTop: 4 },
   heroMicro: { color: Colors.textMuted, fontSize: 12.5, lineHeight: 18 },
