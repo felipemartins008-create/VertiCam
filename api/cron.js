@@ -3,7 +3,8 @@
 //
 //  /api/cron?job=reconcile  (diário)  → confere cada perfil com a Stripe e corrige o acesso
 //                                        se algum webhook se perdeu; registra entregas de
-//                                        webhook que falharam nas últimas 24 h.
+//                                        webhook que falharam nas últimas 24 h; confere a
+//                                        receita (faturas pagas e reembolsos) do painel.
 //  /api/cron?job=backup     (semanal) → exporta as tabelas do app e a lista de usuários para
 //                                        o bucket privado "backups" (mantém as 8 mais novas).
 const https = require('https');
@@ -18,6 +19,7 @@ const {
   subscriptionToState,
   writeProfileSubscription,
 } = require('./_lib/billing');
+const { syncRecentRevenue } = require('./_lib/attribution');
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
 const CRON_SECRET = process.env.CRON_SECRET || '';
@@ -34,6 +36,9 @@ const BACKUP_TABLES = [
   'training_exercises',
   'stripe_webhook_events',
   'ai_usage_events',
+  'sale_attributions',
+  'revenue_events',
+  'funnel_events',
 ];
 
 async function fetchAll(table) {
@@ -207,6 +212,13 @@ module.exports = async (req, res) => {
   try {
     if (job === 'reconcile') {
       const result = await runReconcile();
+      // Painel: confere faturas pagas e reembolsos dos últimos 4 dias (caso algum webhook tenha falhado)
+      try {
+        result.revenue = await syncRecentRevenue(4);
+      } catch (err) {
+        console.error('[cron:reconcile] revenue sync falhou:', err && err.message);
+        result.revenue = { error: true };
+      }
       console.log('[cron:reconcile]', JSON.stringify(result));
       return res.status(200).json(result);
     }

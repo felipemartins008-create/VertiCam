@@ -1,4 +1,5 @@
 const { getUserFromRequest, getProfileByUserId, getPriceId, isPlanId, stripe } = require('./_lib/billing');
+const { attributionToMetadata } = require('./_lib/attribution');
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY;
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
@@ -115,6 +116,12 @@ module.exports = async (req, res) => {
       },
       subscription_data: { metadata: { plan_id: planId } },
     };
+
+    // Origem do visitante (UTMs/links curtos): fica na compra e na assinatura, para o painel
+    // saber de onde veio cada venda e cada renovação, sem depender do pixel.
+    const attributionMeta = attributionToMetadata(body.attribution);
+    Object.assign(form.metadata, attributionMeta);
+    Object.assign(form.subscription_data.metadata, attributionMeta);
 
     if (uiMode === 'embedded_page') {
       form.return_url = returnUrl;

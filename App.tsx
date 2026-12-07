@@ -1,4 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
+// Rastreio de origem: precisa ler UTMs da URL antes de qualquer tela limpar a barra de endereço
+import { trackFunnelEvent } from './src/services/attribution';
 import {
   Platform,
   StatusBar,
@@ -63,6 +65,7 @@ const BaselineEvaluationScreen = lazyScreen(() => import('./src/screens/Baseline
 const OnboardingTutorialScreen = lazyScreen(() => import('./src/screens/OnboardingTutorialScreen').then((m) => m.OnboardingTutorialScreen));
 const SubscriptionInactiveScreen = lazyScreen(() => import('./src/screens/SubscriptionInactiveScreen').then((m) => m.SubscriptionInactiveScreen));
 const JumpLabScreen = lazyScreen(() => import('./src/screens/JumpLabScreen').then((m) => m.JumpLabScreen));
+const AdminMetricsScreen = lazyScreen(() => import('./src/screens/AdminMetricsScreen').then((m) => m.AdminMetricsScreen));
 
 const preloadAppScreens = () => {
   DashboardScreen.preload().catch(() => {});
@@ -146,6 +149,10 @@ const RootNavigator: React.FC = () => {
 
   // No desktop web, padrão é tela cheia nativa (simulador iPhone disponível apenas via toggle em localhost / ?dev=true)
   const [useMobileFrame, setUseMobileFrame] = useState(false);
+  // Painel de vendas do dono (/admin)
+  const [isAdminRoute] = useState(
+    () => isWeb && typeof window !== 'undefined' && /^\/admin\/?$/.test(window.location.pathname || '')
+  );
   const [standaloneLegalTab, setStandaloneLegalTab] = useState<LegalDocTab | null>(() =>
     isWeb ? detectLegalDocFromUrl() : null
   );
@@ -275,6 +282,11 @@ const RootNavigator: React.FC = () => {
     }
   };
 
+  // Rastreio próprio: 1 "visita" por sessão de quem ainda não é cliente logado
+  useEffect(() => {
+    if (isInitialDataReady && !isAuthenticated) trackFunnelEvent('visit');
+  }, [isInitialDataReady, isAuthenticated]);
+
   // Logado: baixa as telas do app em segundo plano para a navegação não esperar
   useEffect(() => {
     if (isAuthenticated) preloadAppScreens();
@@ -354,6 +366,14 @@ const RootNavigator: React.FC = () => {
         return <DashboardScreen />;
     }
   };
+
+  if (isAdminRoute) {
+    return (
+      <Suspense fallback={screenFallback}>
+        <AdminMetricsScreen />
+      </Suspense>
+    );
+  }
 
   // Páginas legais diretas (/privacy, /terms, /refund, /informativa-privacy, /termini, etc.)
   if (standaloneLegalTab) {

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { sendMetaCapiEvent } = require('./meta-capi');
+const { recordSaleAttribution, recordInvoiceRevenue } = require('./_lib/attribution');
 const {
   ACTIVE_STATUSES,
   STRIPE_SECRET_KEY,
@@ -268,6 +269,18 @@ const handler = async (req, res) => {
         // Cartão do checkout vira o padrão do cliente → "assinar de novo" com um clique
         await promoteDefaultPaymentMethod(stripeCustomerId, stripeSubscriptionId);
 
+        // Painel de origem: grava de onde veio esta venda (metadata vc_* do checkout)
+        try {
+          await recordSaleAttribution(obj, {
+            userId,
+            subscriptionId: stripeSubscriptionId,
+            customerId: stripeCustomerId,
+            planId,
+          });
+        } catch (err) {
+          console.error('[stripe-webhook] attribution error:', err && err.message);
+        }
+
         // Dispara Purchase server-side na Meta CAPI (desduplicado via event_id = purchase_<session_id>)
         // GDPR: só se o comprador aceitou cookies de marketing no site (metadata.ads_consent = '1')
         const adsConsent = Boolean(obj.metadata && obj.metadata.ads_consent === '1');
@@ -293,6 +306,12 @@ const handler = async (req, res) => {
         });
       }
     } else if (eventType === 'invoice.paid') {
+      // Painel: receita real (1ª cobrança ou renovação), convertida em BRL pela Stripe
+      try {
+        await recordInvoiceRevenue(obj);
+      } catch (err) {
+        console.error('[stripe-webhook] revenue error:', err && err.message);
+      }
       syncResult = await updateSupabaseProfile({
         userId,
         stripeCustomerId,

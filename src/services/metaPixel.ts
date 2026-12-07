@@ -1,5 +1,6 @@
 import { hasMarketingConsent } from './consent';
 import { Platform } from 'react-native';
+import { trackFunnelEvent } from './attribution';
 
 export const META_PIXEL_ID =
   process.env.EXPO_PUBLIC_META_PIXEL_ID || '1452797156487544';
@@ -112,6 +113,7 @@ export function initMetaPixel(): void {
 }
 
 export function trackQuizStart(sport: 'volleyball' | 'basketball'): void {
+  trackFunnelEvent('quiz_start'); // rastreio próprio (independe do pixel)
   if (!isWebBrowser()) return;
   initMetaPixel();
   const eventId = makeEventId('quiz_start');
@@ -128,6 +130,7 @@ export function trackOfferView(params: {
   currency: string;
   value: number;
 }): void {
+  trackFunnelEvent('offer_view'); // rastreio próprio (independe do pixel)
   if (!isWebBrowser()) return;
   initMetaPixel();
   const eventId = makeEventId('offer_view');
@@ -148,6 +151,7 @@ export function trackInitiateCheckout(params: {
   sport: 'volleyball' | 'basketball';
   email?: string;
 }): void {
+  trackFunnelEvent('checkout_start'); // rastreio próprio (independe do pixel)
   if (!isWebBrowser()) return;
   initMetaPixel();
   const eventId = makeEventId('ic');
