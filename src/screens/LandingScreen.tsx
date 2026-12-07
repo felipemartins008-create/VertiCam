@@ -87,13 +87,13 @@ const ZONE_MIN = 10;
 const ZONE_MAX = 30;
 const flightSeconds = (cm: number) => Math.sqrt((8 * (cm / 100)) / 9.81);
 
-// Clipe /assets/lp-jump.mp4 (480×588, sem áudio): pés saem do chão e voltam nestes instantes
+// Clipe /assets/lp-jump.mp4 (480×598, sem áudio, atleta centralizado): pés saem do chão e voltam nestes instantes
 const CLIP_SRC = '/assets/lp-jump.mp4';
 const CLIP_POSTER = '/assets/lp-jump.jpg';
 const CLIP_TAKEOFF = 1.375;
 const CLIP_LANDING = 2.25;
 const CLIP_END = 3.65;
-const CLIP_RATIO = 588 / 480;
+const CLIP_RATIO = 598 / 480;
 
 type Phase = 'ready' | 'flight' | 'landed' | 'calc' | 'result';
 
