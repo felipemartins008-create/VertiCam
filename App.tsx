@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
 // Rastreio de origem: precisa ler UTMs da URL antes de qualquer tela limpar a barra de endereço
-import { trackFunnelEvent } from './src/services/attribution';
+import { trackFunnelEvent, resolveEntryFunnel } from './src/services/attribution';
 import {
   Platform,
   StatusBar,
@@ -65,6 +65,7 @@ const BaselineEvaluationScreen = lazyScreen(() => import('./src/screens/Baseline
 const OnboardingTutorialScreen = lazyScreen(() => import('./src/screens/OnboardingTutorialScreen').then((m) => m.OnboardingTutorialScreen));
 const SubscriptionInactiveScreen = lazyScreen(() => import('./src/screens/SubscriptionInactiveScreen').then((m) => m.SubscriptionInactiveScreen));
 const JumpLabScreen = lazyScreen(() => import('./src/screens/JumpLabScreen').then((m) => m.JumpLabScreen));
+const LandingScreen = lazyScreen(() => import('./src/screens/LandingScreen').then((m) => m.LandingScreen));
 const AdminMetricsScreen = lazyScreen(() => import('./src/screens/AdminMetricsScreen').then((m) => m.AdminMetricsScreen));
 
 const preloadAppScreens = () => {
@@ -149,6 +150,8 @@ const RootNavigator: React.FC = () => {
 
   // No desktop web, padrão é tela cheia nativa (simulador iPhone disponível apenas via toggle em localhost / ?dev=true)
   const [useMobileFrame, setUseMobileFrame] = useState(false);
+  // Landing page (/lp ou metade de quem chega pelos links da bio — teste A/B com o quiz)
+  const [isLandingRoute] = useState(() => resolveEntryFunnel() === 'lp');
   // Painel de vendas do dono (/admin)
   const [isAdminRoute] = useState(
     () => isWeb && typeof window !== 'undefined' && /^\/admin\/?$/.test(window.location.pathname || '')
@@ -366,6 +369,14 @@ const RootNavigator: React.FC = () => {
         return <DashboardScreen />;
     }
   };
+
+  if (isLandingRoute) {
+    return (
+      <Suspense fallback={screenFallback}>
+        <LandingScreen />
+      </Suspense>
+    );
+  }
 
   if (isAdminRoute) {
     return (

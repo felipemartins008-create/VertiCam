@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
  */
 
 export type FunnelEvent = 'visit' | 'quiz_start' | 'offer_view' | 'checkout_start';
+export type FunnelName = 'quiz' | 'lp';
 
 export interface Touch {
   source?: string;
@@ -179,6 +180,46 @@ function touchFromCurrentPage(): Touch | null {
 }
 
 let captured = false;
+let currentFunnel: FunnelName = 'quiz';
+
+const AB_KEY = 'vc_ab_funnel';
+
+/**
+ * Decide qual funil abrir. /lp força a landing. Links da bio (/tt, /ig, /yt) chegam com ab=1:
+ * metade vai para a landing e metade para o quiz, sempre o mesmo para o mesmo navegador.
+ * Chamado uma vez, antes de a primeira tela aparecer.
+ */
+export function resolveEntryFunnel(): FunnelName {
+  if (!isWeb()) return 'quiz';
+  try {
+    captureAttribution();
+    const url = new URL(window.location.href);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    if (path === '/lp') {
+      currentFunnel = 'lp';
+      return currentFunnel;
+    }
+    if (path === '/' && url.searchParams.get('ab') === '1') {
+      let bucket = window.localStorage.getItem(AB_KEY) as FunnelName | null;
+      if (bucket !== 'quiz' && bucket !== 'lp') {
+        bucket = Math.random() < 0.5 ? 'lp' : 'quiz';
+        window.localStorage.setItem(AB_KEY, bucket);
+      }
+      url.searchParams.delete('ab');
+      const search = url.searchParams.toString();
+      const next = `${bucket === 'lp' ? '/lp' : '/'}${search ? `?${search}` : ''}${url.hash}`;
+      window.history.replaceState(window.history.state, '', next);
+      currentFunnel = bucket;
+      return currentFunnel;
+    }
+  } catch {}
+  currentFunnel = 'quiz';
+  return currentFunnel;
+}
+
+export function getCurrentFunnel(): FunnelName {
+  return currentFunnel;
+}
 
 /** Lê a origem da URL atual. Chamado uma vez, o mais cedo possível (antes de a URL ser limpa). */
 export function captureAttribution(): void {
@@ -227,6 +268,7 @@ export function trackFunnelEvent(event: FunnelEvent): void {
     const body = JSON.stringify({
       v: attr.visitorId,
       e: event,
+      fn: currentFunnel,
       a: attr.last || null,
       f: attr.first ? { source: attr.first.source, medium: attr.first.medium, campaign: attr.first.campaign } : null,
       iab: detectInAppBrowser() || null,
@@ -248,7 +290,7 @@ export function getCheckoutAttribution(): Record<string, string> | null {
   try {
     captureAttribution();
     const attr = currentAttribution();
-    const out: Record<string, string> = { visitor_id: attr.visitorId };
+    const out: Record<string, string> = { visitor_id: attr.visitorId, funnel: currentFunnel };
     const last = attr.last;
     if (last) {
       for (const key of [

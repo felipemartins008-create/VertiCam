@@ -1,6 +1,6 @@
 // Recebe as etapas do funil enviadas pelo app (src/services/attribution.ts) e grava no Supabase.
 // Anônimo: só um id aleatório do navegador e de onde a pessoa veio. Sem IP, nome ou e-mail.
-const { sanitizeTouch, sanitizeFirst, isVisitorId, supabaseInsert, key, str } = require('./_lib/attribution');
+const { sanitizeTouch, sanitizeFirst, isVisitorId, normalizeFunnel, supabaseInsert, key, str } = require('./_lib/attribution');
 
 const EVENTS = new Set(['visit', 'quiz_start', 'offer_view', 'checkout_start']);
 const ALLOWED_HOST_RE = /^verticam\.vercel\.app$|^verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$|^(.+\.)?verticam\.app$/i;
@@ -62,6 +62,7 @@ module.exports = async (req, res) => {
   const row = {
     visitor_id: body.v,
     event: body.e,
+    funnel: normalizeFunnel(body.fn) || 'quiz',
     ...touch,
     ...sanitizeFirst(body.f),
     in_app_browser: key(body.iab),

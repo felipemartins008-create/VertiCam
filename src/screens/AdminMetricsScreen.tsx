@@ -11,6 +11,7 @@ import { SubscriptionService } from '../services/supabase';
 type Range = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'all';
 type Group = 'channel' | 'campaign' | 'adset' | 'ad';
 type Kind = 'all' | 'organic' | 'paid';
+type FunnelFilter = 'all' | 'quiz' | 'lp';
 
 interface Row {
   channel: string;
@@ -29,7 +30,17 @@ interface Row {
   net_brl: number;
 }
 
+interface FunnelSummary {
+  funnel: 'quiz' | 'lp';
+  visitors: number;
+  offer_views: number;
+  checkouts: number;
+  new_sales: number;
+  new_revenue_brl: number;
+}
+
 interface Metrics {
+  funnels?: FunnelSummary[];
   from: string;
   to: string;
   rows: Row[];
@@ -70,6 +81,13 @@ const KINDS: Array<[Kind, string]> = [
   ['paid', 'Pago'],
 ];
 
+const FUNNEL_FILTERS: Array<[FunnelFilter, string]> = [
+  ['all', 'Os dois funis'],
+  ['quiz', 'Quiz'],
+  ['lp', 'Landing page'],
+];
+const FUNNEL_NAMES: Record<string, string> = { quiz: 'Quiz', lp: 'Landing page' };
+
 const SOURCE_NAMES: Record<string, string> = {
   tiktok: 'TikTok',
   instagram: 'Instagram',
@@ -86,9 +104,11 @@ const KIND_NAMES: Record<string, string> = { new: 'Venda', renewal: 'Renovação
 
 const SITE = 'https://verticam.vercel.app';
 const SHORT_LINKS: Array<[string, string]> = [
-  ['TikTok (bio)', `${SITE}/tt`],
-  ['Instagram (bio)', `${SITE}/ig`],
-  ['YouTube (canal)', `${SITE}/yt`],
+  ['TikTok (bio) · divide 50/50 quiz e landing', `${SITE}/tt`],
+  ['Instagram (bio) · divide 50/50 quiz e landing', `${SITE}/ig`],
+  ['YouTube (canal) · divide 50/50 quiz e landing', `${SITE}/yt`],
+  ['Só a landing page', `${SITE}/lp`],
+  ['Só o quiz', `${SITE}/`],
 ];
 const META_URL_PARAMS =
   'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&utm_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}&placement={{site_source_name}}';
@@ -146,6 +166,7 @@ export const AdminMetricsScreen: React.FC = () => {
   const [range, setRange] = useState<Range>('30d');
   const [group, setGroup] = useState<Group>('channel');
   const [kind, setKind] = useState<Kind>('all');
+  const [funnel, setFunnel] = useState<FunnelFilter>('all');
   const [data, setData] = useState<Metrics | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'login' | 'forbidden' | 'error'>('loading');
   const [copied, setCopied] = useState<string | null>(null);
@@ -158,7 +179,8 @@ export const AdminMetricsScreen: React.FC = () => {
         setState('login');
         return;
       }
-      const res = await fetch(`/api/admin-metrics?range=${range}&group=${group}`, {
+      const funnelParam = funnel === 'all' ? '' : `&funnel=${funnel}`;
+      const res = await fetch(`/api/admin-metrics?range=${range}&group=${group}${funnelParam}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.status === 401) return setState('login');
@@ -169,7 +191,7 @@ export const AdminMetricsScreen: React.FC = () => {
     } catch {
       setState('error');
     }
-  }, [range, group]);
+  }, [range, group, funnel]);
 
   useEffect(() => {
     load();
@@ -231,6 +253,11 @@ export const AdminMetricsScreen: React.FC = () => {
           <Chip key={id} label={label} active={range === id} onPress={() => setRange(id)} />
         ))}
       </View>
+      <View style={styles.chipRow}>
+        {FUNNEL_FILTERS.map(([id, label]) => (
+          <Chip key={id} label={label} active={funnel === id} onPress={() => setFunnel(id)} />
+        ))}
+      </View>
 
       {state === 'loading' && !data ? (
         <View style={styles.loading}>
@@ -254,6 +281,37 @@ export const AdminMetricsScreen: React.FC = () => {
             />
             <Stat label="Líquido (após taxas Stripe)" value={brl(t.net_brl)} />
           </View>
+
+          {data!.funnels && data!.funnels.length ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Teste A/B · Quiz x Landing page</Text>
+              <View style={styles.abRow}>
+                {data!.funnels.map((f) => (
+                  <View key={f.funnel} style={styles.abCol}>
+                    <Text style={styles.abTitle}>{FUNNEL_NAMES[f.funnel] || f.funnel}</Text>
+                    <Text style={styles.abLine}>
+                      <Text style={styles.rowStatValue}>{int(f.visitors)}</Text> visitantes
+                    </Text>
+                    <Text style={styles.abLine}>
+                      <Text style={styles.rowStatValue}>{int(f.offer_views)}</Text> viram os preços ({pct(f.offer_views, f.visitors)})
+                    </Text>
+                    <Text style={styles.abLine}>
+                      <Text style={styles.rowStatValue}>{int(f.checkouts)}</Text> abriram o checkout ({pct(f.checkouts, f.visitors)})
+                    </Text>
+                    <Text style={styles.abLine}>
+                      <Text style={[styles.rowStatValue, { color: Colors.accentGreen }]}>{int(f.new_sales)}</Text> vendas
+                    </Text>
+                    <Text style={styles.abConv}>{pct(f.new_sales, f.visitors)}</Text>
+                    <Text style={styles.statHint}>conversão visita → venda</Text>
+                    <Text style={styles.rowRevenue}>{brl(f.new_revenue_brl)}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={styles.statHint}>
+                Compare só depois de algumas centenas de visitas em cada funil: com poucos números a diferença pode ser sorte.
+              </Text>
+            </View>
+          ) : null}
 
           {daily.length > 1 ? (
             <View style={styles.card}>
@@ -426,6 +484,18 @@ const styles = StyleSheet.create({
   statLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600' },
   statValue: { color: Colors.textPrimary, fontSize: 22, fontWeight: '800', fontFamily: Fonts.mono },
   statHint: { color: Colors.textMuted, fontSize: 12 },
+  abRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  abCol: {
+    flex: 1,
+    minWidth: 150,
+    gap: 4,
+    backgroundColor: Colors.surfaceDark,
+    borderRadius: 12,
+    padding: 12,
+  },
+  abTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  abLine: { color: Colors.textSecondary, fontSize: 12.5 },
+  abConv: { color: Colors.accentGreen, fontSize: 24, fontWeight: '800', fontFamily: Fonts.mono, marginTop: 6 },
   card: {
     backgroundColor: Colors.cardBackground,
     borderRadius: 16,

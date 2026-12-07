@@ -4,17 +4,17 @@
   "redirects": [
     {
       "source": "/tt",
-      "destination": "/?utm_source=tiktok&utm_medium=organic&utm_campaign=bio",
+      "destination": "/?utm_source=tiktok&utm_medium=organic&utm_campaign=bio&ab=1",
       "permanent": false
     },
     {
       "source": "/ig",
-      "destination": "/?utm_source=instagram&utm_medium=organic&utm_campaign=bio",
+      "destination": "/?utm_source=instagram&utm_medium=organic&utm_campaign=bio&ab=1",
       "permanent": false
     },
     {
       "source": "/yt",
-      "destination": "/?utm_source=youtube&utm_medium=organic&utm_campaign=bio",
+      "destination": "/?utm_source=youtube&utm_medium=organic&utm_campaign=bio&ab=1",
       "permanent": false
     }
   ],

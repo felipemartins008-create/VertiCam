@@ -27,6 +27,7 @@ const META_KEYS = {
   first_source: 'vc_fsrc',
   first_medium: 'vc_fmed',
   first_campaign: 'vc_fcmp',
+  funnel: 'vc_fn',
 };
 
 function str(value, max = 150) {
@@ -38,6 +39,11 @@ function str(value, max = 150) {
 function key(value) {
   const v = str(value, 60);
   return v ? v.toLowerCase().replace(/\s+/g, '_') : null;
+}
+
+const FUNNELS = new Set(['quiz', 'lp']);
+function normalizeFunnel(v) {
+  return typeof v === 'string' && FUNNELS.has(v) ? v : null;
 }
 
 function isVisitorId(v) {
@@ -76,6 +82,8 @@ function attributionToMetadata(attribution) {
   }
   const flat = { ...touch, ...first };
   if (isVisitorId(attribution.visitor_id)) flat.visitor_id = attribution.visitor_id;
+  const funnel = normalizeFunnel(attribution.funnel);
+  if (funnel) flat.funnel = funnel;
   for (const [field, metaKey] of Object.entries(META_KEYS)) {
     if (flat[field]) meta[metaKey] = String(flat[field]).slice(0, 490);
   }
@@ -278,6 +286,7 @@ module.exports = {
   sanitizeTouch,
   sanitizeFirst,
   isVisitorId,
+  normalizeFunnel,
   attributionToMetadata,
   metadataToAttribution,
   supabaseInsert,

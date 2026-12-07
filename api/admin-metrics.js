@@ -53,12 +53,13 @@ module.exports = async (req, res) => {
   const query = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
   const group = GROUPS.has(String(query.group)) ? String(query.group) : 'channel';
   const { from, to } = resolveRange(query);
+  const funnel = query.funnel === 'quiz' || query.funnel === 'lp' ? query.funnel : null;
 
   try {
     const r = await httpsJson(`${SUPABASE_URL}/rest/v1/rpc/admin_metrics`, {
       method: 'POST',
       headers: supabaseAdminHeaders(),
-      body: { p_from: from.toISOString(), p_to: to.toISOString(), p_group: group },
+      body: { p_from: from.toISOString(), p_to: to.toISOString(), p_group: group, p_funnel: funnel },
     });
     if (r.status !== 200) {
       console.error('[admin-metrics] rpc failed', r.status);
