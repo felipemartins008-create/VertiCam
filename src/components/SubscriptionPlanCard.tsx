@@ -1,14 +1,41 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Pressable, ActivityIndicator, Linking, Platform } from 'react-native';
-import { CreditCard, ExternalLink, Repeat, RotateCcw, Check, X, CalendarClock } from 'lucide-react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  Modal,
+  Pressable,
+  ActivityIndicator,
+  Linking,
+  Platform,
+  ScrollView,
+  TextInput,
+} from 'react-native';
+import {
+  CreditCard,
+  ExternalLink,
+  Repeat,
+  RotateCcw,
+  Check,
+  X,
+  CalendarClock,
+  ChevronLeft,
+  Tag,
+  AlertTriangle,
+} from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { SubscriptionService, SubscriptionStatus, SubscriptionPlanId } from '../services/supabase';
 import { getSubscriptionCopy, formatMoney, formatDate } from '../locales/subscriptionTranslations';
+import { getCancelFunnelCopy, CancelReasonId } from '../locales/cancelFunnelTranslations';
 import { fmt } from '../services/i18n';
 import { showAlert } from '../utils/showAlert';
 
 const PLAN_ORDER: SubscriptionPlanId[] = ['1_month', '3_months', '6_months'];
+const REASON_ORDER: CancelReasonId[] = ['too_expensive', 'no_time', 'no_results', 'injury', 'other'];
+
+type FunnelStep = 'manage' | 'reason' | 'offer' | 'last_chance';
 
 interface Props {
   eyebrow: string;
@@ -22,14 +49,19 @@ function openUrl(url: string) {
   else Linking.openURL(url);
 }
 
-/** Cartão "Assinatura" do Perfil: plano atual, próxima cobrança, troca de plano e reativação. */
+/** Cartão "Assinatura" do Perfil: plano atual, gerenciar plano (troca + funil de cancelamento) e reativação. */
 export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitle, manageLabel, onManage }) => {
   const { language } = useApp();
   const copy = getSubscriptionCopy(language);
+  const funnel = getCancelFunnelCopy(language);
+
   const [status, setStatus] = useState<SubscriptionStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [step, setStep] = useState<FunnelStep>('manage');
   const [picked, setPicked] = useState<SubscriptionPlanId | null>(null);
+  const [selectedReason, setSelectedReason] = useState<CancelReasonId | null>(null);
+  const [cancelNote, setCancelNote] = useState('');
 
   const load = useCallback(async () => {
     const s = await SubscriptionService.getStatus();
@@ -45,7 +77,7 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
   const isComp = status?.access === 'comp' || status?.plan === 'comp';
   const isCanceling = status?.access === 'canceling';
   const isPastDue = status?.status === 'past_due';
-  const canChangePlan = status?.access === 'active' && !isComp && Boolean(status?.plan);
+  const isActivePaid = status?.access === 'active' && !isComp && Boolean(status?.plan);
   const effectivePlan = (status?.scheduledPlan || status?.plan) as SubscriptionPlanId | null;
 
   let subtitle = fallbackSubtitle;
@@ -57,6 +89,19 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
   }
 
   const pill = isPastDue ? copy.statusPastDue : isCanceling ? copy.statusCanceling : copy.statusActive;
+
+  const openManageModal = () => {
+    setPicked(effectivePlan);
+    setSelectedReason(null);
+    setCancelNote('');
+    setStep('manage');
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    if (busy) return;
+    setModalOpen(false);
+  };
 
   const handleReactivate = async () => {
     setBusy(true);
@@ -71,11 +116,14 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
     setBusy(true);
     const r = await SubscriptionService.changePlan(picked);
     setBusy(false);
-    setPickerOpen(false);
+    setModalOpen(false);
     if (r && !r.error) {
       setStatus(r);
       if (r.scheduledPlan) {
-        showAlert(copy.planChangedTitle, fmt(copy.scheduledNotice, { date: formatDate(r.scheduledAt, language), plan: planName(r.scheduledPlan) }));
+        showAlert(
+          copy.planChangedTitle,
+          fmt(copy.scheduledNotice, { date: formatDate(r.scheduledAt, language), plan: planName(r.scheduledPlan) })
+        );
       }
     } else {
       showAlert(copy.changePlan, copy.genericError);
@@ -88,6 +136,33 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
     setBusy(false);
     if (url) openUrl(url);
     else showAlert(copy.changeCard, copy.genericError);
+  };
+
+  const handleAcceptDiscount = async () => {
+    setBusy(true);
+    const r = await SubscriptionService.applyRetentionDiscount(selectedReason || 'other', cancelNote.trim());
+    setBusy(false);
+    if (r && !r.error) {
+      setStatus(r);
+      setModalOpen(false);
+      showAlert(funnel.offerAppliedTitle, funnel.offerAppliedBody);
+    } else {
+      showAlert(funnel.offerTitle, copy.genericError);
+    }
+  };
+
+  const handleConfirmCancel = async () => {
+    setBusy(true);
+    const r = await SubscriptionService.cancelSubscription(selectedReason || 'other', cancelNote.trim());
+    setBusy(false);
+    if (r && !r.error) {
+      setStatus(r);
+      setModalOpen(false);
+      const when = formatDate(r.cancelAt || r.currentPeriodEnd, language);
+      showAlert(funnel.canceledDoneTitle, fmt(funnel.canceledDoneBody, { date: when }));
+    } else {
+      showAlert(funnel.cancelSmallLink, copy.genericError);
+    }
   };
 
   return (
@@ -121,18 +196,10 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
         </TouchableOpacity>
       ) : null}
 
-      {canChangePlan ? (
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={() => {
-            setPicked(effectivePlan);
-            setPickerOpen(true);
-          }}
-          disabled={busy}
-          activeOpacity={0.85}
-        >
+      {isActivePaid ? (
+        <TouchableOpacity style={styles.btn} onPress={openManageModal} disabled={busy} activeOpacity={0.85}>
           <Repeat size={15} color="#FFFFFF" />
-          <Text style={styles.btnText}>{copy.changePlan}</Text>
+          <Text style={styles.btnText}>{funnel.managePlanBtn}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -143,7 +210,7 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
         </TouchableOpacity>
       ) : null}
 
-      {!isComp ? (
+      {!isComp && !isActivePaid ? (
         <TouchableOpacity style={styles.btn} onPress={onManage} activeOpacity={0.85}>
           <CreditCard size={15} color="#FFFFFF" />
           <Text style={styles.btnText}>{manageLabel}</Text>
@@ -151,54 +218,234 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
         </TouchableOpacity>
       ) : null}
 
-      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>
+      <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={closeModal}>
+        <Pressable style={styles.backdrop} onPress={closeModal}>
           <Pressable style={styles.sheet} onPress={() => {}}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{copy.changePlan}</Text>
-              <TouchableOpacity onPress={() => setPickerOpen(false)} hitSlop={10}>
-                <X size={18} color={Colors.textMuted} />
-              </TouchableOpacity>
-            </View>
-            {status
-              ? PLAN_ORDER.map((p) => {
-                  const active = picked === p;
-                  return (
-                    <TouchableOpacity
-                      key={p}
-                      style={[styles.option, active && styles.optionActive]}
-                      onPress={() => setPicked(p)}
-                      activeOpacity={0.9}
-                    >
-                      <View style={[styles.radio, active && styles.radioActive]}>
-                        {active ? <Check size={12} color="#FFFFFF" /> : null}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          <Text style={styles.optionName}>{copy.planNames[p]}</Text>
-                          {status.plan === p ? <Text style={styles.currentTag}>{copy.currentTag}</Text> : null}
-                        </View>
-                        <Text style={styles.optionCadence}>{copy.planCadence[p]}</Text>
-                      </View>
-                      <Text style={styles.optionPrice}>{formatMoney(status.amounts[p], status.currency, language)}</Text>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {/* ── ETAPA 0: GERENCIAR PLANO (Trocar plano + Cartão + Cancelamento discreto) ── */}
+              {step === 'manage' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <Text style={styles.sheetTitle}>{funnel.managePlanTitle}</Text>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
                     </TouchableOpacity>
-                  );
-                })
-              : null}
-            <Text style={styles.sheetNote}>
-              {fmt(copy.changePlanNote, { date: formatDate(status?.currentPeriodEnd, language) })}
-            </Text>
-            <TouchableOpacity
-              style={[styles.primaryBtn, (!picked || picked === effectivePlan || busy) && { opacity: 0.5 }]}
-              onPress={handleConfirmPlan}
-              disabled={!picked || picked === effectivePlan || busy}
-              activeOpacity={0.85}
-            >
-              {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
-              <Text style={styles.btnText}>
-                {picked && picked === status?.plan && status?.scheduledPlan ? copy.keepCurrentPlan : copy.confirmChange}
-              </Text>
-            </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.sectionLabel}>{funnel.switchPlanSection}</Text>
+                  {status
+                    ? PLAN_ORDER.map((p) => {
+                        const active = picked === p;
+                        return (
+                          <TouchableOpacity
+                            key={p}
+                            style={[styles.option, active && styles.optionActive]}
+                            onPress={() => setPicked(p)}
+                            activeOpacity={0.9}
+                          >
+                            <View style={[styles.radio, active && styles.radioActive]}>
+                              {active ? <Check size={12} color="#FFFFFF" /> : null}
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                <Text style={styles.optionName}>{copy.planNames[p]}</Text>
+                                {status.plan === p ? <Text style={styles.currentTag}>{copy.currentTag}</Text> : null}
+                              </View>
+                              <Text style={styles.optionCadence}>{copy.planCadence[p]}</Text>
+                            </View>
+                            <Text style={styles.optionPrice}>{formatMoney(status.amounts[p], status.currency, language)}</Text>
+                          </TouchableOpacity>
+                        );
+                      })
+                    : null}
+
+                  <Text style={styles.sheetNote}>
+                    {fmt(copy.changePlanNote, { date: formatDate(status?.currentPeriodEnd, language) })}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, (!picked || picked === effectivePlan || busy) && { opacity: 0.45 }]}
+                    onPress={handleConfirmPlan}
+                    disabled={!picked || picked === effectivePlan || busy}
+                    activeOpacity={0.85}
+                  >
+                    {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
+                    <Text style={styles.btnText}>
+                      {picked && picked === status?.plan && status?.scheduledPlan ? copy.keepCurrentPlan : copy.confirmChange}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.btn}
+                    onPress={() => {
+                      setModalOpen(false);
+                      onManage();
+                    }}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    <CreditCard size={15} color="#FFFFFF" />
+                    <Text style={styles.btnText}>{funnel.billingPortalBtn}</Text>
+                    <ExternalLink size={13} color="#71717A" />
+                  </TouchableOpacity>
+
+                  {/* Botão pequeno/discreto de cancelamento no rodapé */}
+                  <TouchableOpacity
+                    style={styles.cancelSmallBtn}
+                    onPress={() => setStep('reason')}
+                    disabled={busy}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.cancelSmallText}>{funnel.cancelSmallLink}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+
+              {/* ── ETAPA 1: POR QUE VOCÊ QUER CANCELAR? ── */}
+              {step === 'reason' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <TouchableOpacity onPress={() => setStep('manage')} style={styles.backRow} hitSlop={10}>
+                      <ChevronLeft size={18} color={Colors.textSecondary} />
+                      <Text style={styles.backText}>{funnel.back}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.sheetTitle}>{funnel.step1Title}</Text>
+                  <Text style={styles.sheetNote}>{funnel.step1Subtitle}</Text>
+
+                  {REASON_ORDER.map((r) => {
+                    const active = selectedReason === r;
+                    return (
+                      <TouchableOpacity
+                        key={r}
+                        style={[styles.reasonOption, active && styles.optionActive]}
+                        onPress={() => setSelectedReason(r)}
+                        activeOpacity={0.9}
+                      >
+                        <View style={[styles.radio, active && styles.radioActive]}>
+                          {active ? <Check size={12} color="#FFFFFF" /> : null}
+                        </View>
+                        <Text style={styles.reasonText}>{funnel.reasons[r]}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  <TextInput
+                    value={cancelNote}
+                    onChangeText={setCancelNote}
+                    placeholder={funnel.notePlaceholder}
+                    placeholderTextColor="#71717A"
+                    style={styles.noteInput}
+                    multiline
+                    maxLength={280}
+                  />
+
+                  {/* Botão de cancelar só aparece depois que o usuário informa o motivo */}
+                  {selectedReason ? (
+                    <TouchableOpacity
+                      style={styles.secondaryDangerBtn}
+                      onPress={() => setStep(status?.retentionDiscountUsed ? 'last_chance' : 'offer')}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.secondaryDangerText}>{funnel.continueToCancel}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              ) : null}
+
+              {/* ── ETAPA 2: PROPOSTA DE RETENÇÃO (10% DE DESCONTO) ── */}
+              {step === 'offer' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <TouchableOpacity onPress={() => setStep('reason')} style={styles.backRow} hitSlop={10}>
+                      <ChevronLeft size={18} color={Colors.textSecondary} />
+                      <Text style={styles.backText}>{funnel.back}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.offerBox}>
+                    <View style={styles.offerBadge}>
+                      <Tag size={12} color="#10B981" />
+                      <Text style={styles.offerBadgeText}>{funnel.offerBadge}</Text>
+                    </View>
+                    <Text style={styles.offerTitle}>{funnel.offerTitle}</Text>
+                    <Text style={styles.offerBody}>{funnel.offerBody}</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.acceptOfferBtn, busy && { opacity: 0.6 }]}
+                    onPress={handleAcceptDiscount}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
+                    <Text style={styles.btnText}>{funnel.offerAccept}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.cancelSmallBtn}
+                    onPress={() => setStep('last_chance')}
+                    disabled={busy}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.cancelSmallText}>{funnel.offerDecline}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+
+              {/* ── ETAPA 3: ÚLTIMA CHANCE (AVISO DE PERDA DE DADOS) ── */}
+              {step === 'last_chance' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <TouchableOpacity
+                      onPress={() => setStep(status?.retentionDiscountUsed ? 'reason' : 'offer')}
+                      style={styles.backRow}
+                      hitSlop={10}
+                    >
+                      <ChevronLeft size={18} color={Colors.textSecondary} />
+                      <Text style={styles.backText}>{funnel.back}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.dangerBox}>
+                    <View style={styles.dangerIconWrap}>
+                      <AlertTriangle size={22} color="#EF4444" />
+                    </View>
+                    <Text style={styles.offerTitle}>{funnel.lastChanceTitle}</Text>
+                    <Text style={styles.offerBody}>{funnel.lastChanceBody}</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.primaryBtn}
+                    onPress={closeModal}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.btnText}>{funnel.keepSubscription}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.secondaryDangerBtn, busy && { opacity: 0.6 }]}
+                    onPress={handleConfirmCancel}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    {busy ? <ActivityIndicator size="small" color="#FCA5A5" /> : null}
+                    <Text style={styles.secondaryDangerText}>{funnel.confirmCancel}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -253,20 +500,29 @@ const styles = StyleSheet.create({
     borderRadius: 11,
   },
   btnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.78)', justifyContent: 'center', padding: 20 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.8)', justifyContent: 'center', padding: 20 },
   sheet: {
     backgroundColor: '#18181B',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     padding: 18,
-    gap: 10,
     maxWidth: 460,
+    maxHeight: '88%',
     width: '100%',
     alignSelf: 'center',
   },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
   sheetTitle: { fontFamily: Fonts.display, fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  sectionLabel: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#71717A',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginTop: 4,
+  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -301,5 +557,107 @@ const styles = StyleSheet.create({
   },
   optionCadence: { color: '#71717A', fontSize: 12, marginTop: 2 },
   optionPrice: { fontFamily: Fonts.display, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  sheetNote: { color: '#A1A1AA', fontSize: 12, lineHeight: 17, marginVertical: 4 },
+  sheetNote: { color: '#A1A1AA', fontSize: 12, lineHeight: 17, marginVertical: 2 },
+  cancelSmallBtn: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginTop: 2,
+  },
+  cancelSmallText: {
+    color: '#71717A',
+    fontSize: 12,
+    textDecorationLine: 'underline',
+  },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  backText: { color: '#A1A1AA', fontSize: 13, fontWeight: '500' },
+  reasonOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#111114',
+    borderRadius: 11,
+    paddingVertical: 12,
+    paddingHorizontal: 13,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  reasonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '500', flex: 1 },
+  noteInput: {
+    backgroundColor: '#111114',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    color: '#FFFFFF',
+    fontSize: 13,
+    padding: 12,
+    minHeight: 68,
+    textAlignVertical: 'top',
+  },
+  secondaryDangerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    height: 44,
+    borderRadius: 11,
+    marginTop: 4,
+  },
+  secondaryDangerText: { color: '#FCA5A5', fontSize: 13, fontWeight: '600' },
+  offerBox: {
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderRadius: 14,
+    padding: 16,
+    gap: 8,
+  },
+  offerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  offerBadgeText: {
+    fontFamily: Fonts.mono,
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#10B981',
+    letterSpacing: 0.6,
+  },
+  offerTitle: { fontFamily: Fonts.display, fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
+  offerBody: { color: '#D4D4D8', fontSize: 13, lineHeight: 19 },
+  acceptOfferBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#10B981',
+    height: 46,
+    borderRadius: 11,
+    marginTop: 4,
+  },
+  dangerBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.32)',
+    borderRadius: 14,
+    padding: 16,
+    gap: 8,
+  },
+  dangerIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

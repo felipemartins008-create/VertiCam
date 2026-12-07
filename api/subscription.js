@@ -12,6 +12,10 @@
 //                                              (subscription schedule). Escolher o plano atual de
 //                                              novo cancela a troca agendada.
 // POST { action: 'update_card' }             → URL do portal da Stripe direto na troca de cartão.
+// POST { action: 'apply_retention_discount', reason, note }
+//                                            → aplica cupom de 10% OFF na próxima renovação (uso único).
+// POST { action: 'cancel_subscription', reason, note }
+//                                            → cancela renovação ao fim do período pago registrando motivo.
 const {
   COMP_ACCESS_EMAILS,
   ACTIVE_STATUSES,
@@ -149,6 +153,7 @@ async function buildStatus(user, profile) {
     cancelAt: current.cancel_at ? new Date(current.cancel_at * 1000).toISOString() : canceling ? periodEndIso(current) : null,
     scheduledPlan: scheduled ? scheduled.plan : null,
     scheduledAt: scheduled ? scheduled.at : null,
+    retentionDiscountUsed: Boolean(current.metadata && current.metadata.retention_discount_used === '1'),
     card,
     hasCustomer: true,
     ...pricesFor(currency),
@@ -210,6 +215,35 @@ async function schedulePlanChange(sub, planId, userId) {
   if (upd.status >= 400) return { ok: false, ...stripeError(upd) };
   return { ok: true, scheduledPlan: planId, scheduledAt: new Date(phase0.end_date * 1000).toISOString() };
 }
+
+const RETENTION_COUPON_ID = 'verticam_retention_10';
+
+async function ensureRetentionCoupon() {
+  const existing = await stripe(`/v1/coupons/${encodeURIComponent(RETENTION_COUPON_ID)}`);
+  if (existing.status === 200 && existing.data && existing.data.valid) return existing.data.id;
+  const created = await stripe('/v1/coupons', {
+    method: 'POST',
+    form: {
+      id: RETENTION_COUPON_ID,
+      percent_off: 10,
+      duration: 'once',
+      name: 'VertiCam Retention 10% OFF',
+    },
+  });
+  if (created.status === 200 && created.data && created.data.id) return created.data.id;
+  if (created.status === 400 && /already exists/i.test(String((created.data && created.data.error && created.data.error.message) || ''))) {
+    return RETENTION_COUPON_ID;
+  }
+  throw new Error(stripeError(created).message || 'coupon_creation_failed');
+}
+
+const REASON_TO_STRIPE_FEEDBACK = {
+  too_expensive: 'too_expensive',
+  no_time: 'unused',
+  no_results: 'missing_features',
+  injury: 'unused',
+  other: 'other',
+};
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -307,6 +341,69 @@ module.exports = async (req, res) => {
         return res.status(200).json({ needsCheckout: true, reason: err.code, planId: chosen });
       }
       await writeProfileSubscription(user, subscriptionToState(created.data, customer.id));
+      return res.status(200).json(await buildStatus(user, await getProfileByUserId(user.id)));
+    }
+
+    if (action === 'apply_retention_discount') {
+      const customer = await resolveCustomer(profile);
+      if (!customer) return res.status(409).json({ error: 'not_active' });
+      const current = pickCurrent(await listSubscriptions(customer.id));
+      if (!current) return res.status(409).json({ error: 'not_active' });
+      if (current.cancel_at_period_end || current.cancel_at) return res.status(409).json({ error: 'canceling' });
+      if (current.metadata && current.metadata.retention_discount_used === '1') {
+        return res.status(409).json({ error: 'already_used' });
+      }
+      const couponId = await ensureRetentionCoupon();
+      const reason = String(body.reason || '').trim().slice(0, 80);
+      const note = String(body.note || '').trim().slice(0, 300);
+      const meta = {
+        retention_discount_used: '1',
+        ...(reason ? { retention_reason: reason } : {}),
+        ...(note ? { retention_note: note } : {}),
+      };
+      let upd = await stripe(`/v1/subscriptions/${encodeURIComponent(current.id)}`, {
+        method: 'POST',
+        form: {
+          discounts: [{ coupon: couponId }],
+          metadata: meta,
+        },
+      });
+      if (upd.status === 400 && /discounts/i.test(String((upd.data && upd.data.error && upd.data.error.param) || ''))) {
+        upd = await stripe(`/v1/subscriptions/${encodeURIComponent(current.id)}`, {
+          method: 'POST',
+          form: { coupon: couponId, metadata: meta },
+        });
+      }
+      if (upd.status >= 400) return res.status(502).json({ error: stripeError(upd).code, message: stripeError(upd).message });
+      const nextStatus = await buildStatus(user, await getProfileByUserId(user.id));
+      return res.status(200).json({ ...nextStatus, discountApplied: true });
+    }
+
+    if (action === 'cancel_subscription') {
+      const customer = await resolveCustomer(profile);
+      if (!customer) return res.status(409).json({ error: 'not_active' });
+      const current = pickCurrent(await listSubscriptions(customer.id));
+      if (!current) return res.status(409).json({ error: 'not_active' });
+      const schedId = typeof current.schedule === 'string' ? current.schedule : current.schedule && current.schedule.id;
+      if (schedId) {
+        await stripe(`/v1/subscription_schedules/${encodeURIComponent(schedId)}/release`, { method: 'POST', form: {} });
+      }
+      const reason = String(body.reason || 'other').trim().slice(0, 80);
+      const note = String(body.note || '').trim().slice(0, 300);
+      const feedback = REASON_TO_STRIPE_FEEDBACK[reason] || 'other';
+      const comment = [reason, note].filter(Boolean).join(' — ').slice(0, 300);
+      const upd = await stripe(`/v1/subscriptions/${encodeURIComponent(current.id)}`, {
+        method: 'POST',
+        form: {
+          cancel_at_period_end: 'true',
+          cancellation_details: { feedback, ...(comment ? { comment } : {}) },
+          metadata: {
+            cancel_reason: reason,
+            ...(note ? { cancel_note: note } : {}),
+          },
+        },
+      });
+      if (upd.status >= 400) return res.status(502).json({ error: stripeError(upd).code, message: stripeError(upd).message });
       return res.status(200).json(await buildStatus(user, await getProfileByUserId(user.id)));
     }
 

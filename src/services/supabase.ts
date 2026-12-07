@@ -552,6 +552,8 @@ export interface SubscriptionStatus {
   cancelAt?: string | null;
   scheduledPlan?: SubscriptionPlanId | null;
   scheduledAt?: string | null;
+  retentionDiscountUsed?: boolean;
+  discountApplied?: boolean;
   card: { brand: string; last4: string; expMonth: number; expYear: number } | null;
   hasCustomer: boolean;
   currency: string;
@@ -631,6 +633,16 @@ export const SubscriptionService = {
   /** Troca de plano que vale na próxima renovação (escolher o plano atual cancela a troca). */
   async changePlan(planId: SubscriptionPlanId): Promise<SubscriptionStatus | null> {
     return callSubscriptionApi({ action: 'change_plan', planId });
+  },
+
+  /** Aplica cupom de retenção de 10% OFF na próxima renovação (uso único). */
+  async applyRetentionDiscount(reason: string, note?: string): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'apply_retention_discount', reason, note });
+  },
+
+  /** Cancela renovação automática ao fim do período pago, registrando motivo na Stripe. */
+  async cancelSubscription(reason: string, note?: string): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'cancel_subscription', reason, note });
   },
 
   /** URL do portal da Stripe direto na tela de trocar cartão. */
