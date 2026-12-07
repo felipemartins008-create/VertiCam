@@ -32,6 +32,8 @@ export interface LandingCopy {
     cta: string;
     micro: string;
     imageCaption: string;
+    before: string;
+    after: string;
   };
   problem: { kicker: string; title: string; items: Array<{ title: string; text: string }> };
   mechanism: {
@@ -93,6 +95,8 @@ const pt: LandingCopy = {
     cta: 'QUERO SALTAR MAIS ALTO',
     micro: 'Funciona no seu celular • Cancele quando quiser • 7 dias de garantia',
     imageCaption: 'Imagem ilustrativa',
+    before: 'ANTES',
+    after: 'DEPOIS',
   },
   problem: {
     kicker: 'O PROBLEMA',
@@ -231,6 +235,8 @@ const it: LandingCopy = {
     cta: 'VOGLIO SALTARE PIÙ IN ALTO',
     micro: 'Funziona sul tuo telefono • Disdici quando vuoi • Garanzia di 7 giorni',
     imageCaption: 'Immagine illustrativa',
+    before: 'PRIMA',
+    after: 'DOPO',
   },
   problem: {
     kicker: 'IL PROBLEMA',
@@ -369,6 +375,8 @@ const en: LandingCopy = {
     cta: 'I WANT TO JUMP HIGHER',
     micro: 'Works on your phone • Cancel anytime • 7-day guarantee',
     imageCaption: 'Illustrative image',
+    before: 'BEFORE',
+    after: 'AFTER',
   },
   problem: {
     kicker: 'THE PROBLEM',

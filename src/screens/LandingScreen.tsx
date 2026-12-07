@@ -226,11 +226,30 @@ export const LandingScreen: React.FC = () => {
               <Text style={styles.heroMicro}>{t.hero.micro}</Text>
             </View>
             <View style={[styles.heroImageWrap, isDesktop && { flex: 0.9 }]}>
-              <Image
-                source={require('../../assets/proof-jump.webp')}
-                style={[styles.heroImage, { width: heroImageSize, height: heroImageSize }]}
-                resizeMode="cover"
-              />
+              <View style={[styles.heroImage, { width: heroImageSize, height: heroImageSize }]}>
+                <Image
+                  source={require('../../assets/proof-jump.webp')}
+                  style={{ width: heroImageSize, height: heroImageSize }}
+                  resizeMode="cover"
+                />
+                {/* Rótulos Antes/Depois traduzidos (cobrem os rótulos fixos da imagem), como no quiz */}
+                <View style={styles.proofBadges} pointerEvents="none">
+                  <View style={styles.proofHalf}>
+                    <View style={[styles.proofPill, { borderColor: 'rgba(212,175,55,0.72)' }]}>
+                      <Text style={styles.proofPillText} numberOfLines={1}>
+                        {t.hero.before}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.proofHalf}>
+                    <View style={[styles.proofPill, { borderColor: 'rgba(16,185,129,0.85)' }]}>
+                      <Text style={styles.proofPillText} numberOfLines={1}>
+                        {t.hero.after}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
               <Text style={styles.imageCaption}>{t.hero.imageCaption}</Text>
             </View>
           </View>
@@ -542,7 +561,20 @@ const styles = StyleSheet.create({
   heroSubtitle: { color: Colors.textSecondary, fontSize: 16, lineHeight: 24, fontFamily: Fonts.body },
   heroMicro: { color: Colors.textMuted, fontSize: 12.5, fontFamily: Fonts.body },
   heroImageWrap: { marginTop: 28, gap: 6 },
-  heroImage: { alignSelf: 'center', borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder },
+  heroImage: { alignSelf: 'center', borderRadius: 18, borderWidth: 1, borderColor: Colors.cardBorder, overflow: 'hidden' },
+  proofBadges: { position: 'absolute', top: '5.5%', left: 0, right: 0, height: '11%', flexDirection: 'row', alignItems: 'center' },
+  proofHalf: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  proofPill: {
+    minWidth: '50%',
+    height: '100%',
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#0A0A0B',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofPillText: { fontFamily: Fonts.display, fontSize: 15, fontWeight: '800', color: '#FFFFFF', letterSpacing: 1.1 },
   imageCaption: { color: Colors.textMuted, fontSize: 11, textAlign: 'right' },
 
   section: { paddingVertical: 52 },
