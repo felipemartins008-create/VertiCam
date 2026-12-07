@@ -993,7 +993,7 @@ const styles = StyleSheet.create({
   },
   flightLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 8.5, fontFamily: Fonts.mono },
   flightValue: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
-  vfShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.12)' },
+  vfShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.12)' },
   vfBottom: { position: 'absolute', bottom: 6, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
   eventTag: {
     borderWidth: 1,
