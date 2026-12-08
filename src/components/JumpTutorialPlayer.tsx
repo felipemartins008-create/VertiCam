@@ -14,41 +14,249 @@ import {
   VolumeX,
   Camera,
   ArrowRight,
-  UploadCloud,
+  ChevronRight,
+  Lock,
+  CheckCircle2,
+  Globe,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { getFlowsCopy } from '../services/i18n';
 
+export type TutorialVideoKey = 'warmup' | 'cmj' | 'marking' | 'sj';
+export type TutorialLang = 'pt' | 'it' | 'en';
+
 interface JumpTutorialPlayerProps {
-  initialTab?: 'setup' | 'cmj' | 'sj';
+  initialTab?: TutorialVideoKey | 'setup';
+  singleVideo?: TutorialVideoKey;
   onReadyToRecord?: () => void;
+  ctaLabel?: string;
+  requireComplete?: boolean;
+  showLanguageSelector?: boolean;
   hideHeader?: boolean;
+  compact?: boolean;
+}
+
+const LANG_OPTIONS: { code: TutorialLang; label: string }[] = [
+  { code: 'pt', label: 'PT' },
+  { code: 'it', label: 'IT' },
+  { code: 'en', label: 'EN' },
+];
+
+const TUTORIAL_META: Record<
+  TutorialLang,
+  {
+    tabs: Record<TutorialVideoKey, { short: string; badge: string; desc: string }>;
+    nextVideoLabel: string;
+    langLabel: string;
+    watchToUnlock: string;
+    videoCompleted: string;
+    unsupportedBrowser: string;
+  }
+> = {
+  pt: {
+    tabs: {
+      warmup: {
+        short: '1. Aquecimento',
+        badge: 'PASSO 1 · AQUECIMENTO',
+        desc: '2 séries × 4 saltos a 75% do máximo + 2 min de descanso',
+      },
+      cmj: {
+        short: '2. Salto CMJ',
+        badge: 'PASSO 2 · COM CONTRAMOVIMENTO',
+        desc: '3 saltos máximos com 3s de pausa entre cada (mesmo vídeo)',
+      },
+      marking: {
+        short: '3. Marcação',
+        badge: 'PASSO 3 · DECOLAGEM E POUSO',
+        desc: 'Confira a IA quadro a quadro para garantir 100% de precisão',
+      },
+      sj: {
+        short: '4. Salto SJ',
+        badge: 'PASSO 4 · SEM CONTRAMOVIMENTO',
+        desc: 'Agache até 90°, pausa total de 2s e exploda sem impulso',
+      },
+    },
+    nextVideoLabel: 'Próximo vídeo',
+    langLabel: 'Idioma do vídeo:',
+    watchToUnlock: 'Assista o vídeo até o final para continuar',
+    videoCompleted: 'Vídeo concluído! Você já pode avançar.',
+    unsupportedBrowser: 'Seu navegador não suporta reprodução de vídeo.',
+  },
+  it: {
+    tabs: {
+      warmup: {
+        short: '1. Riscaldamento',
+        badge: 'FASE 1 · RISCALDAMENTO',
+        desc: '2 serie × 4 salti al 75% del massimo + 2 min di riposo',
+      },
+      cmj: {
+        short: '2. Salto CMJ',
+        badge: 'FASE 2 · CON CONTROMOVIMENTO',
+        desc: '3 salti massimali con 3s di pausa tra uno e l’altro',
+      },
+      marking: {
+        short: '3. Marcatura',
+        badge: 'FASE 3 · STACCO E ATTERRAGGIO',
+        desc: 'Controlla l’IA frame per frame per il 100% di precisione',
+      },
+      sj: {
+        short: '4. Salto SJ',
+        badge: 'FASE 4 · SENZA CONTROMOVIMENTO',
+        desc: 'Scendi a 90°, pausa fermo 2s ed esplodi senza rimbalzo',
+      },
+    },
+    nextVideoLabel: 'Prossimo video',
+    langLabel: 'Lingua video:',
+    watchToUnlock: 'Guarda il video fino alla fine per continuare',
+    videoCompleted: 'Video completato! Ora puoi proseguire.',
+    unsupportedBrowser: 'Il tuo browser non supporta la riproduzione video.',
+  },
+  en: {
+    tabs: {
+      warmup: {
+        short: '1. Warm-up',
+        badge: 'STEP 1 · WARM-UP',
+        desc: '2 sets × 4 jumps at 75% effort + 2 min full rest',
+      },
+      cmj: {
+        short: '2. CMJ Jump',
+        badge: 'STEP 2 · COUNTERMOVEMENT JUMP',
+        desc: '3 max jumps, not back-to-back (wait 3s between each)',
+      },
+      marking: {
+        short: '3. Marking',
+        badge: 'STEP 3 · TAKEOFF & LANDING',
+        desc: 'Check the AI frame by frame for 100% human accuracy',
+      },
+      sj: {
+        short: '4. Squat Jump',
+        badge: 'STEP 4 · SQUAT JUMP (NO DIP)',
+        desc: 'Squat to 90°, 2s dead pause, explode with zero dip',
+      },
+    },
+    nextVideoLabel: 'Next video',
+    langLabel: 'Video language:',
+    watchToUnlock: 'Watch the full video to continue',
+    videoCompleted: 'Video completed! You can continue now.',
+    unsupportedBrowser: 'Your browser does not support video playback.',
+  },
+};
+
+const TAB_ORDER: TutorialVideoKey[] = ['warmup', 'cmj', 'marking', 'sj'];
+
+function resolveTutorialLang(language: string): TutorialLang {
+  if (language === 'pt' || language === 'it' || language === 'en') {
+    return language;
+  }
+  return 'en';
+}
+
+function normalizeInitialTab(tab?: TutorialVideoKey | 'setup'): TutorialVideoKey {
+  if (!tab || tab === 'setup') return 'warmup';
+  return tab;
 }
 
 export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
+  initialTab,
+  singleVideo,
   onReadyToRecord,
+  ctaLabel,
+  requireComplete = false,
+  showLanguageSelector = true,
+  compact = false,
 }) => {
   const { language } = useApp();
   const copy = getFlowsCopy(language).onboarding;
 
+  const [selectedLang, setSelectedLang] = useState<TutorialLang>(() =>
+    resolveTutorialLang(language)
+  );
+  const [activeTab, setActiveTab] = useState<TutorialVideoKey>(
+    singleVideo ?? normalizeInitialTab(initialTab)
+  );
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(true);
   const [hasError, setHasError] = useState<boolean>(false);
+  const [hasCompleted, setHasCompleted] = useState<boolean>(false);
+  const [watchProgress, setWatchProgress] = useState<number>(0);
+
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const maxWatchedRef = useRef<number>(0);
+
+  const currentVideo: TutorialVideoKey = singleVideo ?? activeTab;
+  const meta = TUTORIAL_META[selectedLang];
+  const currentMeta = meta.tabs[currentVideo];
+  const videoSrc = `/tutorials/${currentVideo}-${selectedLang}.mp4`;
 
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = true;
-      videoRef.current.play().catch(() => {
-        setIsPlaying(false);
-      });
+    setSelectedLang(resolveTutorialLang(language));
+  }, [language]);
+
+  useEffect(() => {
+    if (singleVideo) {
+      setActiveTab(singleVideo);
     }
-  }, []);
+  }, [singleVideo]);
+
+  // Reseta o bloqueio apenas quando muda o vídeo (trocar de idioma mantém o progresso se já concluiu)
+  useEffect(() => {
+    setHasCompleted(false);
+    setWatchProgress(0);
+    maxWatchedRef.current = 0;
+  }, [currentVideo]);
+
+  useEffect(() => {
+    setHasError(false);
+    if (videoRef.current) {
+      videoRef.current.muted = isMuted;
+      videoRef.current.load();
+      videoRef.current
+        .play()
+        .then(() => {
+          setIsPlaying(true);
+        })
+        .catch(() => {
+          setIsPlaying(false);
+        });
+    }
+  }, [videoSrc]);
+
+  const handleTimeUpdate = () => {
+    const el = videoRef.current;
+    if (!el || !el.duration || !isFinite(el.duration)) return;
+
+    // Se for obrigatório assistir até o fim, impede pular para frente além do que já foi visto
+    if (requireComplete && !hasCompleted) {
+      if (el.currentTime > maxWatchedRef.current + 1.5) {
+        el.currentTime = maxWatchedRef.current;
+        return;
+      }
+      if (el.currentTime > maxWatchedRef.current) {
+        maxWatchedRef.current = el.currentTime;
+      }
+    }
+
+    const pct = Math.min(100, Math.round((el.currentTime / el.duration) * 100));
+    setWatchProgress((prev) => (pct > prev ? pct : prev));
+    if (pct >= 96 && !hasCompleted) {
+      setHasCompleted(true);
+      setWatchProgress(100);
+    }
+  };
+
+  const handleEnded = () => {
+    setHasCompleted(true);
+    setWatchProgress(100);
+    setIsPlaying(false);
+  };
 
   const togglePlay = () => {
     if (videoRef.current) {
-      if (videoRef.current.paused) {
+      if (videoRef.current.paused || videoRef.current.ended) {
+        if (videoRef.current.ended) {
+          videoRef.current.currentTime = 0;
+        }
         videoRef.current.play();
         setIsPlaying(true);
       } else {
@@ -60,8 +268,9 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
 
   const toggleMute = () => {
     if (videoRef.current) {
-      videoRef.current.muted = !isMuted;
-      setIsMuted(!isMuted);
+      const nextMuted = !isMuted;
+      videoRef.current.muted = nextMuted;
+      setIsMuted(nextMuted);
     }
   };
 
@@ -73,21 +282,88 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     }
   };
 
+  const currentIdx = TAB_ORDER.indexOf(currentVideo);
+  const nextTab: TutorialVideoKey | null =
+    !singleVideo && currentIdx >= 0 && currentIdx < TAB_ORDER.length - 1
+      ? TAB_ORDER[currentIdx + 1]
+      : null;
+
+  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted;
+
   return (
-    <View style={styles.container}>
-      {/* ── PLAYER DE VÍDEO NO FORMATO DO VÍDEO (SEM BORDAS PRETAS) ── */}
+    <View style={[styles.container, compact && styles.containerCompact]}>
+      {/* ── SELETOR DE IDIOMA DO VÍDEO (PT · IT · EN) ── */}
+      {showLanguageSelector && (
+        <View style={styles.langRow}>
+          <View style={styles.langLabelWrap}>
+            <Globe size={13} color="#A1A1AA" />
+            <Text style={styles.langLabelText}>{meta.langLabel}</Text>
+          </View>
+          <View style={styles.langPills}>
+            {LANG_OPTIONS.map((opt) => {
+              const active = selectedLang === opt.code;
+              return (
+                <TouchableOpacity
+                  key={opt.code}
+                  style={[styles.langPill, active && styles.langPillActive]}
+                  onPress={() => setSelectedLang(opt.code)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={[styles.langPillText, active && styles.langPillTextActive]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {/* ── SELETOR DOS 3 VÍDEOS (QUANDO EM MODO ABAS) ── */}
+      {!singleVideo && (
+        <View style={styles.tabsRow}>
+          {TAB_ORDER.map((tabKey) => {
+            const isActive = currentVideo === tabKey;
+            return (
+              <TouchableOpacity
+                key={tabKey}
+                style={[styles.tabPill, isActive && styles.tabPillActive]}
+                onPress={() => setActiveTab(tabKey)}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[styles.tabPillText, isActive && styles.tabPillTextActive]}
+                  numberOfLines={1}
+                >
+                  {meta.tabs[tabKey].short}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* ── RESUMO CURTO DO VÍDEO ATIVO ── */}
+      <View style={styles.captionBox}>
+        <Text style={styles.captionBadge}>{currentMeta.badge}</Text>
+        <Text style={styles.captionDesc}>{currentMeta.desc}</Text>
+      </View>
+
+      {/* ── PLAYER DE VÍDEO 9:16 ── */}
       <View style={styles.videoWrapper}>
         {Platform.OS === 'web' ? (
           <div
             style={{
               position: 'relative',
               width: '100%',
-              maxWidth: '360px',
+              maxWidth: compact ? '290px' : '340px',
               margin: '0 auto',
               borderRadius: '20px',
               overflow: 'hidden',
-              boxShadow: '0 12px 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(230, 30, 42, 0.16)',
+              boxShadow:
+                '0 12px 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(230, 30, 42, 0.16)',
               border: '1px solid rgba(230, 30, 42, 0.32)',
+              backgroundColor: '#0A0A0B',
             }}
           >
             {hasError ? (
@@ -141,34 +417,37 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
               </div>
             ) : (
               <video
+                key={videoSrc}
                 ref={videoRef}
                 playsInline
                 autoPlay
-                loop
+                loop={!requireComplete}
                 muted={isMuted}
-                controls
+                controls={!requireComplete || hasCompleted}
                 preload="auto"
+                onPlay={() => setIsPlaying(true)}
+                onPause={() => setIsPlaying(false)}
+                onTimeUpdate={handleTimeUpdate}
+                onEnded={handleEnded}
                 onError={() => setHasError(true)}
                 style={{
                   width: '100%',
                   height: 'auto',
                   aspectRatio: '9 / 16',
-                  maxHeight: '480px',
+                  maxHeight: compact ? '420px' : '480px',
                   borderRadius: '20px',
                   objectFit: 'cover',
                   display: 'block',
-                  backgroundColor: 'transparent',
+                  backgroundColor: '#0A0A0B',
                 }}
               >
-                <source src="/assets/tutorial-video.mp4" type="video/mp4" />
-                <source src="/tutorial-video.mp4" type="video/mp4" />
-                <source src="/assets/assets/tutorial-video.mp4" type="video/mp4" />
-                Seu navegador não suporta reprodução de vídeo.
+                <source src={videoSrc} type="video/mp4" />
+                {meta.unsupportedBrowser}
               </video>
             )}
 
             {/* Overlay Play Central quando pausado */}
-            {!isPlaying && (
+            {!isPlaying && !hasError && (
               <div
                 onClick={togglePlay}
                 style={{
@@ -219,19 +498,19 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.controlBtn}
+            style={[styles.controlBtn, isMuted && styles.controlBtnHighlight]}
             onPress={toggleMute}
             activeOpacity={0.8}
           >
             {isMuted ? (
-              <VolumeX size={15} color="#A1A1AA" />
+              <VolumeX size={15} color="#F59E0B" />
             ) : (
-              <Volume2 size={15} color={Colors.primary} />
+              <Volume2 size={15} color="#10B981" />
             )}
             <Text
               style={[
                 styles.controlBtnText,
-                !isMuted && { color: Colors.primary },
+                isMuted ? { color: '#F59E0B' } : { color: '#10B981' },
               ]}
             >
               {isMuted ? copy.enableAudio : copy.audioOn}
@@ -246,17 +525,80 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
             <RotateCcw size={15} color="#CBD5E1" />
           </TouchableOpacity>
         </View>
+
+        {/* ── BARRA DE PROGRESSO OBRIGATÓRIO ── */}
+        {requireComplete && Platform.OS === 'web' && (
+          <View style={styles.progressContainer}>
+            <View style={styles.progressHeader}>
+              {hasCompleted ? (
+                <CheckCircle2 size={14} color="#10B981" />
+              ) : (
+                <Lock size={13} color="#F59E0B" />
+              )}
+              <Text
+                style={[
+                  styles.progressText,
+                  hasCompleted && { color: '#10B981' },
+                ]}
+              >
+                {hasCompleted
+                  ? meta.videoCompleted
+                  : `${meta.watchToUnlock} (${watchProgress}%)`}
+              </Text>
+            </View>
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${watchProgress}%`,
+                    backgroundColor: hasCompleted ? '#10B981' : Colors.primary,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* ── BOTÃO SUTIL PARA PRÓXIMO VÍDEO DA SEQUÊNCIA (MODO ABAS) ── */}
+        {nextTab && (
+          <TouchableOpacity
+            style={styles.nextVideoBtn}
+            onPress={() => setActiveTab(nextTab)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.nextVideoBtnText}>
+              {meta.nextVideoLabel}: {meta.tabs[nextTab].short}
+            </Text>
+            <ChevronRight size={16} color="#38BDF8" />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* ── APENAS O BOTÃO PARA A PESSOA ENCAMINHAR O VÍDEO ── */}
+      {/* ── BOTÃO PRINCIPAL PARA AVANÇAR ── */}
       {onReadyToRecord && (
         <TouchableOpacity
-          style={styles.readyBtn}
-          onPress={onReadyToRecord}
-          activeOpacity={0.88}
+          style={[styles.readyBtn, isCtaLocked && styles.readyBtnLocked]}
+          onPress={() => {
+            if (!isCtaLocked) onReadyToRecord();
+          }}
+          disabled={isCtaLocked}
+          activeOpacity={isCtaLocked ? 1 : 0.88}
         >
-          <Text style={styles.readyBtnText}>{copy.sendVideoBtn}</Text>
-          <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
+          {isCtaLocked ? (
+            <Lock size={17} color="#71717A" />
+          ) : null}
+          <Text
+            style={[
+              styles.readyBtnText,
+              isCtaLocked && styles.readyBtnTextLocked,
+            ]}
+          >
+            {ctaLabel ?? copy.sendVideoBtn}
+          </Text>
+          {!isCtaLocked && (
+            <ArrowRight size={20} color="#FFFFFF" strokeWidth={3} />
+          )}
         </TouchableOpacity>
       )}
     </View>
@@ -267,7 +609,120 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
+  },
+  containerCompact: {
+    gap: 10,
+  },
+  langRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#111114',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  langLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  langLabelText: {
+    color: '#A1A1AA',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  langPills: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  langPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#18181B',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  langPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  langPillText: {
+    fontFamily: Fonts.mono,
+    color: '#A1A1AA',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  langPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#111114',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  tabPill: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabPillActive: {
+    backgroundColor: Colors.primary,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+  },
+  tabPillText: {
+    color: '#A1A1AA',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tabPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  captionBox: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#18181B',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    gap: 3,
+  },
+  captionBadge: {
+    fontFamily: Fonts.mono,
+    color: Colors.primary,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  captionDesc: {
+    color: '#E4E4E7',
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 17,
   },
   videoWrapper: {
     width: '100%',
@@ -277,7 +732,7 @@ const styles = StyleSheet.create({
   mobilePlaceholder: {
     height: 380,
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 340,
     backgroundColor: '#18181B',
     borderRadius: 20,
     alignItems: 'center',
@@ -308,6 +763,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
+  controlBtnHighlight: {
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+  },
   controlBtnText: {
     color: '#FFFFFF',
     fontSize: 12,
@@ -322,6 +781,56 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  progressContainer: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#18181B',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  progressText: {
+    color: '#F59E0B',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  progressTrack: {
+    width: '100%',
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  nextVideoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.32)',
+  },
+  nextVideoBtnText: {
+    color: '#38BDF8',
+    fontSize: 12,
+    fontWeight: '700',
   },
   readyBtn: {
     width: '100%',
@@ -341,11 +850,21 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 16,
   },
+  readyBtnLocked: {
+    backgroundColor: '#27272A',
+    shadowOpacity: 0,
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
   readyBtnText: {
     fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.4,
+  },
+  readyBtnTextLocked: {
+    color: '#71717A',
   },
 });

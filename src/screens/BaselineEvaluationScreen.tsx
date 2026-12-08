@@ -15,12 +15,14 @@ import {
   Activity,
   Calendar,
   Sparkles,
+  Play,
+  X,
 } from 'lucide-react-native';
 import { useApp } from '../context/AppContext';
 import { Colors, Fonts } from '../theme/colors';
 import { PrescriptionEngine } from '../services/prescriptionEngine';
 import { RealJumpCamera } from '../components/RealJumpCamera';
-import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
+import { JumpTutorialPlayer, TutorialVideoKey } from '../components/JumpTutorialPlayer';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { getFlowsCopy, getAuthPaywallCopy } from '../services/i18n';
 import {
@@ -33,7 +35,7 @@ import {
 const { width } = Dimensions.get('window');
 const isDesktop = width >= 768;
 
-type EvalPhase = 'tutorial' | 'camera_test' | 'results';
+type EvalPhase = 'warmup_tutorial' | 'cmj_tutorial' | 'marking_tutorial' | 'sj_tutorial' | 'tutorial' | 'camera_test' | 'results';
 type JumpType = 'CMJ' | 'SJ';
 
 export const BaselineEvaluationScreen: React.FC = () => {
@@ -50,10 +52,23 @@ export const BaselineEvaluationScreen: React.FC = () => {
   } = useApp();
   const copy = getFlowsCopy(language).baseline;
 
-  // Restaura avaliação em andamento se o celular recarregou a aba ao abrir a câmera (validade 2h)
+  // Restaura avaliação em andamento se o celular recarregou a aba ao abrir a câmera (validade 20 min)
   const initialDraft = React.useMemo(() => loadEvalDraft(), []);
 
-  const [phase, setPhase] = useState<EvalPhase>(initialDraft?.phase ?? 'camera_test');
+  const isAlreadyCalibrated = Boolean(
+    userProfile?.hasCompletedInitialEvaluation ||
+      jumpHistory.length > 0 ||
+      officialEvaluations.length > 0
+  );
+
+  // Novo usuário já passou pelo Aquecimento no Onboarding Passo 3 -> entra direto no vídeo do CMJ.
+  // Usuário já calibrado refazendo avaliação pelo Dashboard -> começa pelo vídeo de Aquecimento.
+  const defaultInitialPhase: EvalPhase = isAlreadyCalibrated ? 'warmup_tutorial' : 'cmj_tutorial';
+  const [phase, setPhase] = useState<EvalPhase>(
+    initialDraft?.phase && initialDraft.phase !== 'tutorial'
+      ? initialDraft.phase
+      : defaultInitialPhase
+  );
 
   // Avaliação: 3 CMJ + 3 SJ
   const [currentJumpType, setCurrentJumpType] = useState<JumpType>(
@@ -64,6 +79,11 @@ export const BaselineEvaluationScreen: React.FC = () => {
   // Resultados registrados (salvos diretamente da câmera real)
   const [cmjScores, setCmjScores] = useState<number[]>(initialDraft?.cmjScores ?? []);
   const [sjScores, setSjScores] = useState<number[]>(initialDraft?.sjScores ?? []);
+  const [openTutorialVideo, setOpenTutorialVideo] = useState<TutorialVideoKey | null>(null);
+
+  useEffect(() => {
+    setOpenTutorialVideo(null);
+  }, [currentJumpType]);
 
   useEffect(() => {
     saveEvalDraft({
@@ -88,21 +108,9 @@ export const BaselineEvaluationScreen: React.FC = () => {
         setSjScores((prev) => prev.slice(0, -1));
       }
     } else if (currentJumpType === 'SJ') {
-      setCurrentJumpType('CMJ');
-      setCurrentAttempt(3);
-      setCmjScores((prev) => prev.slice(0, 2));
+      setPhase('sj_tutorial');
     } else {
-      clearEvalDraft();
-      const isCalibrated = Boolean(
-        userProfile?.hasCompletedInitialEvaluation ||
-          jumpHistory.length > 0 ||
-          officialEvaluations.length > 0
-      );
-      if (isCalibrated) {
-        navigate('Dashboard');
-      } else {
-        navigate('OnboardingTutorial');
-      }
+      setPhase('marking_tutorial');
     }
   };
 
@@ -115,6 +123,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
       if (nextScores.length >= 3) {
         setCurrentJumpType('SJ');
         setCurrentAttempt(1);
+        setPhase('sj_tutorial');
       } else {
         setCurrentAttempt(nextScores.length + 1);
       }
@@ -139,9 +148,10 @@ export const BaselineEvaluationScreen: React.FC = () => {
       if (currentAttempt < 3) {
         setCurrentAttempt(currentAttempt + 1);
       } else {
-        // Passa para SJ (Squat Jump)
+        // Passa para o vídeo tutorial do SJ (Squat Jump) antes da câmera SJ
         setCurrentJumpType('SJ');
         setCurrentAttempt(1);
+        setPhase('sj_tutorial');
       }
     } else {
       // JumpType === 'SJ'
@@ -216,7 +226,167 @@ export const BaselineEvaluationScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* ── FASE 1: TUTORIAL E REGRAS DE EXECUÇÃO COM DEMONSTRAÇÕES ── */}
+      {/* ── ETAPAS SEQUENCIAIS DE VÍDEO OBRIGATÓRIO (AQUECIMENTO -> CMJ -> MARCAÇÃO -> SJ) ── */}
+      {(phase === 'warmup_tutorial' ||
+        phase === 'cmj_tutorial' ||
+        phase === 'marking_tutorial' ||
+        phase === 'sj_tutorial') && (() => {
+        const stepConfig =
+          phase === 'warmup_tutorial'
+            ? {
+                video: 'warmup' as TutorialVideoKey,
+                badge:
+                  language === 'pt'
+                    ? 'ETAPA 1 DE 4 · AQUECIMENTO'
+                    : language === 'it'
+                    ? 'FASE 1 DI 4 · RISCALDAMENTO'
+                    : 'STEP 1 OF 4 · WARM-UP',
+                heading:
+                  language === 'pt'
+                    ? 'Faça o aquecimento antes de começar'
+                    : language === 'it'
+                    ? 'Fai il riscaldamento prima di iniziare'
+                    : 'Complete your warm-up first',
+                cta:
+                  language === 'pt'
+                    ? 'FINALIZEI O AQUECIMENTO'
+                    : language === 'it'
+                    ? 'HO FINITO IL RISCALDAMENTO'
+                    : 'I FINISHED THE WARM-UP',
+                onNext: () => setPhase('cmj_tutorial'),
+                onBack: () => {
+                  clearEvalDraft();
+                  navigate(isAlreadyCalibrated ? 'Dashboard' : 'OnboardingTutorial');
+                },
+              }
+            : phase === 'cmj_tutorial'
+            ? {
+                video: 'cmj' as TutorialVideoKey,
+                badge:
+                  language === 'pt'
+                    ? 'ETAPA 2 DE 4 · SALTO CMJ'
+                    : language === 'it'
+                    ? 'FASE 2 DI 4 · SALTO CMJ'
+                    : 'STEP 2 OF 4 · CMJ JUMP',
+                heading:
+                  language === 'pt'
+                    ? 'Como gravar o Salto com Contramovimento'
+                    : language === 'it'
+                    ? 'Come registrare il Salto con Contromovimento'
+                    : 'How to record your Countermovement Jump',
+                cta:
+                  language === 'pt'
+                    ? 'PRÓXIMO: COMO MARCAR OS SALTOS'
+                    : language === 'it'
+                    ? 'AVANTI: COME SEGNARE I SALTI'
+                    : 'NEXT: HOW TO MARK YOUR JUMPS',
+                onNext: () => setPhase('marking_tutorial'),
+                onBack: () => {
+                  if (isAlreadyCalibrated) {
+                    setPhase('warmup_tutorial');
+                  } else {
+                    clearEvalDraft();
+                    navigate('OnboardingTutorial');
+                  }
+                },
+              }
+            : phase === 'marking_tutorial'
+            ? {
+                video: 'marking' as TutorialVideoKey,
+                badge:
+                  language === 'pt'
+                    ? 'ETAPA 3 DE 4 · MARCAÇÃO PRECISA'
+                    : language === 'it'
+                    ? 'FASE 3 DI 4 · MARCATURA PRECISA'
+                    : 'STEP 3 OF 4 · PRECISE MARKING',
+                heading:
+                  language === 'pt'
+                    ? 'Como marcar Decolagem e Pouso no vídeo'
+                    : language === 'it'
+                    ? 'Come segnare Stacco e Atterraggio nel video'
+                    : 'How to mark Takeoff & Landing in your video',
+                cta:
+                  language === 'pt'
+                    ? 'ENTENDI, ENVIAR E MARCAR CMJ'
+                    : language === 'it'
+                    ? 'CAPITO, INVIA E SEGNA CMJ'
+                    : 'GOT IT, UPLOAD & MARK CMJ',
+                onNext: () => {
+                  setCurrentJumpType('CMJ');
+                  setPhase('camera_test');
+                },
+                onBack: () => setPhase('cmj_tutorial'),
+              }
+            : {
+                video: 'sj' as TutorialVideoKey,
+                badge:
+                  language === 'pt'
+                    ? 'ETAPA 4 DE 4 · SALTO SJ'
+                    : language === 'it'
+                    ? 'FASE 4 DI 4 · SALTO SJ'
+                    : 'STEP 4 OF 4 · SQUAT JUMP',
+                heading:
+                  language === 'pt'
+                    ? 'Agora o Salto sem Contramovimento (SJ)'
+                    : language === 'it'
+                    ? 'Ora il Salto senza Contromovimento (SJ)'
+                    : 'Now the Squat Jump (No Countermovement)',
+                cta:
+                  language === 'pt'
+                    ? 'ENTENDI, ENVIAR E MARCAR SJ'
+                    : language === 'it'
+                    ? 'CAPITO, INVIA E SEGNA SJ'
+                    : 'GOT IT, UPLOAD & MARK SJ',
+                onNext: () => {
+                  setCurrentJumpType('SJ');
+                  setPhase('camera_test');
+                },
+                onBack: () => {
+                  setCurrentJumpType('CMJ');
+                  setCurrentAttempt(3);
+                  setCmjScores((prev) => prev.slice(0, 2));
+                  setPhase('camera_test');
+                },
+              };
+
+        return (
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.topHeader}>
+              <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <TouchableOpacity
+                  onPress={stepConfig.onBack}
+                  style={styles.backBtn}
+                  activeOpacity={0.8}
+                >
+                  <ArrowLeft size={16} color="#94A3B8" />
+                  <Text style={styles.backBtnText}>{copy.back}</Text>
+                </TouchableOpacity>
+                <VertiCamLogo size="large" />
+                <View style={{ width: 64 }} />
+              </View>
+            </View>
+
+            <View style={styles.topBadge}>
+              <Activity size={12} color={Colors.primary} />
+              <Text style={styles.topBadgeText}>{stepConfig.badge}</Text>
+            </View>
+
+            <Text style={styles.screenHeading}>{stepConfig.heading}</Text>
+
+            <JumpTutorialPlayer
+              key={stepConfig.video}
+              singleVideo={stepConfig.video}
+              requireComplete
+              showLanguageSelector
+              hideHeader
+              ctaLabel={stepConfig.cta}
+              onReadyToRecord={stepConfig.onNext}
+            />
+          </ScrollView>
+        );
+      })()}
+
+      {/* ── FASE LEGADA: TUTORIAL E REGRAS DE EXECUÇÃO ── */}
       {phase === 'tutorial' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.topBadge}>
@@ -330,6 +500,109 @@ export const BaselineEvaluationScreen: React.FC = () => {
                 <Text style={styles.warmupEyebrow}>{warmup.eyebrow}</Text>
                 <Text style={styles.warmupLine}>{warmup.line}</Text>
                 <Text style={styles.warmupSub}>{warmup.sub}</Text>
+              </View>
+            );
+          })()}
+
+          {/* Acesso rápido aos vídeos tutoriais da etapa atual (CMJ / Marcação / SJ) */}
+          {(() => {
+            const videoLabels =
+              language === 'pt'
+                ? {
+                    cmj: 'Vídeo: Salto CMJ',
+                    marking: 'Vídeo: Como marcar',
+                    sj: 'Vídeo: Salto SJ',
+                    close: 'Fechar vídeo',
+                  }
+                : language === 'it'
+                ? {
+                    cmj: 'Video: Salto CMJ',
+                    marking: 'Video: Come segnare',
+                    sj: 'Video: Salto SJ',
+                    close: 'Chiudi video',
+                  }
+                : {
+                    cmj: 'Video: CMJ Jump',
+                    marking: 'Video: How to mark',
+                    sj: 'Video: Squat Jump',
+                    close: 'Close video',
+                  };
+
+            const toggleVideo = (key: TutorialVideoKey) => {
+              setOpenTutorialVideo((prev) => (prev === key ? null : key));
+            };
+
+            return (
+              <View style={styles.inlineTutorialWrap}>
+                <View style={styles.inlineTutorialBtnRow}>
+                  {currentJumpType === 'CMJ' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[
+                          styles.inlineTutorialBtn,
+                          openTutorialVideo === 'cmj' && styles.inlineTutorialBtnActive,
+                        ]}
+                        onPress={() => toggleVideo('cmj')}
+                        activeOpacity={0.85}
+                      >
+                        <Play size={13} color={openTutorialVideo === 'cmj' ? '#FFFFFF' : Colors.primary} />
+                        <Text style={styles.inlineTutorialBtnText}>{videoLabels.cmj}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.inlineTutorialBtn,
+                          styles.inlineTutorialBtnSj,
+                          openTutorialVideo === 'marking' && styles.inlineTutorialBtnActive,
+                        ]}
+                        onPress={() => toggleVideo('marking')}
+                        activeOpacity={0.85}
+                      >
+                        <Play size={13} color={openTutorialVideo === 'marking' ? '#FFFFFF' : '#38BDF8'} />
+                        <Text style={styles.inlineTutorialBtnText}>{videoLabels.marking}</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <TouchableOpacity
+                        style={[
+                          styles.inlineTutorialBtn,
+                          openTutorialVideo === 'sj' && styles.inlineTutorialBtnActive,
+                        ]}
+                        onPress={() => toggleVideo('sj')}
+                        activeOpacity={0.85}
+                      >
+                        <Play size={13} color={openTutorialVideo === 'sj' ? '#FFFFFF' : Colors.primary} />
+                        <Text style={styles.inlineTutorialBtnText}>{videoLabels.sj}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.inlineTutorialBtn,
+                          styles.inlineTutorialBtnSj,
+                          openTutorialVideo === 'marking' && styles.inlineTutorialBtnActive,
+                        ]}
+                        onPress={() => toggleVideo('marking')}
+                        activeOpacity={0.85}
+                      >
+                        <Play size={13} color={openTutorialVideo === 'marking' ? '#FFFFFF' : '#38BDF8'} />
+                        <Text style={styles.inlineTutorialBtnText}>{videoLabels.marking}</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
+
+                {openTutorialVideo && (
+                  <View style={styles.inlineTutorialDrawer}>
+                    <TouchableOpacity
+                      style={styles.inlineTutorialCloseBtn}
+                      onPress={() => setOpenTutorialVideo(null)}
+                      activeOpacity={0.8}
+                    >
+                      <X size={14} color="#A1A1AA" />
+                      <Text style={styles.inlineTutorialCloseText}>{videoLabels.close}</Text>
+                    </TouchableOpacity>
+                    <JumpTutorialPlayer singleVideo={openTutorialVideo} compact />
+                  </View>
+                )}
               </View>
             );
           })()}
@@ -678,6 +951,65 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#D4D4D8',
     lineHeight: 16,
+  },
+  inlineTutorialWrap: {
+    width: '100%',
+    gap: 10,
+  },
+  inlineTutorialBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    width: '100%',
+  },
+  inlineTutorialBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#18181B',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  inlineTutorialBtnSj: {
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+  },
+  inlineTutorialBtnActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  inlineTutorialBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  inlineTutorialDrawer: {
+    width: '100%',
+    backgroundColor: '#111114',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.28)',
+    gap: 8,
+  },
+  inlineTutorialCloseBtn: {
+    alignSelf: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#18181B',
+  },
+  inlineTutorialCloseText: {
+    color: '#A1A1AA',
+    fontSize: 11,
+    fontWeight: '700',
   },
 
   // Câmera

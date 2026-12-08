@@ -45,7 +45,7 @@ export interface WorkoutSessionDraft {
 
 export interface BaselineEvaluationDraft {
   savedAt: number;
-  phase: 'tutorial' | 'camera_test' | 'results';
+  phase: 'warmup_tutorial' | 'cmj_tutorial' | 'marking_tutorial' | 'sj_tutorial' | 'tutorial' | 'camera_test' | 'results';
   currentJumpType: 'CMJ' | 'SJ';
   currentAttempt: number;
   cmjScores: number[];

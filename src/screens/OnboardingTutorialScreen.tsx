@@ -494,8 +494,21 @@ export const OnboardingTutorialScreen: React.FC = () => {
               <View style={styles.tutorialHeroUnderline} />
             </View>
 
-            {/* E EM BAIXO O VÍDEO COM CONTROLES E BOTÃO */}
-            <JumpTutorialPlayer hideHeader onReadyToRecord={handleStartInitialEvaluation} />
+            {/* PASSO 1 DA AVALIAÇÃO: VÍDEO DE AQUECIMENTO OBRIGATÓRIO + BOTÃO FINALIZEI O AQUECIMENTO */}
+            <JumpTutorialPlayer
+              singleVideo="warmup"
+              requireComplete
+              showLanguageSelector
+              hideHeader
+              ctaLabel={
+                language === 'pt'
+                  ? 'FINALIZEI O AQUECIMENTO'
+                  : language === 'it'
+                  ? 'HO FINITO IL RISCALDAMENTO'
+                  : 'I FINISHED THE WARM-UP'
+              }
+              onReadyToRecord={handleStartInitialEvaluation}
+            />
           </View>
         )}
       </ScrollView>

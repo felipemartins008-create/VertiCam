@@ -193,9 +193,9 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     },
     welcomeAuthor: { name: 'Lucas M.', initial: 'L' },
     baselineWarmup: {
-      eyebrow: 'AQUECIMENTO PADRÃO ANTES DE GRAVAR (~3 MIN)',
-      line: '1×10 Mobilidade Tornozelo + Quadril  •  2×4 CMJ Submáximos (~75%)',
-      sub: 'Acordar o SNC antes dos saltos evita resultados baixos a frio e padroniza sua referência com o treino.',
+      eyebrow: 'AQUECIMENTO PADRÃO ANTES DE GRAVAR',
+      line: '2×4 Saltos a ~75% do máximo  •  Descanso de 2 min',
+      sub: 'Acorda as pernas e o SNC sem fadiga antes de gravar os 3 saltos máximos.',
     },
   },
 
@@ -299,9 +299,9 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     },
     welcomeAuthor: { name: 'Filippo R.', initial: 'F' },
     baselineWarmup: {
-      eyebrow: 'RISCALDAMENTO STANDARD PRIMA DI REGISTRARE (~3 MIN)',
-      line: '1×10 Mobilità Caviglia + Anca  •  2×4 CMJ Submassimali (~75%)',
-      sub: 'Attivare il SNC prima dei salti evita risultati falsati a freddo e standardizza la tua linea di base.',
+      eyebrow: 'RISCALDAMENTO STANDARD PRIMA DI REGISTRARE',
+      line: '2×4 Salti al ~75% del massimo  •  Riposo 2 minuti',
+      sub: 'Attiva le gambe e il SNC senza affaticarti prima dei 3 salti massimali.',
     },
   },
 
@@ -405,9 +405,9 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     },
     welcomeAuthor: { name: 'Tyler H.', initial: 'T' },
     baselineWarmup: {
-      eyebrow: 'STANDARD WARM-UP BEFORE RECORDING (~3 MIN)',
-      line: '1×10 Ankle + Hip Mobility  •  2×4 Submax CMJ (~75%)',
-      sub: 'Priming your CNS before testing prevents cold jumps and standardizes your baseline with daily workouts.',
+      eyebrow: 'STANDARD WARM-UP BEFORE RECORDING',
+      line: '2×4 Jumps at ~75% effort  •  Rest 2 full minutes',
+      sub: 'Wakes up your legs and CNS without fatigue before recording your 3 max jumps.',
     },
   },
 
