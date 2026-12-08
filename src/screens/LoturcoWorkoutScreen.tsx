@@ -29,6 +29,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { Colors, Fonts } from '../theme/colors';
 import { RealJumpCamera } from '../components/RealJumpCamera';
+import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
 import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
 import {
@@ -175,6 +176,9 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         : 'dumbbells')
   );
   const [kneePain, setKneePain] = useState<number>(initialDraft?.kneePain ?? 0);
+  const [showOplIntroVideo, setShowOplIntroVideo] = useState<boolean>(
+    completedSessionsCount === 0
+  );
 
   // Passo 1: Ativação Neural Padronizada (antes do Check Neural CMJ)
   const [activationMobilityDone, setActivationMobilityDone] = useState<boolean>(
@@ -1018,6 +1022,74 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       ══════════════════════════════════════════════════════════════ */}
       {step === 'pre_setup' && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Vídeo introdutório do treino OPL (aberto automaticamente no 1º treino, opcional depois) */}
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: '#111114',
+              borderRadius: 16,
+              padding: 12,
+              borderWidth: 1,
+              borderColor: showOplIntroVideo
+                ? 'rgba(230, 30, 42, 0.35)'
+                : 'rgba(255, 255, 255, 0.1)',
+              gap: 10,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => setShowOplIntroVideo((v) => !v)}
+              activeOpacity={0.85}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: 'rgba(230, 30, 42, 0.18)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Play size={13} color={Colors.primary} />
+                </View>
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', flex: 1 }}>
+                  {language === 'pt'
+                    ? 'Como funciona seu treino OPL (50s)'
+                    : language === 'it'
+                    ? 'Come funziona il tuo allenamento OPL (50s)'
+                    : 'How your OPL workout works (50s)'}
+                </Text>
+              </View>
+              <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: '800' }}>
+                {showOplIntroVideo
+                  ? language === 'pt'
+                    ? 'Ocultar'
+                    : language === 'it'
+                    ? 'Nascondi'
+                    : 'Hide'
+                  : language === 'pt'
+                  ? 'Assistir'
+                  : language === 'it'
+                  ? 'Guarda'
+                  : 'Watch'}
+              </Text>
+            </TouchableOpacity>
+            {showOplIntroVideo && (
+              <JumpTutorialPlayer
+                singleVideo="opl"
+                showLanguageSelector
+                hideHeader
+                compact
+              />
+            )}
+          </View>
           {isUnder48hRest && (
             <View style={styles.appleWarnStrip}>
               <AlertTriangle size={14} color="#FBBF24" />

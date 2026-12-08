@@ -23,7 +23,7 @@ import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { getFlowsCopy } from '../services/i18n';
 
-export type TutorialVideoKey = 'warmup' | 'cmj' | 'marking' | 'sj';
+export type TutorialVideoKey = 'warmup' | 'cmj' | 'marking' | 'sj' | 'opl';
 export type TutorialLang = 'pt' | 'it' | 'en';
 
 interface JumpTutorialPlayerProps {
@@ -76,6 +76,11 @@ const TUTORIAL_META: Record<
         badge: 'PASSO 4 · SEM CONTRAMOVIMENTO',
         desc: 'Agache até 90°, pausa total de 2s e exploda sem impulso',
       },
+      opl: {
+        short: '5. Treino OPL',
+        badge: 'GUIA DO TREINO · POTÊNCIA OPL',
+        desc: 'Check-in SNC, Zona Ótima (~20 cm), ajuste +2/-2 kg e corte por fadiga',
+      },
     },
     nextVideoLabel: 'Próximo vídeo',
     langLabel: 'Idioma do vídeo:',
@@ -105,6 +110,11 @@ const TUTORIAL_META: Record<
         badge: 'FASE 4 · SENZA CONTROMOVIMENTO',
         desc: 'Scendi a 90°, pausa fermo 2s ed esplodi senza rimbalzo',
       },
+      opl: {
+        short: '5. Allenamento OPL',
+        badge: 'GUIDA ALLENAMENTO · POTENZA OPL',
+        desc: 'Check-in SNC, Zona Ottimale (~20 cm), carico +2/-2 kg e stop fatica',
+      },
     },
     nextVideoLabel: 'Prossimo video',
     langLabel: 'Lingua video:',
@@ -133,6 +143,11 @@ const TUTORIAL_META: Record<
         short: '4. Squat Jump',
         badge: 'STEP 4 · SQUAT JUMP (NO DIP)',
         desc: 'Squat to 90°, 2s dead pause, explode with zero dip',
+      },
+      opl: {
+        short: '5. OPL Workout',
+        badge: 'WORKOUT GUIDE · OPL POWER',
+        desc: 'CNS Check-in, Optimum Zone (~8 in), load +5/-5 lb & fatigue cutoff',
       },
     },
     nextVideoLabel: 'Next video',
