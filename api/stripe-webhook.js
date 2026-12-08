@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { sendMetaCapiEvent } = require('./meta-capi');
 const { recordSaleAttribution, recordInvoiceRevenue } = require('./_lib/attribution');
+const { sendWelcomeEmail } = require('./_lib/welcomeEmail');
 const {
   ACTIVE_STATUSES,
   STRIPE_SECRET_KEY,
@@ -253,8 +254,11 @@ const handler = async (req, res) => {
   let syncResult = { skipped: true };
 
   try {
-    if (eventType === 'checkout.session.completed') {
-      const paid = obj.payment_status === 'paid' || obj.payment_status === 'no_payment_required';
+    if (eventType === 'checkout.session.completed' || eventType === 'checkout.session.async_payment_succeeded') {
+      const paid =
+        eventType === 'checkout.session.async_payment_succeeded' ||
+        obj.payment_status === 'paid' ||
+        obj.payment_status === 'no_payment_required';
       if (paid) {
         syncResult = await updateSupabaseProfile({
           userId,
@@ -303,6 +307,14 @@ const handler = async (req, res) => {
             content_name: planId ? `VertiCam Pro (${planId})` : 'VertiCam Pro',
             content_type: 'product',
           },
+        });
+
+        // E-mail automático de boas-vindas com botão direto para ativar/entrar no app (PT, IT, EN)
+        await sendWelcomeEmail({
+          to: email,
+          sessionId: obj.id || null,
+          locale: obj.locale || null,
+          currency,
         });
       }
     } else if (eventType === 'invoice.paid') {
