@@ -227,24 +227,50 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     setHasError(false);
     const el = videoRef.current;
     if (!el) return;
+
+    // Garante que nenhum outro <video> na página fique tocando áudio em paralelo
+    if (typeof document !== 'undefined') {
+      document.querySelectorAll('video').forEach((other) => {
+        if (other !== el && !other.paused) {
+          other.pause();
+        }
+      });
+    }
+
+    let cancelled = false;
     el.muted = isMuted;
-    el.load();
+    el.currentTime = 0;
     el.play()
       .then(() => {
-        setIsPlaying(true);
+        if (!cancelled) setIsPlaying(true);
       })
       .catch(() => {
+        if (cancelled) return;
         // Se o navegador bloquear autoplay com som na 1ª tela sem gesto prévio, inicia mudo ou espera clique
         if (!el.muted) {
           el.muted = true;
           setIsMuted(true);
           el.play()
-            .then(() => setIsPlaying(true))
-            .catch(() => setIsPlaying(false));
+            .then(() => {
+              if (!cancelled) setIsPlaying(true);
+            })
+            .catch(() => {
+              if (!cancelled) setIsPlaying(false);
+            });
         } else {
           setIsPlaying(false);
         }
       });
+
+    // Cleanup obrigatório: ao desmontar ou trocar de vídeo, interrompe áudio imediatamente
+    return () => {
+      cancelled = true;
+      try {
+        el.pause();
+        el.muted = true;
+        el.currentTime = 0;
+      } catch {}
+    };
   }, [videoSrc]);
 
   const handleTimeUpdate = () => {
@@ -458,7 +484,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 key={videoSrc}
                 ref={videoRef}
                 playsInline
-                autoPlay
                 loop={!requireComplete}
                 muted={isMuted}
                 preload="auto"
