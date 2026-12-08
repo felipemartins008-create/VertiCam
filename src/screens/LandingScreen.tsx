@@ -499,8 +499,8 @@ const ShowcaseCarousel: React.FC<{
         100% { transform: translate3d(-50%, 0, 0); }
       }
       @keyframes vcPhoneFloat3D {
-        0%, 100% { transform: perspective(1200px) rotateY(-14deg) rotateX(6deg) translateY(0px); }
-        50% { transform: perspective(1200px) rotateY(-8deg) rotateX(3deg) translateY(-10px); }
+        0%, 100% { transform: perspective(1400px) rotateY(-9deg) rotateX(3deg) translateY(0px); }
+        50% { transform: perspective(1400px) rotateY(-4deg) rotateX(1.5deg) translateY(-8px); }
       }
     `;
     document.head.appendChild(style);
@@ -601,33 +601,34 @@ const ShowcaseCarousel: React.FC<{
                     flexDirection: 'column',
                     alignItems: 'center',
                     transformStyle: 'preserve-3d',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
                     animation: isHovered
                       ? 'none'
                       : `vcPhoneFloat3D 5.6s ease-in-out ${-(idx * 1.1)}s infinite`,
                     transform: isHovered
-                      ? 'perspective(1200px) rotateY(0deg) rotateX(0deg) translateY(-14px) scale(1.05)'
+                      ? 'perspective(1400px) rotateY(0deg) rotateX(0deg) translateY(-12px) scale(1.04)'
                       : undefined,
-                    transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease',
-                    filter: isHovered
-                      ? 'drop-shadow(0 30px 38px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 24px rgba(230, 30, 42, 0.34))'
-                      : 'drop-shadow(0 20px 26px rgba(0, 0, 0, 0.72))',
+                    transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 >
                   <Image
                     source={img}
-                    style={{ width: itemW, height: Math.round(itemW * 2) }}
+                    style={{ width: itemW, height: Math.round(itemW * 2.08) }}
                     resizeMode="contain"
                   />
-                  {/* Sombra de piso 3D flutuante */}
+                  {/* Sombra de piso 3D flutuante (em div separado para não embaçar o texto da imagem) */}
                   <div
                     style={{
-                      width: '72%',
-                      height: '14px',
-                      marginTop: '-6px',
+                      width: '76%',
+                      height: '16px',
+                      marginTop: '-4px',
                       borderRadius: '50%',
-                      background:
-                        'radial-gradient(ellipse at center, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0) 75%)',
-                      filter: 'blur(4px)',
+                      background: isHovered
+                        ? 'radial-gradient(ellipse at center, rgba(230,30,42,0.42) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0) 78%)'
+                        : 'radial-gradient(ellipse at center, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 75%)',
+                      filter: 'blur(5px)',
+                      transition: 'background 0.35s ease',
                     }}
                   />
                 </div>
