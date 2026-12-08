@@ -1,11 +1,5 @@
-const { CURRENCY_PRICING, getUserFromRequest, getProfileByUserId, getPriceId, isPlanId, stripe } = require('./_lib/billing');
+const { getUserFromRequest, getProfileByUserId, getPriceId, isPlanId, stripe } = require('./_lib/billing');
 const { attributionToMetadata } = require('./_lib/attribution');
-
-const PIX_MANDATE_BY_PLAN = {
-  '1_month': { schedule: 'monthly', reference: 'VertiCam Pro Mensal' },
-  '3_months': { schedule: 'quarterly', reference: 'VertiCam Pro Trimestral' },
-  '6_months': { schedule: 'halfyearly', reference: 'VertiCam Pro Semestral' },
-};
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || process.env.EXPO_PUBLIC_STRIPE_SECRET_KEY;
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
@@ -149,20 +143,6 @@ module.exports = async (req, res) => {
       form.customer_email = email.trim();
     }
 
-    if (currency === 'brl' && PIX_MANDATE_BY_PLAN[planId] && CURRENCY_PRICING.brl[planId]) {
-      const pixPlan = PIX_MANDATE_BY_PLAN[planId];
-      form.payment_method_options = {
-        pix: {
-          mandate_options: {
-            payment_schedule: pixPlan.schedule,
-            amount_type: 'maximum',
-            amount: CURRENCY_PRICING.brl[planId],
-            reference: pixPlan.reference,
-          },
-        },
-      };
-    }
-
     let created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
     const errMsg = String((created.data && created.data.error && created.data.error.message) || '').toLowerCase();
     if (created.status === 400 && currency !== 'brl' && /currenc|moeda/.test(errMsg)) {
@@ -171,14 +151,7 @@ module.exports = async (req, res) => {
       form.line_items = [{ price: await getPriceId(planId, 'brl'), quantity: 1 }];
       created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
     }
-    let badParam = String((created.data && created.data.error && created.data.error.param) || '');
-    if (created.status === 400 && badParam.startsWith('payment_method_options')) {
-      // Versão da API ou conta sem suporte a pix.mandate_options no Checkout: segue com padrão da Stripe
-      console.warn('[create-checkout-session] removendo payment_method_options.pix:', created.data && created.data.error && created.data.error.message);
-      delete form.payment_method_options;
-      created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
-      badParam = String((created.data && created.data.error && created.data.error.param) || '');
-    }
+    const badParam = String((created.data && created.data.error && created.data.error.param) || '');
     if (created.status === 400 && badParam.startsWith('saved_payment_method_options')) {
       // Conta/versão da API sem esse recurso: segue sem listar cartões salvos
       delete form.saved_payment_method_options;
