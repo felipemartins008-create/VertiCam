@@ -473,191 +473,173 @@ const SecondaryButton: React.FC<{ label: string; onPress: () => void; full?: boo
   </TouchableOpacity>
 );
 
-// Carrossel das telas reais: passa sozinho, para quando a pessoa mexe; setas no computador
+// Carrossel 3D contínuo das telas reais: gira constantemente em loop infinito (pausa ao passar o mouse)
 const ShowcaseCarousel: React.FC<{
   items: Array<{ title: string; text: string }>;
   images: any[];
   screenWidth: number;
 }> = ({ items, images, screenWidth }) => {
-  const scrollRef = useRef<ScrollView>(null);
-  const [index, setIndex] = useState(0);
-  const pausedUntil = useRef(0);
-  const containerW = Math.min(screenWidth, 1080) - 40;
-  const gap = 18;
-  const visible = screenWidth >= 1100 ? 4 : screenWidth >= 900 ? 3 : screenWidth >= 600 ? 2 : 1;
-  const itemW = visible === 1 ? Math.min(240, Math.round(containerW * 0.72)) : Math.floor((containerW - gap * (visible - 1)) / visible);
-  const step = itemW + gap;
-  const lastIndex = Math.max(0, items.length - visible);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [isTrackPaused, setIsTrackPaused] = useState<boolean>(false);
 
-  const goTo = (i: number, user = false) => {
-    const next = i > lastIndex ? 0 : i < 0 ? lastIndex : i;
-    if (user) pausedUntil.current = Date.now() + 8000;
-    setIndex(next);
-    scrollRef.current?.scrollTo({ x: next * step, animated: true });
-  };
+  const containerW = Math.min(screenWidth, 1180) - 24;
+  const gap = screenWidth >= 900 ? 28 : 18;
+  const itemW = screenWidth >= 1100 ? 236 : screenWidth >= 700 ? 216 : 196;
+  const durationSec = Math.max(22, items.length * 5.2);
 
+  // Injeta keyframes de rolagem infinita suave 60fps + flutuação 3D no Web
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (Date.now() < pausedUntil.current) return;
-      setIndex((i) => {
-        const next = i >= lastIndex ? 0 : i + 1;
-        scrollRef.current?.scrollTo({ x: next * step, animated: true });
-        return next;
-      });
-    }, 3200);
-    return () => clearInterval(timer);
-  }, [lastIndex, step]);
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (document.getElementById('vc-showcase-3d-keyframes')) return;
+    const style = document.createElement('style');
+    style.id = 'vc-showcase-3d-keyframes';
+    style.textContent = `
+      @keyframes vcShowcaseMarquee {
+        0% { transform: translate3d(0, 0, 0); }
+        100% { transform: translate3d(-50%, 0, 0); }
+      }
+      @keyframes vcPhoneFloat3D {
+        0%, 100% { transform: perspective(1200px) rotateY(-14deg) rotateX(6deg) translateY(0px); }
+        50% { transform: perspective(1200px) rotateY(-8deg) rotateX(3deg) translateY(-10px); }
+      }
+    `;
+    document.head.appendChild(style);
+  }, []);
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.x / step);
-    if (i !== index && i >= 0 && i <= lastIndex) setIndex(i);
-  };
+  if (Platform.OS !== 'web') {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap, paddingVertical: 14 }}>
+        {items.map((item, i) => (
+          <View key={item.title} style={{ width: itemW, gap: 6, alignItems: 'center' }}>
+            <Image source={images[i]} style={{ width: itemW, height: Math.round(itemW * 2) }} resizeMode="contain" />
+            <Text style={[styles.showcaseTitle, { textAlign: 'center' }]}>{item.title}</Text>
+            <Text style={[styles.showcaseText, { textAlign: 'center' }]}>{item.text}</Text>
+          </View>
+        ))}
+      </ScrollView>
+    );
+  }
 
-  // Efeito 3D de arco/leque nos celulares (perspectiva realista + hover interativo no web)
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const get3DTransform = (i: number) => {
-    if (Platform.OS !== 'web') return undefined;
-    if (hoveredIdx === i) {
-      return 'perspective(1200px) rotateY(0deg) rotateX(0deg) translateY(-12px) scale(1.04)';
-    }
-    const rel = i - index; // posição visível 0..visible-1
-    if (visible >= 4) {
-      const angles = [14, 5, -5, -14];
-      const lifts = [14, -4, -4, 14];
-      const a = angles[Math.max(0, Math.min(3, rel))] ?? 0;
-      const y = lifts[Math.max(0, Math.min(3, rel))] ?? 0;
-      return `perspective(1200px) rotateY(${a}deg) rotateX(5deg) translateY(${y}px)`;
-    }
-    if (visible === 3) {
-      const angles = [12, 0, -12];
-      const lifts = [12, -6, 12];
-      const a = angles[Math.max(0, Math.min(2, rel))] ?? 0;
-      const y = lifts[Math.max(0, Math.min(2, rel))] ?? 0;
-      return `perspective(1200px) rotateY(${a}deg) rotateX(5deg) translateY(${y}px)`;
-    }
-    return 'perspective(1100px) rotateY(-6deg) rotateX(4deg)';
-  };
+  // Duplica a lista para loop infinito sem costura
+  const looped = [
+    ...items.map((item, i) => ({ item, img: images[i], k: `a-${i}`, idx: i })),
+    ...items.map((item, i) => ({ item, img: images[i], k: `b-${i}`, idx: i })),
+  ];
 
   return (
     <View style={{ width: containerW, alignSelf: 'center', position: 'relative' }}>
-      {/* Brilho radial sutil de palco 3D atrás dos celulares */}
-      {Platform.OS === 'web' && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '18%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: '78%',
-            height: '58%',
-            background:
-              'radial-gradient(ellipse at center, rgba(230, 30, 42, 0.16) 0%, rgba(230, 30, 42, 0.04) 45%, rgba(15, 15, 17, 0) 75%)',
-            pointerEvents: 'none',
-            filter: 'blur(24px)',
-            zIndex: 0,
-          }}
-        />
-      )}
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={step}
-        decelerationRate="fast"
-        onScroll={onScroll}
-        scrollEventThrottle={32}
-        onScrollBeginDrag={() => (pausedUntil.current = Date.now() + 8000)}
-        // @ts-ignore eventos de mouse/toque no web
-        onMouseEnter={() => (pausedUntil.current = Date.now() + 60000)}
-        onMouseLeave={() => {
-          pausedUntil.current = Date.now() + 1500;
-          setHoveredIdx(null);
+      {/* Brilho radial sutil de palco 3D */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '16%',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: '76%',
+          height: '62%',
+          background:
+            'radial-gradient(ellipse at center, rgba(230, 30, 42, 0.18) 0%, rgba(230, 30, 42, 0.05) 45%, rgba(15, 15, 17, 0) 75%)',
+          pointerEvents: 'none',
+          filter: 'blur(26px)',
+          zIndex: 0,
         }}
-        onTouchStart={() => (pausedUntil.current = Date.now() + 8000)}
-        contentContainerStyle={{
-          gap,
-          paddingTop: 22,
-          paddingBottom: 24,
-          paddingHorizontal: visible >= 3 ? 6 : 0,
-          paddingRight: visible === 1 ? containerW - itemW : 6,
+      />
+
+      {/* Viewport com fade suave nas bordas esquerda e direita */}
+      <div
+        onMouseEnter={() => setIsTrackPaused(true)}
+        onMouseLeave={() => {
+          setIsTrackPaused(false);
+          setHoveredKey(null);
+        }}
+        onTouchStart={() => setIsTrackPaused(true)}
+        onTouchEnd={() => setIsTrackPaused(false)}
+        style={{
+          position: 'relative',
+          width: '100%',
+          overflow: 'hidden',
+          paddingTop: '28px',
+          paddingBottom: '26px',
+          WebkitMaskImage:
+            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+          maskImage:
+            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+          zIndex: 1,
         }}
       >
-        {items.map((item, i) => {
-          const isHovered = hoveredIdx === i;
-          return (
-            <View
-              key={item.title}
-              // @ts-ignore hover web
-              onMouseEnter={() => setHoveredIdx(i)}
-              onMouseLeave={() => setHoveredIdx((prev) => (prev === i ? null : prev))}
-              style={{ width: itemW, gap: 6, alignItems: 'center', zIndex: isHovered ? 5 : 1 }}
-            >
-              {Platform.OS === 'web' ? (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            width: 'max-content',
+            animation: `vcShowcaseMarquee ${durationSec}s linear infinite`,
+            animationPlayState: isTrackPaused ? 'paused' : 'running',
+            willChange: 'transform',
+          }}
+        >
+          {looped.map(({ item, img, k, idx }) => {
+            const isHovered = hoveredKey === k;
+            return (
+              <div
+                key={k}
+                onMouseEnter={() => setHoveredKey(k)}
+                onMouseLeave={() => setHoveredKey((prev) => (prev === k ? null : prev))}
+                style={{
+                  width: `${itemW}px`,
+                  marginRight: `${gap}px`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                }}
+              >
                 <div
                   style={{
-                    width: itemW,
+                    width: `${itemW}px`,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    transform: get3DTransform(i),
-                    transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease',
                     transformStyle: 'preserve-3d',
+                    animation: isHovered
+                      ? 'none'
+                      : `vcPhoneFloat3D 5.6s ease-in-out ${-(idx * 1.1)}s infinite`,
+                    transform: isHovered
+                      ? 'perspective(1200px) rotateY(0deg) rotateX(0deg) translateY(-14px) scale(1.05)'
+                      : undefined,
+                    transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease',
                     filter: isHovered
-                      ? 'drop-shadow(0 28px 36px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 22px rgba(230, 30, 42, 0.28))'
+                      ? 'drop-shadow(0 30px 38px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 24px rgba(230, 30, 42, 0.34))'
                       : 'drop-shadow(0 20px 26px rgba(0, 0, 0, 0.72))',
-                    cursor: 'pointer',
                   }}
                 >
                   <Image
-                    source={images[i]}
+                    source={img}
                     style={{ width: itemW, height: Math.round(itemW * 2) }}
                     resizeMode="contain"
                   />
                   {/* Sombra de piso 3D flutuante */}
                   <div
                     style={{
-                      width: '74%',
+                      width: '72%',
                       height: '14px',
                       marginTop: '-6px',
                       borderRadius: '50%',
                       background:
-                        'radial-gradient(ellipse at center, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 75%)',
+                        'radial-gradient(ellipse at center, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0) 75%)',
                       filter: 'blur(4px)',
                     }}
                   />
                 </div>
-              ) : (
-                <Image
-                  source={images[i]}
-                  style={{ width: itemW, height: Math.round(itemW * 2) }}
-                  resizeMode="contain"
-                />
-              )}
-              <Text style={[styles.showcaseTitle, { textAlign: 'center' }]}>{item.title}</Text>
-              <Text style={[styles.showcaseText, { textAlign: 'center' }]}>{item.text}</Text>
-            </View>
-          );
-        })}
-      </ScrollView>
-      <View style={styles.carouselControls}>
-        {screenWidth >= 600 ? (
-          <TouchableOpacity onPress={() => goTo(index - 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
-            <ChevronLeft size={18} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.carouselDots}>
-          {Array.from({ length: lastIndex + 1 }).map((_, i) => (
-            <TouchableOpacity key={i} onPress={() => goTo(i, true)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}>
-              <View style={[styles.carouselDot, i === index && styles.carouselDotOn]} />
-            </TouchableOpacity>
-          ))}
-        </View>
-        {screenWidth >= 600 ? (
-          <TouchableOpacity onPress={() => goTo(index + 1, true)} style={styles.carouselArrow} activeOpacity={0.8}>
-            <ChevronRight size={18} color={Colors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
+                <Text style={[styles.showcaseTitle, { textAlign: 'center', marginTop: 10 }]}>
+                  {item.title}
+                </Text>
+                <Text style={[styles.showcaseText, { textAlign: 'center' }]}>{item.text}</Text>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </View>
   );
 };
