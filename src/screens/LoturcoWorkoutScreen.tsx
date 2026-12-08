@@ -1165,6 +1165,87 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
             </View>
           </View>
 
+          {/* Se o atleta já fez a avaliação oficial HOJE, oferece usar o CMJ de hoje como prontidão sem repetir o aquecimento */}
+          {(() => {
+            if (kneePain >= 7 || officialEvaluations.length === 0) return null;
+            const lastEval = officialEvaluations[officialEvaluations.length - 1];
+            const evalDate = lastEval?.evaluatedAt ? new Date(lastEval.evaluatedAt) : null;
+            const now = new Date();
+            const isToday =
+              evalDate &&
+              evalDate.getFullYear() === now.getFullYear() &&
+              evalDate.getMonth() === now.getMonth() &&
+              evalDate.getDate() === now.getDate();
+            if (!isToday || !lastEval.cmjBestCm || lastEval.cmjBestCm <= 0) return null;
+
+            const todayTitle =
+              language === 'pt'
+                ? `Avaliação de hoje já registrada (CMJ ${lastEval.cmjBestCm.toFixed(1)} cm)`
+                : language === 'it'
+                ? `Valutazione di oggi già registrata (CMJ ${lastEval.cmjBestCm.toFixed(1)} cm)`
+                : `Today's evaluation already logged (CMJ ${lastEval.cmjBestCm.toFixed(1)} cm)`;
+            const todaySub =
+              language === 'pt'
+                ? 'Como você já aqueceu e saltou hoje, pode pular a ativação repetida e usar esse CMJ como prontidão.'
+                : language === 'it'
+                ? 'Dato che ti sei già riscaldato e hai saltato oggi, puoi usare questo CMJ come prontezza.'
+                : 'Since you already warmed up and jumped today, you can skip the repeat warm-up and use this CMJ as readiness.';
+            const todayCta =
+              language === 'pt'
+                ? 'USAR CMJ DE HOJE E IR PRO TREINO'
+                : language === 'it'
+                ? 'USA IL CMJ DI OGGI E INIZIA'
+                : 'USE TODAY’S CMJ & START WORKOUT';
+
+            return (
+              <View
+                style={{
+                  width: '100%',
+                  backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                  borderRadius: 16,
+                  padding: 14,
+                  borderWidth: 1,
+                  borderColor: 'rgba(16, 185, 129, 0.35)',
+                  gap: 8,
+                }}
+              >
+                <Text style={{ color: '#6EE7B7', fontSize: 13, fontWeight: '800' }}>
+                  {todayTitle}
+                </Text>
+                <Text style={{ color: '#D1FAE5', fontSize: 12, lineHeight: 17 }}>
+                  {todaySub}
+                </Text>
+                <TouchableOpacity
+                  style={{
+                    height: 44,
+                    borderRadius: 12,
+                    backgroundColor: '#10B981',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    marginTop: 2,
+                  }}
+                  onPress={() => buildAndOpenPlan(lastEval.cmjBestCm)}
+                  activeOpacity={0.88}
+                >
+                  <Text
+                    style={{
+                      fontFamily: Fonts.display,
+                      color: '#052E16',
+                      fontSize: 12,
+                      fontWeight: '800',
+                      letterSpacing: 0.4,
+                    }}
+                  >
+                    {todayCta}
+                  </Text>
+                  <ArrowRight size={15} color="#052E16" strokeWidth={3} />
+                </TouchableOpacity>
+              </View>
+            );
+          })()}
+
           <TouchableOpacity
             style={[
               styles.primaryCtaBtn,

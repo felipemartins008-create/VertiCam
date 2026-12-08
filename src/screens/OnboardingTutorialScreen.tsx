@@ -55,10 +55,20 @@ export const OnboardingTutorialScreen: React.FC = () => {
   const copy = getFlowsCopy(language).onboarding;
   const logoutLabel = getAppCopy(language).profile.logout;
 
-  // Wizard passo a passo: 1 = Dados/Boas-vindas, 2 = Dias de Treino, 3 = Protocolo de Avaliação
-  // Ao fechar o app do histórico (sessionStorage limpo), sempre inicia no Passo 1 de 4.
-  // Se apenas minimizou (WhatsApp/Câmera) ou voltou do Passo 4, mantém o passo da sessão atual.
-  const [step, setStep] = useState<1 | 2 | 3>(() => loadOnboardingStep() ?? 1);
+  // Se Peso e Altura já foram salvos no cadastro (ActivateAccountScreen), pula o passo 1 repetido
+  // e cai direto na escolha dos dias de treino (Passo 1 de 5 -> Passo 2 de 5 Aquecimento).
+  const hasSavedBiometrics = Boolean(userProfile.weightKg > 0 && userProfile.heightCm > 0);
+  const [step, setStep] = useState<1 | 2 | 3>(() => {
+    const saved = loadOnboardingStep();
+    if (saved) return hasSavedBiometrics && saved === 1 ? 2 : saved;
+    return hasSavedBiometrics ? 2 : 1;
+  });
+
+  useEffect(() => {
+    if (hasSavedBiometrics && step === 1) {
+      setStep(2);
+    }
+  }, [hasSavedBiometrics, step]);
 
   const hasEditedWeightRef = useRef(false);
   const hasEditedHeightRef = useRef(false);
@@ -195,7 +205,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
         {/* Header Logo & Voltar */}
         <View style={styles.topHeader}>
           <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            {step > 1 ? (
+            {step > (hasSavedBiometrics ? 2 : 1) ? (
               <TouchableOpacity
                 onPress={() => setStep((step - 1) as 1 | 2)}
                 style={{
@@ -238,22 +248,34 @@ export const OnboardingTutorialScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
 
-          {/* Barra de Progresso Didática */}
-          <View style={{ width: '100%', marginTop: 14, gap: 8 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6 }}>
-                {fmt(copy.stepOf4, { step })}
-              </Text>
-              <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>
-                {step === 1 && copy.step1Label}
-                {step === 2 && copy.step2Label}
-                {step === 3 && copy.step3Label}
-              </Text>
-            </View>
-            <View style={{ height: 6, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-              <View style={{ height: '100%', width: `${(step / 4) * 100}%`, backgroundColor: Colors.primary, borderRadius: 3 }} />
-            </View>
-          </View>
+          {/* Barra de Progresso Unificada (Passo 1..5 até Resultados da Avaliação) */}
+          {(() => {
+            const displayStep = hasSavedBiometrics ? step - 1 : step;
+            const totalSteps = hasSavedBiometrics ? 5 : 6;
+            const stepText =
+              language === 'pt'
+                ? `PASSO ${displayStep} DE ${totalSteps}`
+                : language === 'it'
+                ? `FASE ${displayStep} DI ${totalSteps}`
+                : `STEP ${displayStep} OF ${totalSteps}`;
+            return (
+              <View style={{ width: '100%', marginTop: 14, gap: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6 }}>
+                    {stepText}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>
+                    {step === 1 && copy.step1Label}
+                    {step === 2 && copy.step2Label}
+                    {step === 3 && copy.step3Label}
+                  </Text>
+                </View>
+                <View style={{ height: 6, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+                  <View style={{ height: '100%', width: `${(displayStep / totalSteps) * 100}%`, backgroundColor: Colors.primary, borderRadius: 3 }} />
+                </View>
+              </View>
+            );
+          })()}
         </View>
 
         {/* ══════════════════════════════════════════════════════════════

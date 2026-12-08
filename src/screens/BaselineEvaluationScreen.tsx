@@ -110,7 +110,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
     } else if (currentJumpType === 'SJ') {
       setPhase('sj_tutorial');
     } else {
-      setPhase('marking_tutorial');
+      setPhase('cmj_tutorial');
     }
   };
 
@@ -226,7 +226,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* ── ETAPAS SEQUENCIAIS DE VÍDEO OBRIGATÓRIO (AQUECIMENTO -> CMJ -> MARCAÇÃO -> SJ) ── */}
+      {/* ── ETAPAS SEQUENCIAIS DE VÍDEO OBRIGATÓRIO (AQUECIMENTO -> CMJ -> SJ) ── */}
       {(phase === 'warmup_tutorial' ||
         phase === 'cmj_tutorial' ||
         phase === 'marking_tutorial' ||
@@ -237,10 +237,11 @@ export const BaselineEvaluationScreen: React.FC = () => {
                 video: 'warmup' as TutorialVideoKey,
                 badge:
                   language === 'pt'
-                    ? 'ETAPA 1 DE 4 · AQUECIMENTO'
+                    ? 'PASSO 2 DE 5 · AQUECIMENTO'
                     : language === 'it'
-                    ? 'FASE 1 DI 4 · RISCALDAMENTO'
-                    : 'STEP 1 OF 4 · WARM-UP',
+                    ? 'FASE 2 DI 5 · RISCALDAMENTO'
+                    : 'STEP 2 OF 5 · WARM-UP',
+                progressPct: 40,
                 heading:
                   language === 'pt'
                     ? 'Faça o aquecimento antes de começar'
@@ -264,10 +265,11 @@ export const BaselineEvaluationScreen: React.FC = () => {
                 video: 'cmj' as TutorialVideoKey,
                 badge:
                   language === 'pt'
-                    ? 'ETAPA 2 DE 4 · SALTO CMJ'
+                    ? 'PASSO 3 DE 5 · SALTO CMJ'
                     : language === 'it'
-                    ? 'FASE 2 DI 4 · SALTO CMJ'
-                    : 'STEP 2 OF 4 · CMJ JUMP',
+                    ? 'FASE 3 DI 5 · SALTO CMJ'
+                    : 'STEP 3 OF 5 · CMJ JUMP',
+                progressPct: 60,
                 heading:
                   language === 'pt'
                     ? 'Como gravar o Salto com Contramovimento'
@@ -276,11 +278,14 @@ export const BaselineEvaluationScreen: React.FC = () => {
                     : 'How to record your Countermovement Jump',
                 cta:
                   language === 'pt'
-                    ? 'PRÓXIMO: COMO MARCAR OS SALTOS'
+                    ? 'ENTENDI, ENVIAR VÍDEO DO CMJ'
                     : language === 'it'
-                    ? 'AVANTI: COME SEGNARE I SALTI'
-                    : 'NEXT: HOW TO MARK YOUR JUMPS',
-                onNext: () => setPhase('marking_tutorial'),
+                    ? 'CAPITO, INVIA IL VIDEO CMJ'
+                    : 'GOT IT, UPLOAD CMJ VIDEO',
+                onNext: () => {
+                  setCurrentJumpType('CMJ');
+                  setPhase('camera_test');
+                },
                 onBack: () => {
                   if (isAlreadyCalibrated) {
                     setPhase('warmup_tutorial');
@@ -295,10 +300,11 @@ export const BaselineEvaluationScreen: React.FC = () => {
                 video: 'marking' as TutorialVideoKey,
                 badge:
                   language === 'pt'
-                    ? 'ETAPA 3 DE 4 · MARCAÇÃO PRECISA'
+                    ? 'PASSO 3 DE 5 · MARCAÇÃO PRECISA'
                     : language === 'it'
-                    ? 'FASE 3 DI 4 · MARCATURA PRECISA'
-                    : 'STEP 3 OF 4 · PRECISE MARKING',
+                    ? 'FASE 3 DI 5 · MARCATURA PRECISA'
+                    : 'STEP 3 OF 5 · PRECISE MARKING',
+                progressPct: 65,
                 heading:
                   language === 'pt'
                     ? 'Como marcar Decolagem e Pouso no vídeo'
@@ -321,10 +327,11 @@ export const BaselineEvaluationScreen: React.FC = () => {
                 video: 'sj' as TutorialVideoKey,
                 badge:
                   language === 'pt'
-                    ? 'ETAPA 4 DE 4 · SALTO SJ'
+                    ? 'PASSO 4 DE 5 · SALTO SJ'
                     : language === 'it'
-                    ? 'FASE 4 DI 4 · SALTO SJ'
-                    : 'STEP 4 OF 4 · SQUAT JUMP',
+                    ? 'FASE 4 DI 5 · SALTO SJ'
+                    : 'STEP 4 OF 5 · SQUAT JUMP',
+                progressPct: 80,
                 heading:
                   language === 'pt'
                     ? 'Agora o Salto sem Contramovimento (SJ)'
@@ -333,10 +340,10 @@ export const BaselineEvaluationScreen: React.FC = () => {
                     : 'Now the Squat Jump (No Countermovement)',
                 cta:
                   language === 'pt'
-                    ? 'ENTENDI, ENVIAR E MARCAR SJ'
+                    ? 'ENTENDI, ENVIAR VÍDEO DO SJ'
                     : language === 'it'
-                    ? 'CAPITO, INVIA E SEGNA SJ'
-                    : 'GOT IT, UPLOAD & MARK SJ',
+                    ? 'CAPITO, INVIA IL VIDEO SJ'
+                    : 'GOT IT, UPLOAD SJ VIDEO',
                 onNext: () => {
                   setCurrentJumpType('SJ');
                   setPhase('camera_test');
@@ -469,19 +476,23 @@ export const BaselineEvaluationScreen: React.FC = () => {
               <View style={{ width: 64 }} />
             </View>
 
-            {/* Barra de Progresso Didática */}
+            {/* Barra de Progresso Unificada (Passo 3 ou 4 de 5) */}
             {!userProfile?.hasCompletedInitialEvaluation ? (
               <View style={{ width: '100%', marginTop: 14, gap: 8 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: Colors.primary, letterSpacing: 0.6 }}>
-                    {copy.step4Of4}
+                    {language === 'pt'
+                      ? `PASSO ${currentJumpType === 'CMJ' ? 3 : 4} DE 5`
+                      : language === 'it'
+                      ? `FASE ${currentJumpType === 'CMJ' ? 3 : 4} DI 5`
+                      : `STEP ${currentJumpType === 'CMJ' ? 3 : 4} OF 5`}
                   </Text>
                   <Text style={{ fontSize: 11, color: '#94A3B8', fontWeight: '600' }}>
-                    {copy.cameraEvalLabel}
+                    {currentJumpType === 'CMJ' ? 'CMJ (3×)' : 'SJ (3×)'}
                   </Text>
                 </View>
                 <View style={{ height: 6, width: '100%', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                  <View style={{ height: '100%', width: '100%', backgroundColor: Colors.primary, borderRadius: 3 }} />
+                  <View style={{ height: '100%', width: currentJumpType === 'CMJ' ? '65%' : '85%', backgroundColor: Colors.primary, borderRadius: 3 }} />
                 </View>
               </View>
             ) : (
@@ -612,6 +623,7 @@ export const BaselineEvaluationScreen: React.FC = () => {
             jumpType={currentJumpType}
             attemptNumber={currentAttempt}
             totalAttempts={3}
+            requireMarkingTutorialBeforeReview={currentJumpType === 'CMJ'}
             onJumpConfirmed={handleJumpRecorded}
             onBatchJumpsConfirmed={handleBatchJumpsRecorded}
             onBack={handleGoBack}
@@ -631,6 +643,25 @@ export const BaselineEvaluationScreen: React.FC = () => {
 
           <Text style={styles.screenHeading}>{copy.baselineHeading}</Text>
           <Text style={styles.screenSubheading}>{copy.baselineSub}</Text>
+
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              borderRadius: 14,
+              padding: 12,
+              borderWidth: 1,
+              borderColor: 'rgba(16, 185, 129, 0.3)',
+            }}
+          >
+            <Text style={{ color: '#D1FAE5', fontSize: 12, lineHeight: 17, textAlign: 'center', fontWeight: '600' }}>
+              {language === 'pt'
+                ? 'Seu 1º treino começa no próximo dia agendado — ou, se quiser treinar ainda hoje, seu CMJ de hoje já vale como prontidão (sem repetir aquecimento).'
+                : language === 'it'
+                ? 'Il tuo primo allenamento inizia nel prossimo giorno programmato — oppure, se vuoi allenarti oggi, il tuo CMJ di oggi vale già come prontezza.'
+                : 'Your first workout starts on your next scheduled day — or if you train today, your CMJ from this test already counts as readiness (no repeat warm-up needed).'}
+            </Text>
+          </View>
 
           {/* Grid Resultados CMJ e SJ */}
           <View style={styles.resultsGrid}>

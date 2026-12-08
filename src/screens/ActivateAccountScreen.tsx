@@ -159,7 +159,7 @@ export const ActivateAccountScreen: React.FC = () => {
 
     const weightNum = parseFloat(weightKg);
     const heightNum = parseFloat(heightCm);
-    const legNum = parseFloat(legLengthCm);
+    const parsedLeg = legLengthCm.trim() ? parseFloat(legLengthCm) : NaN;
 
     if (isNaN(weightNum) || weightNum < 40 || weightNum > 160) {
       setErrorMessage(copy.errors.invalidWeight);
@@ -169,10 +169,12 @@ export const ActivateAccountScreen: React.FC = () => {
       setErrorMessage(copy.errors.invalidHeight);
       return;
     }
-    if (isNaN(legNum) || legNum < 60 || legNum > 130) {
+    // Comprimento da perna é opcional (não é usado no cálculo da câmera): se vazio, estima 53% da altura.
+    if (legLengthCm.trim() && (isNaN(parsedLeg) || parsedLeg < 60 || parsedLeg > 130)) {
       setErrorMessage(copy.errors.invalidLegLength);
       return;
     }
+    const legNum = !isNaN(parsedLeg) ? parsedLeg : Math.round(heightNum * 0.53);
 
     setLoading(true);
     try {

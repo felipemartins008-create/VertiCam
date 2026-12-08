@@ -103,12 +103,13 @@ export const ProfileScreen: React.FC = () => {
   const handleSaveBiometrics = async () => {
     const w = parseFloat(weight);
     const h = parseFloat(height);
-    const l = parseFloat(legLength);
+    const parsedLeg = legLength.trim() ? parseFloat(legLength) : NaN;
 
-    if (isNaN(w) || isNaN(h) || isNaN(l)) {
+    if (isNaN(w) || isNaN(h)) {
       showAlert(copy.errorTitle, copy.invalidNumbers);
       return;
     }
+    const l = !isNaN(parsedLeg) ? parsedLeg : Math.round(h * 0.53);
 
     await updateProfile({
       weightKg: w,

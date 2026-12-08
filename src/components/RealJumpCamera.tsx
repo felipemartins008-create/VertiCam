@@ -71,6 +71,8 @@ interface RealJumpCameraProps {
   heightMethod?: JumpHeightMethod;
   /** Laboratório de calibragem: mostra, por salto, altura nova × antiga e onde caiu o ápice. */
   showDiagnostics?: boolean;
+  /** Quando true (ex: CMJ da avaliação inicial), exibe o vídeo obrigatório de marcação logo após o upload, antes da revisão. */
+  requireMarkingTutorialBeforeReview?: boolean;
   onCancel?: () => void;
   onBack?: () => void;
 }
@@ -86,6 +88,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   onBack,
   heightMethod = 'takeoff_velocity',
   showDiagnostics = false,
+  requireMarkingTutorialBeforeReview = false,
 }) => {
   const { language } = useApp();
   const copy = getCameraCopy(language).real;
@@ -101,6 +104,9 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [speedMode, setSpeedMode] = useState<RecordingSpeedMode>('normal');
   const [analysisProgress, setAnalysisProgress] = useState<number>(0);
   const [showTutorialPlayer, setShowTutorialPlayer] = useState<boolean>(false);
+  const [markingTutorialDone, setMarkingTutorialDone] = useState<boolean>(
+    !requireMarkingTutorialBeforeReview
+  );
 
   // Vídeo enviado
   const [recordedVideoUrl, setRecordedVideoUrl] = useState<string | null>(null);
@@ -1079,9 +1085,68 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       )}
 
       {/* ══════════════════════════════════════════════════════════════
+          FASE 2.5: VÍDEO OBRIGATÓRIO DE MARCAÇÃO (APÓS UPLOAD DO CMJ)
+      ══════════════════════════════════════════════════════════════ */}
+      {cameraMode === 'review' &&
+        recordedVideoUrl &&
+        requireMarkingTutorialBeforeReview &&
+        !markingTutorialDone && (
+          <View style={styles.reviewContainer}>
+            <View style={{ alignItems: 'center', gap: 6, marginBottom: 4 }}>
+              <Text
+                style={{
+                  fontFamily: Fonts.mono,
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: Colors.primary,
+                  letterSpacing: 0.7,
+                }}
+              >
+                {language === 'pt'
+                  ? 'VÍDEO RECEBIDO · COMO MARCAR'
+                  : language === 'it'
+                  ? 'VIDEO CARICATO · COME SEGNARE'
+                  : 'VIDEO UPLOADED · HOW TO MARK'}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.display,
+                  fontSize: 18,
+                  fontWeight: '700',
+                  color: '#FFFFFF',
+                  textAlign: 'center',
+                }}
+              >
+                {language === 'pt'
+                  ? 'Veja como marcar Decolagem e Pouso'
+                  : language === 'it'
+                  ? 'Guarda come segnare Stacco e Atterraggio'
+                  : 'Watch how to mark Takeoff & Landing'}
+              </Text>
+            </View>
+            <JumpTutorialPlayer
+              singleVideo="marking"
+              requireComplete
+              showLanguageSelector
+              hideHeader
+              ctaLabel={
+                language === 'pt'
+                  ? 'ENTENDI, MARCAR MEUS SALTOS'
+                  : language === 'it'
+                  ? 'CAPITO, SEGNA I MIEI SALTI'
+                  : 'GOT IT, MARK MY JUMPS'
+              }
+              onReadyToRecord={() => setMarkingTutorialDone(true)}
+            />
+          </View>
+        )}
+
+      {/* ══════════════════════════════════════════════════════════════
           FASE 3: REVISÃO ENXUTA DOS 3 SALTOS
       ══════════════════════════════════════════════════════════════ */}
-      {cameraMode === 'review' && recordedVideoUrl && (
+      {cameraMode === 'review' &&
+        recordedVideoUrl &&
+        (!requireMarkingTutorialBeforeReview || markingTutorialDone) && (
         <View style={styles.reviewContainer}>
           {autoDetectMsg && (!isCheckin || autoDetectMsg.type === 'error') && (
             <Text
