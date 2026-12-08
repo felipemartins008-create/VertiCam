@@ -176,9 +176,25 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
         : 'dumbbells')
   );
   const [kneePain, setKneePain] = useState<number>(initialDraft?.kneePain ?? 0);
-  const [showOplIntroVideo, setShowOplIntroVideo] = useState<boolean>(
-    completedSessionsCount === 0
-  );
+  const OPL_TUTORIAL_SEEN_KEY = 'verticam_opl_intro_seen_v1';
+  const [hasSeenOplTutorial, setHasSeenOplTutorial] = useState<boolean>(() => {
+    if (completedSessionsCount > 0) return true;
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(OPL_TUTORIAL_SEEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [showOplIntroVideo, setShowOplIntroVideo] = useState<boolean>(false);
+
+  const handleCompleteMandatoryOplTutorial = () => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(OPL_TUTORIAL_SEEN_KEY, '1');
+      }
+    } catch {}
+    setHasSeenOplTutorial(true);
+  };
 
   // Passo 1: Ativação Neural Padronizada (antes do Check Neural CMJ)
   const [activationMobilityDone, setActivationMobilityDone] = useState<boolean>(
@@ -1020,15 +1036,67 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       {/* ══════════════════════════════════════════════════════════════
           PASSO 0: PRÉ-TREINO — PADRÃO APPLE iOS INSET GROUPED
       ══════════════════════════════════════════════════════════════ */}
-      {step === 'pre_setup' && (
+      {step === 'pre_setup' && !hasSeenOplTutorial && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {/* Vídeo introdutório do treino OPL (aberto automaticamente no 1º treino, opcional depois) */}
+          <View style={{ alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Text
+              style={{
+                fontFamily: Fonts.mono,
+                fontSize: 11,
+                fontWeight: '800',
+                color: Colors.primary,
+                letterSpacing: 0.7,
+              }}
+            >
+              {language === 'pt'
+                ? 'PRIMEIRO TREINO · GUIA OBRIGATÓRIO'
+                : language === 'it'
+                ? 'PRIMO ALLENAMENTO · GUIDA OBBLIGATORIA'
+                : 'FIRST WORKOUT · REQUIRED GUIDE'}
+            </Text>
+            <Text
+              style={{
+                fontFamily: Fonts.display,
+                fontSize: 20,
+                fontWeight: '700',
+                color: '#FFFFFF',
+                textAlign: 'center',
+              }}
+            >
+              {language === 'pt'
+                ? 'Como funciona seu treino OPL'
+                : language === 'it'
+                ? 'Come funziona il tuo allenamento OPL'
+                : 'How your OPL workout works'}
+            </Text>
+          </View>
+
+          <JumpTutorialPlayer
+            singleVideo="opl"
+            requireComplete
+            showLanguageSelector
+            hideHeader
+            ctaLabel={
+              language === 'pt'
+                ? 'ENTENDI, COMEÇAR MEU TREINO'
+                : language === 'it'
+                ? 'CAPITO, INIZIA ALLENAMENTO'
+                : 'GOT IT, START MY WORKOUT'
+            }
+            onReadyToRecord={handleCompleteMandatoryOplTutorial}
+          />
+        </ScrollView>
+      )}
+
+      {step === 'pre_setup' && hasSeenOplTutorial && (
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Botão discreto opcional com ícone para rever o tutorial do treino OPL */}
           <View
             style={{
               width: '100%',
               backgroundColor: '#111114',
-              borderRadius: 16,
-              padding: 12,
+              borderRadius: 14,
+              padding: 10,
               borderWidth: 1,
               borderColor: showOplIntroVideo
                 ? 'rgba(230, 30, 42, 0.35)'
@@ -1059,21 +1127,21 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
                 >
                   <Play size={13} color={Colors.primary} />
                 </View>
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700', flex: 1 }}>
+                <Text style={{ color: '#E4E4E7', fontSize: 12, fontWeight: '700', flex: 1 }}>
                   {language === 'pt'
-                    ? 'Como funciona seu treino OPL (50s)'
+                    ? 'Ver tutorial do treino OPL'
                     : language === 'it'
-                    ? 'Come funziona il tuo allenamento OPL (50s)'
-                    : 'How your OPL workout works (50s)'}
+                    ? 'Guarda tutorial allenamento OPL'
+                    : 'Watch OPL workout tutorial'}
                 </Text>
               </View>
               <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: '800' }}>
                 {showOplIntroVideo
                   ? language === 'pt'
-                    ? 'Ocultar'
+                    ? 'Fechar'
                     : language === 'it'
-                    ? 'Nascondi'
-                    : 'Hide'
+                    ? 'Chiudi'
+                    : 'Close'
                   : language === 'pt'
                   ? 'Assistir'
                   : language === 'it'
