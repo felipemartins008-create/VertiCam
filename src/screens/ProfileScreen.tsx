@@ -335,18 +335,18 @@ export const ProfileScreen: React.FC = () => {
 
           return (
             <View style={styles.sectionCard}>
-              <View style={styles.sectionHeader}>
+              <View style={styles.sectionHeaderRow}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Calendar size={15} color={Colors.primary} />
                   <Text style={styles.sectionTitle}>{daysTitle}</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setIsDaysModalOpen(true)}
-                  style={styles.editPill}
+                  style={styles.editActionBtn}
                   activeOpacity={0.75}
                 >
-                  <Edit2 size={12} color={Colors.primary} />
-                  <Text style={styles.editPillText}>{editLabel}</Text>
+                  <Edit2 size={12} color="#D4D4D8" />
+                  <Text style={styles.editActionBtnText}>{editLabel}</Text>
                 </TouchableOpacity>
               </View>
               <Text style={{ color: '#E4E4E7', fontSize: 14, fontWeight: '700' }}>
