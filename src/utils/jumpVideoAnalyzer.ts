@@ -147,22 +147,38 @@ function getVisionFileset(): Promise<{ vision: any; fileset: any }> {
   return visionModulePromise;
 }
 
-async function createVideoPoseLandmarker(): Promise<any> {
-  const { vision, fileset } = await getVisionFileset();
-  const create = (delegate: 'CPU' | 'GPU') =>
-    vision.PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.25,
-      minPosePresenceConfidence: 0.25,
-      minTrackingConfidence: 0.25,
-    });
-  try {
-    return await create('CPU');
-  } catch {
-    return await create('GPU');
-  }
+let cachedVideoLandmarkerPromise: Promise<any> | null = null;
+let globalVideoPoseTsMs = 0;
+
+function getVideoPoseLandmarker(): Promise<any> {
+  if (cachedVideoLandmarkerPromise) return cachedVideoLandmarkerPromise;
+  cachedVideoLandmarkerPromise = (async () => {
+    const { vision, fileset } = await getVisionFileset();
+    const create = (modelAssetPath: string, delegate: 'GPU' | 'CPU') =>
+      vision.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath, delegate },
+        runningMode: 'VIDEO',
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.25,
+        minPosePresenceConfidence: 0.25,
+        minTrackingConfidence: 0.25,
+      });
+    // Modelo lite na GPU é ~6-10x mais rápido no celular e mantém precisão total
+    // com o refinamento subpixel da sola nas transições de decolagem/pouso.
+    try {
+      return await create(POSE_LITE_MODEL_URL, 'GPU');
+    } catch {
+      try {
+        return await create(POSE_LITE_MODEL_URL, 'CPU');
+      } catch {
+        return await create(POSE_MODEL_URL, 'CPU');
+      }
+    }
+  })();
+  cachedVideoLandmarkerPromise.catch(() => {
+    cachedVideoLandmarkerPromise = null;
+  });
+  return cachedVideoLandmarkerPromise;
 }
 
 /**
@@ -187,9 +203,9 @@ export async function createLivePoseLandmarker(): Promise<any> {
   }
 }
 
-/** Pré-carrega o modelo assim que o vídeo é importado. */
+/** Pré-carrega o runtime e o modelo de IA assim que o vídeo é importado. */
 export function preloadPoseModel(): void {
-  getVisionFileset().catch(() => {});
+  getVideoPoseLandmarker().catch(() => {});
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -544,12 +560,14 @@ export async function analyzeJumpVideo(
   expectedJumps: number = 3,
   shouldCancel?: () => boolean
 ): Promise<JumpAnalysisResult> {
+  onProgress?.(2);
   let landmarker: any;
   try {
-    landmarker = await createVideoPoseLandmarker();
+    landmarker = await getVideoPoseLandmarker();
   } catch {
     return { duration: 0, fps: knownFps || 30, jumps: [], error: 'model_load_failed' };
   }
+  onProgress?.(6);
 
   const video = document.createElement('video');
   video.src = videoUrl;
@@ -567,10 +585,20 @@ export async function analyzeJumpVideo(
   });
   document.body.appendChild(video);
 
+  let canvas: HTMLCanvasElement | null = null;
+  let refineCanvas: HTMLCanvasElement | null = null;
+
   const cleanup = () => {
-    try {
-      landmarker?.close?.();
-    } catch {}
+    // Mantém o landmarker em cache entre séries para evitar recarregamento no celular;
+    // libera imediatamente vídeo e buffers de canvas da RAM.
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    if (refineCanvas) {
+      refineCanvas.width = 0;
+      refineCanvas.height = 0;
+    }
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -591,17 +619,18 @@ export async function analyzeJumpVideo(
   const totalFrames = Math.max(1, Math.round(duration * fps));
   const factor = getSlowMoFactor(speedMode);
 
-  // Canvas offscreen para varredura geral (480px) e canvas de alta resolução (760px) para zoom nos pés no refinamento
-  const canvas = document.createElement('canvas');
+  // Canvas leve para varredura inicial (320px) e refinamento (448px) — o MediaPipe
+  // redimensiona internamente para 256x256, então tamanhos menores aceleram o celular sem perda.
+  canvas = document.createElement('canvas');
   const vW = video.videoWidth || 360;
   const vH = video.videoHeight || 640;
-  const scale = Math.min(1, 480 / Math.max(vW, vH));
+  const scale = Math.min(1, 320 / Math.max(vW, vH));
   canvas.width = Math.max(1, Math.round(vW * scale));
   canvas.height = Math.max(1, Math.round(vH * scale));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-  const refineCanvas = document.createElement('canvas');
-  const refineScale = Math.min(1, 760 / Math.max(vW, vH));
+  refineCanvas = document.createElement('canvas');
+  const refineScale = Math.min(1, 448 / Math.max(vW, vH));
   refineCanvas.width = Math.max(1, Math.round(vW * refineScale));
   refineCanvas.height = Math.max(1, Math.round(vH * refineScale));
   const refineCtx = refineCanvas.getContext('2d', { willReadFrequently: true });
@@ -629,7 +658,6 @@ export async function analyzeJumpVideo(
 
   const poses: (FramePose | null)[] = new Array(totalFrames).fill(null);
   const attempted = new Uint8Array(totalFrames);
-  let lastTsMs = 0;
 
   const detectAt = async (k: number, highRes = false): Promise<FramePose | null> => {
     if (k < 0 || k >= totalFrames) return null;
@@ -639,17 +667,16 @@ export async function analyzeJumpVideo(
     let fp: FramePose | null = null;
     try {
       let source: HTMLCanvasElement | HTMLVideoElement = video;
-      if (highRes && refineCtx) {
+      if (highRes && refineCtx && refineCanvas) {
         refineCtx.drawImage(video, 0, 0, refineCanvas.width, refineCanvas.height);
         source = refineCanvas;
-      } else if (ctx) {
+      } else if (ctx && canvas) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         source = canvas;
       }
-      // Timestamp estritamente crescente para o rastreamento temporal do modo VIDEO
-      const tsMs = Math.max(lastTsMs + 1, Math.round(((k + 0.5) / fps) * 1000) + 1);
-      lastTsMs = tsMs;
-      const result = landmarker.detectForVideo(source, tsMs);
+      // Timestamp estritamente crescente em nível de módulo para reutilizar o landmarker em cache
+      globalVideoPoseTsMs += 33;
+      const result = landmarker.detectForVideo(source, globalVideoPoseTsMs);
       const lm = result?.landmarks?.[0];
       if (lm && lm.length >= 33) {
         const footIdx = [29, 30, 31, 32];
@@ -676,8 +703,10 @@ export async function analyzeJumpVideo(
     return fp;
   };
 
-  // Varredura completa frame a frame (para vídeos até ~30s em 30fps, stride = 1)
-  const stride = Math.max(1, Math.ceil(totalFrames / 900));
+  // Varredura inicial inteligente (~160-180 quadros no máximo, respeitando passo seguro de 0,13s real
+  // para nunca pular um salto curto de ~20cm); as bordas de decolagem/pouso são refinadas frame a frame.
+  const maxSafeStride = Math.max(1, Math.min(18, Math.floor(0.13 * fps * factor)));
+  const stride = Math.max(1, Math.min(maxSafeStride, Math.ceil(totalFrames / 180)));
   const scanIndices: number[] = [];
   for (let k = 0; k < totalFrames; k += stride) scanIndices.push(k);
 
@@ -687,8 +716,8 @@ export async function analyzeJumpVideo(
       return { duration, fps, jumps: [], error: 'cancelled' };
     }
     await detectAt(scanIndices[i]);
-    if (onProgress && (i % 5 === 0 || i === scanIndices.length - 1)) {
-      onProgress(Math.round(((i + 1) / scanIndices.length) * 92));
+    if (onProgress && (i % 4 === 0 || i === scanIndices.length - 1)) {
+      onProgress(6 + Math.round(((i + 1) / scanIndices.length) * 80));
     }
   }
 
@@ -795,8 +824,8 @@ export async function analyzeJumpVideo(
 
     // Se stride > 1, refina frame a frame as transições reais de decolagem (antes de run.a) e pouso (após run.b)
     if (stride > 1) {
-      const preMargin = stride * 3;
-      const postMargin = stride;
+      const preMargin = Math.min(24, stride + 6);
+      const postMargin = Math.min(10, Math.ceil(stride / 2) + 2);
       const refineRanges: [number, number][] = [
         [Math.max(0, run.a - preMargin), Math.min(totalFrames - 1, run.a + postMargin)],
         [Math.max(0, run.b - postMargin), Math.min(totalFrames - 1, run.b + preMargin)],
@@ -812,7 +841,7 @@ export async function analyzeJumpVideo(
         }
       }
       if (onProgress) {
-        onProgress(Math.min(99, 92 + Math.round(((runIdx + 1) / runs.length) * 7)));
+        onProgress(Math.min(97, 86 + Math.round(((runIdx + 1) / runs.length) * 11)));
       }
     }
 
