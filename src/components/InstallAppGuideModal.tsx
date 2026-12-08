@@ -19,6 +19,7 @@ import {
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
+import { SupportedLanguage } from '../services/i18n';
 
 export function isRunningAsInstalledPwa(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
@@ -39,28 +40,20 @@ function detectMobileOs(): 'ios' | 'android' {
   return 'ios';
 }
 
-type GuideLang = 'pt' | 'it' | 'en';
+type GuideEntry = {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  iosTab: string;
+  androidTab: string;
+  iosSteps: Array<{ title: string; desc: string }>;
+  androidSteps: Array<{ title: string; desc: string }>;
+  installNowBtn: string;
+  tip: string;
+  closeBtn: string;
+};
 
-function resolveLang(lang: string): GuideLang {
-  if (lang === 'pt' || lang === 'it' || lang === 'en') return lang;
-  return 'en';
-}
-
-const GUIDE_COPY: Record<
-  GuideLang,
-  {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    iosTab: string;
-    androidTab: string;
-    iosSteps: Array<{ title: string; desc: string }>;
-    androidSteps: Array<{ title: string; desc: string }>;
-    installNowBtn: string;
-    tip: string;
-    closeBtn: string;
-  }
-> = {
+const GUIDE_COPY: Record<SupportedLanguage, GuideEntry> = {
   pt: {
     eyebrow: 'INSTALAR NA TELA INICIAL',
     title: 'Use o VertiCam como App',
@@ -175,6 +168,166 @@ const GUIDE_COPY: Record<
     tip: 'All set! Once added, always launch VertiCam straight from your home screen icon.',
     closeBtn: 'GOT IT',
   },
+  es: {
+    eyebrow: 'AÑADIR A LA PANTALLA DE INICIO',
+    title: 'Usa VertiCam como App',
+    subtitle: 'Pantalla completa, más rápido y acceso directo desde tu teléfono.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Abre en Safari', desc: 'Si abriste el enlace desde Instagram o WhatsApp, toca "Abrir en Safari".' },
+      { title: '2. Toca Compartir', desc: 'Toca el icono de compartir (cuadrado con flecha hacia arriba) abajo.' },
+      { title: '3. Añadir a pantalla de inicio', desc: 'Desplázate, toca "Añadir a pantalla de inicio" y luego "Añadir".' },
+    ],
+    androidSteps: [
+      { title: '1. Abre en Google Chrome', desc: 'Asegúrate de usar el navegador Chrome en tu Android.' },
+      { title: '2. Toca el menú (⋮)', desc: 'Toca los tres puntos verticales en la esquina superior derecha.' },
+      { title: '3. Instalar aplicación', desc: 'Toca "Instalar aplicación" (o "Añadir a pantalla de inicio") y confirma.' },
+    ],
+    installNowBtn: 'INSTALAR APP AHORA',
+    tip: '¡Listo! Ábrelo siempre desde el icono de VertiCam en tu pantalla de inicio.',
+    closeBtn: 'ENTENDIDO',
+  },
+  fr: {
+    eyebrow: 'AJOUTER À L’ÉCRAN D’ACCUEIL',
+    title: 'Utilisez VertiCam comme App',
+    subtitle: 'Plein écran, plus rapide et accessible en un clic depuis votre téléphone.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Ouvrir dans Safari', desc: 'Si vous venez d’Instagram ou WhatsApp, touchez « Ouvrir dans Safari ».' },
+      { title: '2. Toucher Partager', desc: 'Touchez l’icône de partage (carré avec flèche vers le haut) en bas.' },
+      { title: '3. Sur l’écran d’accueil', desc: 'Faites défiler, touchez « Sur l’écran d’accueil » puis « Ajouter ».' },
+    ],
+    androidSteps: [
+      { title: '1. Ouvrir dans Chrome', desc: 'Assurez-vous d’utiliser Google Chrome sur votre Android.' },
+      { title: '2. Toucher le menu (⋮)', desc: 'Touchez les trois points verticaux en haut à droite.' },
+      { title: '3. Installer l’application', desc: 'Touchez « Installer l’application » (ou « Ajouter à l’écran d’accueil »).' },
+    ],
+    installNowBtn: 'INSTALLER L’APP',
+    tip: 'C’est prêt ! Lancez désormais VertiCam directement depuis votre écran d’accueil.',
+    closeBtn: 'COMPRIS',
+  },
+  de: {
+    eyebrow: 'ZUM HOME-BILDSCHIRM HINZUFÜGEN',
+    title: 'VertiCam als App nutzen',
+    subtitle: 'Vollbildmodus, schnellerer Start und direkter Zugriff auf deinem Handy.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. In Safari öffnen', desc: 'Falls du den Link über Instagram/WhatsApp geöffnet hast, tippe auf „In Safari öffnen“.' },
+      { title: '2. Teilen antippen', desc: 'Tippe unten auf das Teilen-Symbol (Quadrat mit Pfeil nach oben).' },
+      { title: '3. Zum Home-Bildschirm', desc: 'Scrolle nach unten, tippe auf „Zum Home-Bildschirm“ und dann auf „Hinzufügen“.' },
+    ],
+    androidSteps: [
+      { title: '1. In Google Chrome öffnen', desc: 'Öffne VertiCam im Chrome-Browser auf deinem Android-Gerät.' },
+      { title: '2. Menü (⋮) antippen', desc: 'Tippe oben rechts auf die drei vertikalen Punkte.' },
+      { title: '3. App installieren', desc: 'Tippe auf „App installieren“ (oder „Zum Startbildschirm hinzufügen“).' },
+    ],
+    installNowBtn: 'APP JETZT INSTALLIEREN',
+    tip: 'Fertig! Starte VertiCam ab sofort direkt über das App-Symbol auf deinem Homescreen.',
+    closeBtn: 'VERSTANDEN',
+  },
+  pl: {
+    eyebrow: 'DODAJ DO EKRANU GŁÓWNEGO',
+    title: 'Używaj VertiCam jako aplikacji',
+    subtitle: 'Pełny ekran, szybsze działanie i ikona prosto na Twoim telefonie.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Otwórz w Safari', desc: 'Jeśli otworzyłeś link z Instagrama lub WhatsAppa, wybierz „Otwórz w Safari”.' },
+      { title: '2. Kliknij Udostępnij', desc: 'Kliknij ikonę udostępniania (kwadrat ze strzałką w górę) na dole.' },
+      { title: '3. Do ekranu początkowego', desc: 'Przewiń w dół, wybierz „Do ekranu początkowego” i kliknij „Dodaj”.' },
+    ],
+    androidSteps: [
+      { title: '1. Otwórz w Google Chrome', desc: 'Upewnij się, że korzystasz z przeglądarki Chrome na Androidzie.' },
+      { title: '2. Kliknij menu (⋮)', desc: 'Kliknij trzy pionowe kropki w prawym górnym rogu.' },
+      { title: '3. Zainstaluj aplikację', desc: 'Wybierz „Zainstaluj aplikację” (lub „Dodaj do ekranu głównego”).' },
+    ],
+    installNowBtn: 'ZAINSTALUJ APLIKACJĘ',
+    tip: 'Gotowe! Od teraz uruchamiaj VertiCam prosto z ikony na ekranie głównym.',
+    closeBtn: 'ROZUMIEM',
+  },
+  tr: {
+    eyebrow: 'ANA EKRANA EKLE',
+    title: 'VertiCam’i Uygulama Gibi Kullan',
+    subtitle: 'Tam ekran, daha hızlı açılış ve telefonundan tek dokunuşla erişim.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Safari’de Aç', desc: 'Instagram veya WhatsApp üzerinden açtıysan önce "Safari’de Aç" seçeneğine dokun.' },
+      { title: '2. Paylaş’a Dokun', desc: 'Alt bardaki Paylaş simgesine (yukarı oklu kare) dokun.' },
+      { title: '3. Ana Ekrana Ekle', desc: 'Aşağı kaydır, "Ana Ekrana Ekle" ve ardından "Ekle" butonuna dokun.' },
+    ],
+    androidSteps: [
+      { title: '1. Google Chrome’da Aç', desc: 'Android telefonunda Chrome tarayıcısını kullandığından emin ol.' },
+      { title: '2. Menüye (⋮) Dokun', desc: 'Sağ üst köşedeki üç dikey noktaya dokun.' },
+      { title: '3. Uygulamayı Yükle', desc: '"Uygulamayı yükle" (veya "Ana ekrana ekle") seçeneğine dokunup onayla.' },
+    ],
+    installNowBtn: 'UYGULAMAYI ŞİMDİ YÜKLE',
+    tip: 'Hazır! Artık VertiCam’i doğrudan ana ekranındaki simgeden açabilirsin.',
+    closeBtn: 'ANLADIM',
+  },
+  ru: {
+    eyebrow: 'ДОБАВИТЬ НА ГЛАВНЫЙ ЭКРАН',
+    title: 'Используйте VertiCam как приложение',
+    subtitle: 'Полный экран, быстрый запуск и иконка прямо на вашем смартфоне.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Откройте в Safari', desc: 'Если ссылка открылась в Instagram или WhatsApp, нажмите «Открыть в Safari».' },
+      { title: '2. Нажмите «Поделиться»', desc: 'Нажмите иконку «Поделиться» (квадрат со стрелкой вверх) внизу экрана.' },
+      { title: '3. На экран «Домой»', desc: 'Прокрутите вниз, выберите «На экран „Домой“» и нажмите «Добавить».' },
+    ],
+    androidSteps: [
+      { title: '1. Откройте в Google Chrome', desc: 'Убедитесь, что VertiCam открыт в браузере Chrome на Android.' },
+      { title: '2. Нажмите меню (⋮)', desc: 'Нажмите три вертикальные точки в правом верхнем углу.' },
+      { title: '3. Установить приложение', desc: 'Выберите «Установить приложение» (или «Добавить на главный экран»).' },
+    ],
+    installNowBtn: 'УСТАНОВИТЬ ПРИЛОЖЕНИЕ',
+    tip: 'Готово! Теперь запускайте VertiCam прямо с иконки на главном экране.',
+    closeBtn: 'ПОНЯТНО',
+  },
+  ja: {
+    eyebrow: 'ホーム画面に追加',
+    title: 'VertiCamをアプリとして使う',
+    subtitle: '全画面表示・高速起動で、スマホのホーム画面からすぐ開けます。',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Safariで開く', desc: 'InstagramやLINEなどから開いた場合は「Safariで開く」をタップしてください。' },
+      { title: '2. 共有をタップ', desc: '画面下の共有アイコン（上向き矢印の四角）をタップします。' },
+      { title: '3. ホーム画面に追加', desc: '下にスクロールして「ホーム画面に追加」→「追加」をタップします。' },
+    ],
+    androidSteps: [
+      { title: '1. Google Chromeで開く', desc: 'AndroidのChromeブラウザでVertiCamを開いていることを確認してください。' },
+      { title: '2. メニュー (⋮) をタップ', desc: '画面右上の縦3点アイコンをタップします。' },
+      { title: '3. アプリをインストール', desc: '「アプリをインストール」（または「ホーム画面に追加」）をタップします。' },
+    ],
+    installNowBtn: '今すぐアプリをインストール',
+    tip: '完了！次回からはホーム画面のVertiCamアイコンから直接起動できます。',
+    closeBtn: 'わかりました',
+  },
+  ko: {
+    eyebrow: '홈 화면에 추가',
+    title: 'VertiCam을 앱처럼 사용하기',
+    subtitle: '전체 화면, 빠른 실행, 휴대폰 홈 화면에서 바로 접속할 수 있습니다.',
+    iosTab: 'iPhone (Safari)',
+    androidTab: 'Android (Chrome)',
+    iosSteps: [
+      { title: '1. Safari에서 열기', desc: '인스타그램이나 카카오톡에서 열었다면 먼저 "Safari로 열기"를 누르세요.' },
+      { title: '2. 공유 버튼 탭', desc: '하단의 공유 아이콘(위쪽 화살표가 있는 사각형)을 누르세요.' },
+      { title: '3. 홈 화면에 추가', desc: '아래로 스크롤해 "홈 화면에 추가"를 누른 뒤 "추가"를 선택하세요.' },
+    ],
+    androidSteps: [
+      { title: '1. Google Chrome에서 열기', desc: '안드로이드 Chrome 브라우저에서 VertiCam을 열었는지 확인하세요.' },
+      { title: '2. 메뉴 (⋮) 탭', desc: '오른쪽 상단의 점 세 개 아이콘을 누르세요.' },
+      { title: '3. 앱 설치', desc: '"앱 설치"(또는 "홈 화면에 추가")를 누르고 설치를 확인하세요.' },
+    ],
+    installNowBtn: '지금 앱 설치하기',
+    tip: '완료! 이제 홈 화면의 VertiCam 아이콘으로 바로 실행하세요.',
+    closeBtn: '확인',
+  },
 };
 
 interface InstallAppGuideModalProps {
@@ -187,7 +340,7 @@ export const InstallAppGuideModal: React.FC<InstallAppGuideModalProps> = ({
   onClose,
 }) => {
   const { language } = useApp();
-  const copy = GUIDE_COPY[resolveLang(language)];
+  const copy = GUIDE_COPY[language] || GUIDE_COPY.en;
   const [osTab, setOsTab] = useState<'ios' | 'android'>(() => detectMobileOs());
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
 
