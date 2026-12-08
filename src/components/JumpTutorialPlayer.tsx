@@ -187,6 +187,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [selectedLang, setSelectedLang] = useState<TutorialLang>(() =>
     resolveTutorialLang(language)
   );
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TutorialVideoKey>(
     singleVideo ?? normalizeInitialTab(initialTab)
   );
@@ -356,33 +357,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
-      {/* ── SELETOR DE IDIOMA DO VÍDEO (PT · IT · EN) ── */}
-      {showLanguageSelector && (
-        <View style={styles.langRow}>
-          <View style={styles.langLabelWrap}>
-            <Globe size={13} color="#A1A1AA" />
-            <Text style={styles.langLabelText}>{meta.langLabel}</Text>
-          </View>
-          <View style={styles.langPills}>
-            {LANG_OPTIONS.map((opt) => {
-              const active = selectedLang === opt.code;
-              return (
-                <TouchableOpacity
-                  key={opt.code}
-                  style={[styles.langPill, active && styles.langPillActive]}
-                  onPress={() => setSelectedLang(opt.code)}
-                  activeOpacity={0.85}
-                >
-                  <Text style={[styles.langPillText, active && styles.langPillTextActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
       {/* ── SELETOR DOS 3 VÍDEOS (QUANDO EM MODO ABAS) ── */}
       {!singleVideo && (
         <View style={styles.tabsRow}>
@@ -603,6 +577,79 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   <span>{formatTime(currentTimeSec)}</span>
                   <span style={{ color: '#A1A1AA' }}>{formatTime(durationSec)}</span>
                 </div>
+              </div>
+            )}
+
+            {/* Ícone minimalista de idioma no canto superior esquerdo do vídeo */}
+            {!hasError && showLanguageSelector && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  left: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  zIndex: 13,
+                }}
+              >
+                <button
+                  onClick={() => setIsLangMenuOpen((v) => !v)}
+                  aria-label={meta.langLabel}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '18px',
+                    backgroundColor: isLangMenuOpen ? 'rgba(230, 30, 42, 0.92)' : 'rgba(10, 10, 11, 0.65)',
+                    border: '1px solid rgba(255, 255, 255, 0.2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Globe size={16} color="#FFFFFF" />
+                </button>
+                {isLangMenuOpen && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '4px',
+                      borderRadius: '18px',
+                      backgroundColor: 'rgba(10, 10, 11, 0.88)',
+                      border: '1px solid rgba(255, 255, 255, 0.18)',
+                    }}
+                  >
+                    {LANG_OPTIONS.map((opt) => {
+                      const active = selectedLang === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          onClick={() => {
+                            setSelectedLang(opt.code);
+                            setIsLangMenuOpen(false);
+                          }}
+                          style={{
+                            padding: '5px 9px',
+                            borderRadius: '14px',
+                            border: 'none',
+                            backgroundColor: active ? '#E61E2A' : 'transparent',
+                            color: active ? '#FFFFFF' : '#A1A1AA',
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
