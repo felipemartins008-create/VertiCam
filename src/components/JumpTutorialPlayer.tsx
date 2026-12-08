@@ -195,6 +195,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [hasError, setHasError] = useState<boolean>(false);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   const [watchProgress, setWatchProgress] = useState<number>(0);
+  const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
+  const [durationSec, setDurationSec] = useState<number>(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -217,6 +219,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   useEffect(() => {
     setHasCompleted(false);
     setWatchProgress(0);
+    setCurrentTimeSec(0);
+    setDurationSec(0);
   }, [currentVideo]);
 
   useEffect(() => {
@@ -247,12 +251,36 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     const el = videoRef.current;
     if (!el || !el.duration || !isFinite(el.duration)) return;
 
+    setCurrentTimeSec(el.currentTime);
+    if (durationSec !== el.duration) setDurationSec(el.duration);
+
     const pct = Math.min(100, Math.round((el.currentTime / el.duration) * 100));
     setWatchProgress((prev) => (pct > prev ? pct : prev));
     if (pct >= 96 && !hasCompleted) {
       setHasCompleted(true);
       setWatchProgress(100);
     }
+  };
+
+  const handleSeek = (nextSec: number) => {
+    const el = videoRef.current;
+    if (!el || !el.duration || !isFinite(el.duration)) return;
+    const clamped = Math.max(0, Math.min(el.duration, nextSec));
+    el.currentTime = clamped;
+    setCurrentTimeSec(clamped);
+    const pct = Math.min(100, Math.round((clamped / el.duration) * 100));
+    setWatchProgress((prev) => (pct > prev ? pct : prev));
+    if (pct >= 96) {
+      setHasCompleted(true);
+      setWatchProgress(100);
+    }
+  };
+
+  const formatTime = (sec: number) => {
+    if (!sec || !isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   const handleEnded = () => {
@@ -433,8 +461,12 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 autoPlay
                 loop={!requireComplete}
                 muted={isMuted}
-                controls
                 preload="auto"
+                onClick={togglePlay}
+                onLoadedMetadata={(e) => {
+                  const d = e.currentTarget.duration;
+                  if (d && isFinite(d)) setDurationSec(d);
+                }}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={handleTimeUpdate}
@@ -449,11 +481,104 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   objectFit: 'cover',
                   display: 'block',
                   backgroundColor: '#0A0A0B',
+                  cursor: 'pointer',
                 }}
               >
                 <source src={videoSrc} type="video/mp4" />
                 {meta.unsupportedBrowser}
               </video>
+            )}
+
+            {/* Barra de tempo estilo YouTube sempre visível na base do vídeo (clicar/arrastar) */}
+            {!hasError && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  padding: '22px 14px 10px 14px',
+                  background:
+                    'linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.45) 60%, rgba(0, 0, 0, 0) 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px',
+                  zIndex: 12,
+                }}
+              >
+                <div style={{ position: 'relative', width: '100%', height: '18px', display: 'flex', alignItems: 'center' }}>
+                  {/* Trilha visual vermelha estilo YouTube */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      height: '5px',
+                      borderRadius: '3px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.28)',
+                      overflow: 'hidden',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${durationSec > 0 ? Math.min(100, (currentTimeSec / durationSec) * 100) : 0}%`,
+                        height: '100%',
+                        backgroundColor: '#E61E2A',
+                      }}
+                    />
+                  </div>
+                  {/* Bolinha arrastável */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: `${durationSec > 0 ? Math.min(100, (currentTimeSec / durationSec) * 100) : 0}%`,
+                      transform: 'translateX(-50%)',
+                      width: '14px',
+                      height: '14px',
+                      borderRadius: '7px',
+                      backgroundColor: '#E61E2A',
+                      border: '2px solid #FFFFFF',
+                      boxShadow: '0 0 8px rgba(0,0,0,0.65)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  {/* Input range nativo transparente por cima para clicar/arrastar no desktop e mobile */}
+                  <input
+                    type="range"
+                    min={0}
+                    max={durationSec || 1}
+                    step={0.05}
+                    value={Math.min(currentTimeSec, durationSec || 1)}
+                    onChange={(e) => handleSeek(parseFloat(e.target.value))}
+                    aria-label="Timeline"
+                    style={{
+                      position: 'relative',
+                      width: '100%',
+                      height: '22px',
+                      margin: 0,
+                      opacity: 0,
+                      cursor: 'pointer',
+                      zIndex: 2,
+                    }}
+                  />
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: '#E4E4E7',
+                  }}
+                >
+                  <span>{formatTime(currentTimeSec)}</span>
+                  <span style={{ color: '#A1A1AA' }}>{formatTime(durationSec)}</span>
+                </div>
+              </div>
             )}
 
             {/* Overlay Play Central quando pausado */}
