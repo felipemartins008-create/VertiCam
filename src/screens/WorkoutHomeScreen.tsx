@@ -27,10 +27,12 @@ import {
   ChevronRight,
   Trophy,
   Calendar,
+  Edit2,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { VertiCamLogo } from '../components/VertiCamLogo';
+import { WorkoutDaysModal } from '../components/WorkoutDaysModal';
 import { getAppCopy, getLanguageOption } from '../services/i18n';
 import { CheckinHistoryItem, TrainingSupabaseService } from '../services/trainingSupabaseService';
 import { getCheckinHistoryCopy } from '../locales/checkinHistoryTranslations';
@@ -46,6 +48,7 @@ export const WorkoutHomeScreen: React.FC = () => {
     language,
   } = useApp();
   const [selectedPointIdx, setSelectedPointIdx] = React.useState<number | null>(null);
+  const [isDaysModalOpen, setIsDaysModalOpen] = React.useState<boolean>(false);
   const [checkins, setCheckins] = React.useState<CheckinHistoryItem[]>([]);
   React.useEffect(() => {
     let alive = true;
@@ -786,13 +789,28 @@ export const WorkoutHomeScreen: React.FC = () => {
                   </Text>
                 </View>
 
-                <Text style={styles.routineFreqBadge}>
-                  {`${workoutDays.length}x / ${copy.perWeekShort}`}
-                </Text>
+                <TouchableOpacity
+                  onPress={() => setIsDaysModalOpen(true)}
+                  style={styles.editDaysPill}
+                  activeOpacity={0.8}
+                >
+                  <Edit2 size={11} color={Colors.primary} />
+                  <Text style={styles.editDaysPillText}>
+                    {language === 'pt'
+                      ? 'Alterar dias'
+                      : language === 'it'
+                      ? 'Cambia giorni'
+                      : 'Edit days'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </>
         )}
+        <WorkoutDaysModal
+          visible={isDaysModalOpen}
+          onClose={() => setIsDaysModalOpen(false)}
+        />
       </ScrollView>
     </View>
   );
@@ -1422,5 +1440,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.4,
+  },
+  editDaysPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.32)',
+  },
+  editDaysPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

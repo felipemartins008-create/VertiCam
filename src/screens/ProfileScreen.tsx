@@ -28,15 +28,18 @@ import {
   Edit2,
   Globe,
   X,
+  Calendar,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import {
   getAppCopy,
+  getFlowsCopy,
   getLanguageOption,
   SUPPORTED_LANGUAGES,
   SupportedLanguage,
 } from '../services/i18n';
+import { WorkoutDaysModal } from '../components/WorkoutDaysModal';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { SubscriptionPlanCard } from '../components/SubscriptionPlanCard';
@@ -79,6 +82,7 @@ export const ProfileScreen: React.FC = () => {
   const activeLangOption = getLanguageOption(language);
 
   const [isEditingBiometrics, setIsEditingBiometrics] = useState<boolean>(false);
+  const [isDaysModalOpen, setIsDaysModalOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [weight, setWeight] = useState<string>(userProfile.weightKg ? String(userProfile.weightKg) : '');
@@ -304,6 +308,58 @@ export const ProfileScreen: React.FC = () => {
             </View>
           )}
         </View>
+
+        {/* ── DIAS DE TREINO NA SEMANA (EDITÁVEL A QUALQUER MOMENTO) ── */}
+        {(() => {
+          const dayCycle = [1, 2, 3, 4, 5, 6, 0];
+          const shortLabels = getFlowsCopy(language).onboarding.dayShortLabels;
+          const activeDays = userProfile.workoutDays || [];
+          const formattedDays = dayCycle
+            .map((id, idx) => (activeDays.includes(id) ? shortLabels[idx] : null))
+            .filter(Boolean)
+            .join(' · ');
+          const daysTitle =
+            language === 'pt'
+              ? 'Dias de treino'
+              : language === 'it'
+              ? 'Giorni di allenamento'
+              : 'Workout days';
+          const editLabel =
+            language === 'pt' ? 'Alterar' : language === 'it' ? 'Modifica' : 'Edit';
+          const noneLabel =
+            language === 'pt'
+              ? 'Nenhum dia selecionado'
+              : language === 'it'
+              ? 'Nessun giorno selezionato'
+              : 'No days selected';
+
+          return (
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Calendar size={15} color={Colors.primary} />
+                  <Text style={styles.sectionTitle}>{daysTitle}</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setIsDaysModalOpen(true)}
+                  style={styles.editPill}
+                  activeOpacity={0.75}
+                >
+                  <Edit2 size={12} color={Colors.primary} />
+                  <Text style={styles.editPillText}>{editLabel}</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={{ color: '#E4E4E7', fontSize: 14, fontWeight: '700' }}>
+                {formattedDays || noneLabel}
+              </Text>
+            </View>
+          );
+        })()}
+
+        <WorkoutDaysModal
+          visible={isDaysModalOpen}
+          onClose={() => setIsDaysModalOpen(false)}
+        />
 
         {/* ── PREFERÊNCIAS & CONTA (CARD UNIFICADO) ── */}
         <View style={styles.sectionCard}>
