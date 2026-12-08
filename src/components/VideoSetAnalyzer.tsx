@@ -129,8 +129,34 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const videoUrlRef = useRef<string | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const analysisCancelRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    videoUrlRef.current = videoUrl;
+  }, [videoUrl]);
+
+  // Libera memória de vídeo (blob URL + decodificador de hardware iOS/Android) ao desmontar entre séries OPL
+  useEffect(() => {
+    return () => {
+      analysisCancelRef.current = true;
+      const v = videoRef.current;
+      if (v) {
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch {}
+      }
+      if (videoUrlRef.current) {
+        try {
+          URL.revokeObjectURL(videoUrlRef.current);
+        } catch {}
+        videoUrlRef.current = null;
+      }
+    };
+  }, []);
   const isSubmittingRef = useRef<boolean>(false);
 
   const effectiveRestStart = restStartedAt ?? localRestStartedAt;
@@ -344,6 +370,16 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
     if (validEntries.length === 0 || isSubmittingRef.current) return;
     isSubmittingRef.current = true;
     setIsSubmitting(true);
+
+    // Libera decodificador de vídeo imediatamente antes de avançar para a próxima série
+    const v = videoRef.current;
+    if (v) {
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch {}
+    }
 
     const liveReps: LiveRep[] = validEntries.map((entry, idx) => {
       const lossRaw =
@@ -954,7 +990,10 @@ export const VideoSetAnalyzer: React.FC<VideoSetAnalyzerProps> = ({
                   src={videoUrl}
                   muted
                   playsInline
-                  preload="auto"
+                  preload="metadata"
+                  onError={() => {
+                    setErrorMsg(vCopy.errorReadVideo);
+                  }}
                   onLoadedMetadata={(e) => {
                     const dur = e.currentTarget.duration;
                     if (isFinite(dur) && dur > 0) setVideoDuration(dur);

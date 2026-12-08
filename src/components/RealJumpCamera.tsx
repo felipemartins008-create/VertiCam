@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -129,6 +129,31 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [noJumpWarning, setNoJumpWarning] = useState<boolean>(false);
 
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const recordedVideoUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    recordedVideoUrlRef.current = recordedVideoUrl;
+  }, [recordedVideoUrl]);
+
+  // Libera memória de vídeo (blob URL + decodificador de hardware) ao trocar de CMJ -> SJ ou sair da avaliação
+  useEffect(() => {
+    return () => {
+      const v = reviewVideoRef.current;
+      if (v) {
+        try {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        } catch {}
+      }
+      if (recordedVideoUrlRef.current) {
+        try {
+          URL.revokeObjectURL(recordedVideoUrlRef.current);
+        } catch {}
+        recordedVideoUrlRef.current = null;
+      }
+    };
+  }, []);
   // Trava contra toque duplo no "Confirmar" (gerava avaliações/treinos duplicados)
   const lastConfirmAtRef = useRef<number>(0);
   const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
