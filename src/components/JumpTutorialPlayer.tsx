@@ -191,13 +191,12 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     singleVideo ?? normalizeInitialTab(initialTab)
   );
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   const [watchProgress, setWatchProgress] = useState<number>(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const maxWatchedRef = useRef<number>(0);
 
   const currentVideo: TutorialVideoKey = singleVideo ?? activeTab;
   const meta = TUTORIAL_META[selectedLang];
@@ -218,39 +217,35 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   useEffect(() => {
     setHasCompleted(false);
     setWatchProgress(0);
-    maxWatchedRef.current = 0;
   }, [currentVideo]);
 
   useEffect(() => {
     setHasError(false);
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted;
-      videoRef.current.load();
-      videoRef.current
-        .play()
-        .then(() => {
-          setIsPlaying(true);
-        })
-        .catch(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.muted = isMuted;
+    el.load();
+    el.play()
+      .then(() => {
+        setIsPlaying(true);
+      })
+      .catch(() => {
+        // Se o navegador bloquear autoplay com som na 1ª tela sem gesto prévio, inicia mudo ou espera clique
+        if (!el.muted) {
+          el.muted = true;
+          setIsMuted(true);
+          el.play()
+            .then(() => setIsPlaying(true))
+            .catch(() => setIsPlaying(false));
+        } else {
           setIsPlaying(false);
-        });
-    }
+        }
+      });
   }, [videoSrc]);
 
   const handleTimeUpdate = () => {
     const el = videoRef.current;
     if (!el || !el.duration || !isFinite(el.duration)) return;
-
-    // Se for obrigatório assistir até o fim, impede pular para frente além do que já foi visto
-    if (requireComplete && !hasCompleted) {
-      if (el.currentTime > maxWatchedRef.current + 1.5) {
-        el.currentTime = maxWatchedRef.current;
-        return;
-      }
-      if (el.currentTime > maxWatchedRef.current) {
-        maxWatchedRef.current = el.currentTime;
-      }
-    }
 
     const pct = Math.min(100, Math.round((el.currentTime / el.duration) * 100));
     setWatchProgress((prev) => (pct > prev ? pct : prev));
@@ -438,7 +433,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 autoPlay
                 loop={!requireComplete}
                 muted={isMuted}
-                controls={!requireComplete || hasCompleted}
+                controls
                 preload="auto"
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
