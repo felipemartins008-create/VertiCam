@@ -30,6 +30,10 @@ import { VolleyballPosition } from '../types';
 import { AuthService } from '../services/supabase';
 import { clearAllLocalUserCaches } from '../utils/sessionDraftStorage';
 import { getAuthPaywallCopy } from '../services/i18n';
+import {
+  InstallAppGuideModal,
+  isRunningAsInstalledPwa,
+} from '../components/InstallAppGuideModal';
 
 export const ActivateAccountScreen: React.FC = () => {
   const {
@@ -62,6 +66,7 @@ export const ActivateAccountScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [showInstallGuideAfterSignup, setShowInstallGuideAfterSignup] = useState<boolean>(false);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -230,7 +235,11 @@ export const ActivateAccountScreen: React.FC = () => {
 
       await reloadUserData();
       setLoading(false);
-      navigate('OnboardingTutorial');
+      if (!isRunningAsInstalledPwa()) {
+        setShowInstallGuideAfterSignup(true);
+      } else {
+        navigate('OnboardingTutorial');
+      }
     } catch (err: any) {
       setLoading(false);
       setErrorMessage(err?.message || copy.errors.saveProfileError);
@@ -627,6 +636,13 @@ export const ActivateAccountScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
+      <InstallAppGuideModal
+        visible={showInstallGuideAfterSignup}
+        onClose={() => {
+          setShowInstallGuideAfterSignup(false);
+          navigate('OnboardingTutorial');
+        }}
+      />
     </KeyboardAvoidingView>
   );
 };
