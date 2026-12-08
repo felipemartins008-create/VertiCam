@@ -259,16 +259,6 @@ export const ProfileScreen: React.FC = () => {
                 />
               </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{copy.legLengthInput}</Text>
-                <TextInput
-                  style={styles.input}
-                  value={legLength}
-                  onChangeText={setLegLength}
-                  keyboardType="numeric"
-                />
-              </View>
-
               <TouchableOpacity
                 style={styles.saveBtn}
                 onPress={handleSaveBiometrics}
@@ -297,17 +287,6 @@ export const ProfileScreen: React.FC = () => {
                   {userProfile.heightCm ? <Text style={styles.bioUnit}> cm</Text> : null}
                 </Text>
                 <Text style={styles.bioLabel}>{copy.heightShort}</Text>
-              </View>
-
-              <View style={styles.bioDivider} />
-
-              <View style={styles.bioItem}>
-                <Ruler size={15} color="#71717A" strokeWidth={2.2} />
-                <Text style={styles.bioValue}>
-                  {userProfile.legLengthCm ? userProfile.legLengthCm : '--'}
-                  {userProfile.legLengthCm ? <Text style={styles.bioUnit}> cm</Text> : null}
-                </Text>
-                <Text style={styles.bioLabel}>{copy.legsShort}</Text>
               </View>
             </View>
           )}

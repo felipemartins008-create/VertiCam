@@ -134,7 +134,7 @@ export const ActivateAccountScreen: React.FC = () => {
     }
   };
 
-  const handleCredentialsNext = () => {
+  const handleSignupSubmit = async () => {
     setErrorMessage(null);
     setInfoMessage(null);
 
@@ -155,32 +155,6 @@ export const ActivateAccountScreen: React.FC = () => {
       return;
     }
 
-    setStep('biometrics');
-  };
-
-  const handleFinalSignupSubmit = async () => {
-    setErrorMessage(null);
-    setInfoMessage(null);
-
-    const weightNum = parseFloat(weightKg);
-    const heightNum = parseFloat(heightCm);
-    const parsedLeg = legLengthCm.trim() ? parseFloat(legLengthCm) : NaN;
-
-    if (isNaN(weightNum) || weightNum < 40 || weightNum > 160) {
-      setErrorMessage(copy.errors.invalidWeight);
-      return;
-    }
-    if (isNaN(heightNum) || heightNum < 140 || heightNum > 230) {
-      setErrorMessage(copy.errors.invalidHeight);
-      return;
-    }
-    // Comprimento da perna é opcional (não é usado no cálculo da câmera): se vazio, estima 53% da altura.
-    if (legLengthCm.trim() && (isNaN(parsedLeg) || parsedLeg < 60 || parsedLeg > 130)) {
-      setErrorMessage(copy.errors.invalidLegLength);
-      return;
-    }
-    const legNum = !isNaN(parsedLeg) ? parsedLeg : Math.round(heightNum * 0.53);
-
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
@@ -195,7 +169,6 @@ export const ActivateAccountScreen: React.FC = () => {
           if (!loginFallback.success) {
             setLoading(false);
             setMode('login');
-            setStep('credentials');
             setErrorMessage(copy.errors.alreadyRegistered);
             return;
           }
@@ -209,7 +182,6 @@ export const ActivateAccountScreen: React.FC = () => {
       if (authResult.needsEmailConfirmation) {
         setLoading(false);
         setMode('login');
-        setStep('credentials');
         setInfoMessage(copy.errors.confirmEmailInfo);
         return;
       }
@@ -219,18 +191,7 @@ export const ActivateAccountScreen: React.FC = () => {
       await updateProfile({
         fullName: cleanName,
         email: cleanEmail,
-        weightKg: weightNum,
-        heightCm: heightNum,
-        legLengthCm: legNum,
-        position,
-        availableEquipment: equipment,
         hasCompletedInitialEvaluation: false,
-      });
-
-      updateBaseline({
-        user_weight: weightNum,
-        user_height: heightNum,
-        user_leg_length_cm: legNum,
       });
 
       await reloadUserData();
@@ -391,14 +352,9 @@ export const ActivateAccountScreen: React.FC = () => {
                 )}
               </TouchableOpacity>
             </View>
-          ) : step === 'credentials' ? (
-            /* ═══════════════════ CRIAR CONTA — PASSO 1 ═══════════════════ */
+          ) : (
+            /* ═══════════════════ CRIAR CONTA (APENAS NOME, E-MAIL E SENHA) ═══════════════════ */
             <View style={styles.formSection}>
-              <View style={styles.stepperRow}>
-                <View style={[styles.stepRail, styles.stepRailActive]} />
-                <View style={styles.stepRail} />
-              </View>
-
               <View style={styles.headerBox}>
                 <Text style={styles.title}>{copy.signupTitle}</Text>
                 <Text style={styles.subtitle}>{copy.signupSubtitle}</Text>
@@ -478,140 +434,8 @@ export const ActivateAccountScreen: React.FC = () => {
               </View>
 
               <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={handleCredentialsNext}
-                activeOpacity={0.88}
-              >
-                <Text style={styles.primaryBtnText}>{copy.continueBiometricsBtn}</Text>
-                <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            /* ═══════════════════ CRIAR CONTA — PASSO 2 (BIOMETRIA) ═══════════════════ */
-            <View style={styles.formSection}>
-              <View style={styles.stepperRow}>
-                <View style={[styles.stepRail, styles.stepRailDone]} />
-                <View style={[styles.stepRail, styles.stepRailActive]} />
-              </View>
-
-              <View style={styles.headerBox}>
-                <Text style={styles.title}>{copy.biometricsTitle}</Text>
-                <Text style={styles.subtitle}>{copy.biometricsSubtitle}</Text>
-              </View>
-
-              <View style={styles.rowTwoCols}>
-                <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>{copy.weightLabel}</Text>
-                  <View style={styles.inputWrapper}>
-                    <Weight size={16} color="#71717A" style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      value={weightKg}
-                      onChangeText={setWeightKg}
-                      placeholder={copy.weightPlaceholder}
-                      placeholderTextColor="#52525B"
-                      keyboardType="numeric"
-                    />
-                  </View>
-                </View>
-
-                <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.inputLabel}>{copy.heightLabel}</Text>
-                  <View style={styles.inputWrapper}>
-                    <Ruler size={16} color="#71717A" style={styles.inputIcon} />
-                    <TextInput
-                      style={styles.input}
-                      value={heightCm}
-                      onChangeText={setHeightCm}
-                      placeholder={copy.heightPlaceholder}
-                      placeholderTextColor="#52525B"
-                      keyboardType="numeric"
-                    />
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <View style={styles.labelWithHelp}>
-                  <Text style={styles.inputLabel}>{copy.legLengthLabel}</Text>
-                  <TouchableOpacity
-                    onPress={() => setShowLegHelp(!showLegHelp)}
-                    activeOpacity={0.7}
-                    style={styles.helpBtn}
-                  >
-                    <HelpCircle size={13} color="#A1A1AA" />
-                    <Text style={styles.helpBtnText}>{copy.howToMeasure}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.inputWrapper}>
-                  <Ruler size={16} color="#71717A" style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    value={legLengthCm}
-                    onChangeText={setLegLengthCm}
-                    placeholder={copy.legLengthPlaceholder}
-                    placeholderTextColor="#52525B"
-                    keyboardType="numeric"
-                  />
-                </View>
-
-                {showLegHelp && (
-                  <View style={styles.legHelpCard}>
-                    <Text style={styles.legHelpBody}>{copy.legHelpBody}</Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{copy.primaryPositionLabel}</Text>
-                <View style={styles.chipsGrid}>
-                  {positions.map((p) => {
-                    const selected = position === p.id;
-                    return (
-                      <TouchableOpacity
-                        key={p.id}
-                        style={[styles.chipItem, selected && styles.chipItemSelected]}
-                        onPress={() => setPosition(p.id)}
-                        activeOpacity={0.8}
-                      >
-                        {selected && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
-                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                          {p.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>{copy.primaryEquipmentLabel}</Text>
-                <View style={styles.equipmentColumn}>
-                  {equipments.map((eq) => {
-                    const selected = equipment === eq.id;
-                    return (
-                      <TouchableOpacity
-                        key={eq.id}
-                        style={[styles.equipmentItem, selected && styles.equipmentItemSelected]}
-                        onPress={() => setEquipment(eq.id)}
-                        activeOpacity={0.8}
-                      >
-                        <View style={[styles.radioCircle, selected && styles.radioCircleActive]}>
-                          {selected && <Check size={10} color="#FFFFFF" strokeWidth={3} />}
-                        </View>
-                        <Text style={[styles.equipmentLabel, selected && styles.equipmentLabelSelected]}>
-                          {eq.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <TouchableOpacity
                 style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
-                onPress={handleFinalSignupSubmit}
+                onPress={handleSignupSubmit}
                 disabled={loading}
                 activeOpacity={0.88}
               >
@@ -623,14 +447,6 @@ export const ActivateAccountScreen: React.FC = () => {
                     <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </>
                 )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => setStep('credentials')}
-                style={styles.backBtn}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.backBtnText}>{copy.backToCredentials}</Text>
               </TouchableOpacity>
             </View>
           )}
