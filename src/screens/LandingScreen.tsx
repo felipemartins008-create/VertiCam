@@ -513,8 +513,51 @@ const ShowcaseCarousel: React.FC<{
     if (i !== index && i >= 0 && i <= lastIndex) setIndex(i);
   };
 
+  // Efeito 3D de arco/leque nos celulares (perspectiva realista + hover interativo no web)
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const get3DTransform = (i: number) => {
+    if (Platform.OS !== 'web') return undefined;
+    if (hoveredIdx === i) {
+      return 'perspective(1200px) rotateY(0deg) rotateX(0deg) translateY(-12px) scale(1.04)';
+    }
+    const rel = i - index; // posição visível 0..visible-1
+    if (visible >= 4) {
+      const angles = [14, 5, -5, -14];
+      const lifts = [14, -4, -4, 14];
+      const a = angles[Math.max(0, Math.min(3, rel))] ?? 0;
+      const y = lifts[Math.max(0, Math.min(3, rel))] ?? 0;
+      return `perspective(1200px) rotateY(${a}deg) rotateX(5deg) translateY(${y}px)`;
+    }
+    if (visible === 3) {
+      const angles = [12, 0, -12];
+      const lifts = [12, -6, 12];
+      const a = angles[Math.max(0, Math.min(2, rel))] ?? 0;
+      const y = lifts[Math.max(0, Math.min(2, rel))] ?? 0;
+      return `perspective(1200px) rotateY(${a}deg) rotateX(5deg) translateY(${y}px)`;
+    }
+    return 'perspective(1100px) rotateY(-6deg) rotateX(4deg)';
+  };
+
   return (
-    <View style={{ width: containerW, alignSelf: 'center' }}>
+    <View style={{ width: containerW, alignSelf: 'center', position: 'relative' }}>
+      {/* Brilho radial sutil de palco 3D atrás dos celulares */}
+      {Platform.OS === 'web' && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '18%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: '78%',
+            height: '58%',
+            background:
+              'radial-gradient(ellipse at center, rgba(230, 30, 42, 0.16) 0%, rgba(230, 30, 42, 0.04) 45%, rgba(15, 15, 17, 0) 75%)',
+            pointerEvents: 'none',
+            filter: 'blur(24px)',
+            zIndex: 0,
+          }}
+        />
+      )}
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -526,17 +569,75 @@ const ShowcaseCarousel: React.FC<{
         onScrollBeginDrag={() => (pausedUntil.current = Date.now() + 8000)}
         // @ts-ignore eventos de mouse/toque no web
         onMouseEnter={() => (pausedUntil.current = Date.now() + 60000)}
-        onMouseLeave={() => (pausedUntil.current = Date.now() + 1500)}
+        onMouseLeave={() => {
+          pausedUntil.current = Date.now() + 1500;
+          setHoveredIdx(null);
+        }}
         onTouchStart={() => (pausedUntil.current = Date.now() + 8000)}
-        contentContainerStyle={{ gap, paddingVertical: 10, paddingRight: visible === 1 ? containerW - itemW : 0 }}
+        contentContainerStyle={{
+          gap,
+          paddingTop: 22,
+          paddingBottom: 24,
+          paddingHorizontal: visible >= 3 ? 6 : 0,
+          paddingRight: visible === 1 ? containerW - itemW : 6,
+        }}
       >
-        {items.map((item, i) => (
-          <View key={item.title} style={{ width: itemW, gap: 4 }}>
-            <Image source={images[i]} style={{ width: itemW, height: Math.round(itemW * 2) }} resizeMode="contain" />
-            <Text style={styles.showcaseTitle}>{item.title}</Text>
-            <Text style={styles.showcaseText}>{item.text}</Text>
-          </View>
-        ))}
+        {items.map((item, i) => {
+          const isHovered = hoveredIdx === i;
+          return (
+            <View
+              key={item.title}
+              // @ts-ignore hover web
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx((prev) => (prev === i ? null : prev))}
+              style={{ width: itemW, gap: 6, alignItems: 'center', zIndex: isHovered ? 5 : 1 }}
+            >
+              {Platform.OS === 'web' ? (
+                <div
+                  style={{
+                    width: itemW,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    transform: get3DTransform(i),
+                    transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease',
+                    transformStyle: 'preserve-3d',
+                    filter: isHovered
+                      ? 'drop-shadow(0 28px 36px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 22px rgba(230, 30, 42, 0.28))'
+                      : 'drop-shadow(0 20px 26px rgba(0, 0, 0, 0.72))',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Image
+                    source={images[i]}
+                    style={{ width: itemW, height: Math.round(itemW * 2) }}
+                    resizeMode="contain"
+                  />
+                  {/* Sombra de piso 3D flutuante */}
+                  <div
+                    style={{
+                      width: '74%',
+                      height: '14px',
+                      marginTop: '-6px',
+                      borderRadius: '50%',
+                      background:
+                        'radial-gradient(ellipse at center, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 75%)',
+                      filter: 'blur(4px)',
+                    }}
+                  />
+                </div>
+              ) : (
+                <Image
+                  source={images[i]}
+                  style={{ width: itemW, height: Math.round(itemW * 2) }}
+                  resizeMode="contain"
+                />
+              )}
+              <Text style={[styles.showcaseTitle, { textAlign: 'center' }]}>{item.title}</Text>
+              <Text style={[styles.showcaseText, { textAlign: 'center' }]}>{item.text}</Text>
+            </View>
+          );
+        })}
       </ScrollView>
       <View style={styles.carouselControls}>
         {screenWidth >= 600 ? (
@@ -813,7 +914,23 @@ export const LandingScreen: React.FC = () => {
         {/* Telas reais */}
         <View style={[styles.section, styles.sectionTint]}>
           <View style={styles.inner}>
-            <H2>{t.showcase.title}</H2>
+            <View style={{ alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <View
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 5,
+                  borderRadius: 20,
+                  backgroundColor: 'rgba(230, 30, 42, 0.12)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(230, 30, 42, 0.32)',
+                }}
+              >
+                <Text style={[styles.kicker, { fontSize: 11, letterSpacing: 1.6 }]}>
+                  VERTICAM APP
+                </Text>
+              </View>
+              <H2 center>{t.showcase.title}</H2>
+            </View>
             <ShowcaseCarousel items={t.showcase.items} images={showcaseImages} screenWidth={width} />
           </View>
         </View>
