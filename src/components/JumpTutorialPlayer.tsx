@@ -606,6 +606,38 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
               </div>
             )}
 
+            {/* Botão discreto de som/mudo no canto superior direito do vídeo */}
+            {!hasError && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleMute();
+                }}
+                aria-label={isMuted ? copy.enableAudio : copy.audioOn}
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  right: '12px',
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '18px',
+                  backgroundColor: isMuted ? 'rgba(245, 158, 11, 0.9)' : 'rgba(10, 10, 11, 0.65)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  zIndex: 13,
+                }}
+              >
+                {isMuted ? (
+                  <VolumeX size={16} color="#0A0A0B" />
+                ) : (
+                  <Volume2 size={16} color="#FFFFFF" />
+                )}
+              </button>
+            )}
+
             {/* Overlay Play Central quando pausado */}
             {!isPlaying && !hasError && (
               <div
@@ -640,83 +672,22 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
           </View>
         )}
 
-        {/* ── BARRA COMPACTA DE CONTROLES ── */}
-        <View style={styles.controlsRow}>
-          <TouchableOpacity
-            style={styles.controlBtn}
-            onPress={togglePlay}
-            activeOpacity={0.8}
-          >
-            {isPlaying ? (
-              <Pause size={15} color="#FFFFFF" />
+        {/* ── INFORMATIVO LIMPO (SEM BOTÕES REDUNDANTES E SEM BARRA) ── */}
+        {requireComplete && Platform.OS === 'web' && (
+          <View style={styles.progressHeader}>
+            {hasCompleted ? (
+              <CheckCircle2 size={14} color="#10B981" />
             ) : (
-              <Play size={15} color="#FFFFFF" />
-            )}
-            <Text style={styles.controlBtnText}>
-              {isPlaying ? copy.pause : copy.play}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.controlBtn, isMuted && styles.controlBtnHighlight]}
-            onPress={toggleMute}
-            activeOpacity={0.8}
-          >
-            {isMuted ? (
-              <VolumeX size={15} color="#F59E0B" />
-            ) : (
-              <Volume2 size={15} color="#10B981" />
+              <Lock size={13} color="#F59E0B" />
             )}
             <Text
               style={[
-                styles.controlBtnText,
-                isMuted ? { color: '#F59E0B' } : { color: '#10B981' },
+                styles.progressText,
+                hasCompleted && { color: '#10B981' },
               ]}
             >
-              {isMuted ? copy.enableAudio : copy.audioOn}
+              {hasCompleted ? meta.videoCompleted : meta.watchToUnlock}
             </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.controlBtnIconOnly}
-            onPress={restartVideo}
-            activeOpacity={0.8}
-          >
-            <RotateCcw size={15} color="#CBD5E1" />
-          </TouchableOpacity>
-        </View>
-
-        {/* ── BARRA DE PROGRESSO OBRIGATÓRIO ── */}
-        {requireComplete && Platform.OS === 'web' && (
-          <View style={styles.progressContainer}>
-            <View style={styles.progressHeader}>
-              {hasCompleted ? (
-                <CheckCircle2 size={14} color="#10B981" />
-              ) : (
-                <Lock size={13} color="#F59E0B" />
-              )}
-              <Text
-                style={[
-                  styles.progressText,
-                  hasCompleted && { color: '#10B981' },
-                ]}
-              >
-                {hasCompleted
-                  ? meta.videoCompleted
-                  : `${meta.watchToUnlock} (${watchProgress}%)`}
-              </Text>
-            </View>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${watchProgress}%`,
-                    backgroundColor: hasCompleted ? '#10B981' : Colors.primary,
-                  },
-                ]}
-              />
-            </View>
           </View>
         )}
 
