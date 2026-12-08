@@ -28,11 +28,14 @@ import {
   Trophy,
   Calendar,
   Edit2,
+  Smartphone,
+  X,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { VertiCamLogo } from '../components/VertiCamLogo';
 import { WorkoutDaysModal } from '../components/WorkoutDaysModal';
+import { InstallAppGuideModal, isRunningAsInstalledPwa } from '../components/InstallAppGuideModal';
 import { getAppCopy, getLanguageOption } from '../services/i18n';
 import { CheckinHistoryItem, TrainingSupabaseService } from '../services/trainingSupabaseService';
 import { getCheckinHistoryCopy } from '../locales/checkinHistoryTranslations';
@@ -49,6 +52,15 @@ export const WorkoutHomeScreen: React.FC = () => {
   } = useApp();
   const [selectedPointIdx, setSelectedPointIdx] = React.useState<number | null>(null);
   const [isDaysModalOpen, setIsDaysModalOpen] = React.useState<boolean>(false);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = React.useState<boolean>(false);
+  const [hideInstallBanner, setHideInstallBanner] = React.useState<boolean>(() => {
+    if (isRunningAsInstalledPwa()) return true;
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('vc_hide_install_banner') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [checkins, setCheckins] = React.useState<CheckinHistoryItem[]>([]);
   React.useEffect(() => {
     let alive = true;
@@ -810,6 +822,71 @@ export const WorkoutHomeScreen: React.FC = () => {
         <WorkoutDaysModal
           visible={isDaysModalOpen}
           onClose={() => setIsDaysModalOpen(false)}
+        />
+        {!hideInstallBanner && (
+          <View
+            style={{
+              width: '100%',
+              backgroundColor: '#141418',
+              borderRadius: 16,
+              padding: 13,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.09)',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: 'rgba(230, 30, 42, 0.14)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Smartphone size={17} color={Colors.primary} />
+            </View>
+            <TouchableOpacity
+              style={{ flex: 1, gap: 2 }}
+              onPress={() => setIsInstallGuideOpen(true)}
+              activeOpacity={0.85}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+                {language === 'pt'
+                  ? 'Instale o VertiCam como App'
+                  : language === 'it'
+                  ? 'Installa VertiCam come App'
+                  : 'Install VertiCam as an App'}
+              </Text>
+              <Text style={{ color: '#A1A1AA', fontSize: 11.5 }}>
+                {language === 'pt'
+                  ? 'Passo a passo para iPhone e Android →'
+                  : language === 'it'
+                  ? 'Guida rapida per iPhone e Android →'
+                  : 'Quick guide for iPhone & Android →'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setHideInstallBanner(true);
+                try {
+                  if (typeof window !== 'undefined') {
+                    window.localStorage.setItem('vc_hide_install_banner', '1');
+                  }
+                } catch {}
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={15} color="#71717A" />
+            </TouchableOpacity>
+          </View>
+        )}
+        <InstallAppGuideModal
+          visible={isInstallGuideOpen}
+          onClose={() => setIsInstallGuideOpen(false)}
         />
       </ScrollView>
     </View>

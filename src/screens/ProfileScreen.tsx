@@ -29,6 +29,7 @@ import {
   Globe,
   X,
   Calendar,
+  Smartphone,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
@@ -40,6 +41,7 @@ import {
   SupportedLanguage,
 } from '../services/i18n';
 import { WorkoutDaysModal } from '../components/WorkoutDaysModal';
+import { InstallAppGuideModal } from '../components/InstallAppGuideModal';
 import { getLegalCopy, LegalDocTab } from '../locales/legalTranslations';
 import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { SubscriptionPlanCard } from '../components/SubscriptionPlanCard';
@@ -83,6 +85,7 @@ export const ProfileScreen: React.FC = () => {
 
   const [isEditingBiometrics, setIsEditingBiometrics] = useState<boolean>(false);
   const [isDaysModalOpen, setIsDaysModalOpen] = useState<boolean>(false);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState<boolean>(false);
   const [isLangModalOpen, setIsLangModalOpen] = useState<boolean>(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
   const [weight, setWeight] = useState<string>(userProfile.weightKg ? String(userProfile.weightKg) : '');
@@ -360,6 +363,41 @@ export const ProfileScreen: React.FC = () => {
         <WorkoutDaysModal
           visible={isDaysModalOpen}
           onClose={() => setIsDaysModalOpen(false)}
+        />
+
+        {/* ── INSTALAR COMO APP (IPHONE / ANDROID) ── */}
+        <TouchableOpacity
+          style={styles.sectionCard}
+          onPress={() => setIsInstallGuideOpen(true)}
+          activeOpacity={0.82}
+        >
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+              <Smartphone size={16} color={Colors.primary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionTitle}>
+                  {language === 'pt'
+                    ? 'Instalar como App no celular'
+                    : language === 'it'
+                    ? 'Installa come App sul telefono'
+                    : 'Install as App on your phone'}
+                </Text>
+                <Text style={{ color: '#A1A1AA', fontSize: 12, marginTop: 2 }}>
+                  {language === 'pt'
+                    ? 'Passo a passo para iPhone (Safari) e Android (Chrome)'
+                    : language === 'it'
+                    ? 'Guida passo-passo per iPhone (Safari) e Android (Chrome)'
+                    : 'Step-by-step guide for iPhone (Safari) & Android (Chrome)'}
+                </Text>
+              </View>
+            </View>
+            <ChevronRight size={16} color="#71717A" />
+          </View>
+        </TouchableOpacity>
+
+        <InstallAppGuideModal
+          visible={isInstallGuideOpen}
+          onClose={() => setIsInstallGuideOpen(false)}
         />
 
         {/* ── PREFERÊNCIAS & CONTA (CARD UNIFICADO) ── */}
