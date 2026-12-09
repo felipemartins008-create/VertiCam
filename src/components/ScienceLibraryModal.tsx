@@ -8,9 +8,10 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { BookOpen, CheckCircle2, ExternalLink, Search, X } from 'lucide-react-native';
+import { BookOpen, CheckCircle2, ChevronDown, ExternalLink, Search, X } from 'lucide-react-native';
 import { Fonts } from '../theme/colors';
 import { LandingLanguage } from '../locales/landingTranslations';
 
@@ -59,6 +60,7 @@ const UI_COPY: Record<
     showing: string;
     openPubMed: string;
     algorithmLabel: string;
+    sidebarTitle: string;
     disclaimer: string;
     moduleNames: Record<string, string>;
     moduleRules: Record<string, string>;
@@ -76,6 +78,7 @@ const UI_COPY: Record<
     showing: '{{n}} estudos encontrados',
     openPubMed: 'PubMed',
     algorithmLabel: 'APLICAÇÃO NO ALGORITMO',
+    sidebarTitle: 'ÁREAS DE PESQUISA',
     disclaimer:
       'Referências públicas da literatura científica que fundamentam os métodos do algoritmo. A listagem não implica afiliação ou endosso dos autores, instituições ou periódicos ao VertiCam.',
     moduleNames: {
@@ -109,6 +112,7 @@ const UI_COPY: Record<
     showing: '{{n}} studi trovati',
     openPubMed: 'PubMed',
     algorithmLabel: 'APPLICAZIONE NELL’ALGORITMO',
+    sidebarTitle: 'AREE DI RICERCA',
     disclaimer:
       'Riferimenti pubblici della letteratura scientifica alla base dei metodi dell’algoritmo. L’elenco non implica affiliazione o approvazione da parte degli autori, degli istituti o delle riviste verso VertiCam.',
     moduleNames: {
@@ -142,6 +146,7 @@ const UI_COPY: Record<
     showing: '{{n}} studies found',
     openPubMed: 'PubMed',
     algorithmLabel: 'HOW VERTICAM APPLIES THIS',
+    sidebarTitle: 'RESEARCH AREAS',
     disclaimer:
       'Public peer-reviewed references underlying the algorithm’s methods. Listing these studies does not imply affiliation with or endorsement by the authors, institutions, or journals.',
     moduleNames: {
@@ -179,15 +184,19 @@ export const ScienceLibraryModal: React.FC<Props> = ({
   initialModuleId = null,
 }) => {
   const copy = UI_COPY[lang] || UI_COPY.en;
+  const { width } = useWindowDimensions();
+  const isWide = width >= 720;
   const [data, setData] = useState<ScienceDataset | null>(cachedDataset);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [activeModule, setActiveModule] = useState<string>('all');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!visible) return;
     setActiveModule(initialModuleId || 'all');
+    setDropdownOpen(false);
     if (cachedDataset) {
       setData(cachedDataset);
       return;
@@ -269,6 +278,18 @@ export const ScienceLibraryModal: React.FC<Props> = ({
     }
   };
 
+  const activeModuleLabel =
+    activeModule === 'all'
+      ? `${copy.all} (${data?.totalStudies ?? 380})`
+      : `${copy.moduleNames[activeModule] || activeModule} (${
+          data?.modules.find((m) => m.id === activeModule)?.count ?? ''
+        })`;
+
+  const selectModule = (id: string) => {
+    setActiveModule(id);
+    setDropdownOpen(false);
+  };
+
   if (!visible) return null;
 
   return (
@@ -293,124 +314,216 @@ export const ScienceLibraryModal: React.FC<Props> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Barra de controles: Busca + Filtros acadêmicos */}
-          <View style={styles.controlsArea}>
-            <View style={styles.searchRow}>
-              <View style={styles.searchWrap}>
-                <Search size={15} color="#6B7280" />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={copy.searchPlaceholder}
-                  placeholderTextColor="#9CA3AF"
-                  style={styles.searchInput}
-                />
-                {query ? (
-                  <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-                    <X size={15} color="#6B7280" />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-              {data && !loading ? (
-                <View style={styles.countPill}>
-                  <CheckCircle2 size={13} color={ACADEMIC_NAVY} strokeWidth={2.2} />
-                  <Text style={styles.countPillText}>
-                    {copy.showing.replace('{{n}}', String(filteredStudies.length))}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            {data ? (
-              <View style={styles.chipsWrap}>
-                <TouchableOpacity
-                  onPress={() => setActiveModule('all')}
-                  activeOpacity={0.85}
-                  style={[styles.chip, activeModule === 'all' && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, activeModule === 'all' && styles.chipTextActive]}>
-                    {copy.all}
-                  </Text>
-                  <Text style={[styles.chipCount, activeModule === 'all' && styles.chipCountActive]}>
-                    {data.totalStudies}
-                  </Text>
-                </TouchableOpacity>
-                {data.modules.map((m) => {
-                  const isOn = activeModule === m.id;
-                  return (
-                    <TouchableOpacity
-                      key={m.id}
-                      onPress={() => setActiveModule(m.id)}
-                      activeOpacity={0.85}
-                      style={[styles.chip, isOn && styles.chipActive]}
+          {/* Corpo principal: Barra lateral acadêmica (desktop) + Lista bibliográfica */}
+          <View style={[styles.bodySplit, !isWide && { flexDirection: 'column' }]}>
+            {/* Sidebar esquerda no desktop (estilo PubMed / ScienceDirect) */}
+            {isWide && data ? (
+              <View style={styles.sidebar}>
+                <Text style={styles.sidebarHeading}>{copy.sidebarTitle}</Text>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 2 }}>
+                  <TouchableOpacity
+                    onPress={() => selectModule('all')}
+                    activeOpacity={0.8}
+                    style={[styles.sideItem, activeModule === 'all' && styles.sideItemActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.sideItemText,
+                        activeModule === 'all' && styles.sideItemTextActive,
+                      ]}
+                      numberOfLines={1}
                     >
-                      <Text style={[styles.chipText, isOn && styles.chipTextActive]}>
-                        {copy.moduleNames[m.id] || m.name}
-                      </Text>
-                      <Text style={[styles.chipCount, isOn && styles.chipCountActive]}>
-                        {m.count}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ) : null}
-
-            {activeRuleText ? (
-              <View style={styles.ruleBanner}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.ruleLabel}>{copy.algorithmLabel}</Text>
-                  <Text style={styles.ruleText}>{activeRuleText}</Text>
-                </View>
-              </View>
-            ) : null}
-          </View>
-
-          {/* Lista bibliográfica acadêmica */}
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            {...(Platform.OS === 'web' ? ({ className: 'vc-science-scroll' } as any) : {})}
-          >
-            {loading ? (
-              <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={ACADEMIC_NAVY} />
-                <Text style={styles.centerText}>{copy.loading}</Text>
-              </View>
-            ) : error ? (
-              <View style={styles.centerBox}>
-                <Text style={styles.centerText}>{copy.error}</Text>
-              </View>
-            ) : (
-              filteredStudies.map((s, idx) => (
-                <TouchableOpacity
-                  key={`${s.pmid}-${idx}`}
-                  onPress={() => openUrl(s.url)}
-                  activeOpacity={0.78}
-                  style={styles.studyRow}
-                >
-                  <Text style={styles.studyIndex}>{idx + 1}.</Text>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={styles.studyTitle}>{s.title}</Text>
-                    <Text style={styles.studyJournal}>
-                      {s.firstAuthor ? `${s.firstAuthor} et al.  ·  ` : ''}
-                      <Text style={{ fontStyle: 'italic' }}>{s.journal}</Text>
-                      {`  (${s.year})`}
+                      {copy.all}
                     </Text>
-                    <View style={styles.studyFoot}>
-                      <Text style={styles.studyPmid}>PMID: {s.pmid}</Text>
-                      {s.doi ? <Text style={styles.studyDoi} numberOfLines={1}>DOI: {s.doi}</Text> : null}
-                      <View style={{ flex: 1 }} />
-                      <View style={styles.pubmedBtn}>
-                        <Text style={styles.pubmedBtnText}>{copy.openPubMed}</Text>
-                        <ExternalLink size={11} color={PUBMED_BLUE} strokeWidth={2.2} />
+                    <Text
+                      style={[
+                        styles.sideItemCount,
+                        activeModule === 'all' && styles.sideItemCountActive,
+                      ]}
+                    >
+                      {data.totalStudies}
+                    </Text>
+                  </TouchableOpacity>
+                  {data.modules.map((m) => {
+                    const isOn = activeModule === m.id;
+                    return (
+                      <TouchableOpacity
+                        key={m.id}
+                        onPress={() => selectModule(m.id)}
+                        activeOpacity={0.8}
+                        style={[styles.sideItem, isOn && styles.sideItemActive]}
+                      >
+                        <Text
+                          style={[styles.sideItemText, isOn && styles.sideItemTextActive]}
+                          numberOfLines={1}
+                        >
+                          {copy.moduleNames[m.id] || m.name}
+                        </Text>
+                        <Text
+                          style={[styles.sideItemCount, isOn && styles.sideItemCountActive]}
+                        >
+                          {m.count}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {/* Coluna direita: Busca + Dropdown (mobile) + Nota + Lista */}
+            <View style={styles.mainCol}>
+              <View style={styles.controlsArea}>
+                <View style={styles.searchRow}>
+                  <View style={styles.searchWrap}>
+                    <Search size={15} color="#6B7280" />
+                    <TextInput
+                      value={query}
+                      onChangeText={setQuery}
+                      placeholder={copy.searchPlaceholder}
+                      placeholderTextColor="#9CA3AF"
+                      style={styles.searchInput}
+                    />
+                    {query ? (
+                      <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
+                        <X size={15} color="#6B7280" />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  {data && !loading ? (
+                    <View style={styles.countPill}>
+                      <CheckCircle2 size={13} color={ACADEMIC_NAVY} strokeWidth={2.2} />
+                      <Text style={styles.countPillText}>
+                        {copy.showing.replace('{{n}}', String(filteredStudies.length))}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* Seletor compacto em dropdown no celular */}
+                {!isWide && data ? (
+                  <View style={{ gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() => setDropdownOpen((o) => !o)}
+                      activeOpacity={0.85}
+                      style={styles.mobileSelectBtn}
+                    >
+                      <Text style={styles.mobileSelectLabel}>{copy.sidebarTitle}:</Text>
+                      <Text style={styles.mobileSelectValue} numberOfLines={1}>
+                        {activeModuleLabel}
+                      </Text>
+                      <ChevronDown
+                        size={16}
+                        color={ACADEMIC_NAVY}
+                        style={{ transform: [{ rotate: dropdownOpen ? '180deg' : '0deg' }] }}
+                      />
+                    </TouchableOpacity>
+                    {dropdownOpen ? (
+                      <View style={styles.mobileDropdownMenu}>
+                        <TouchableOpacity
+                          onPress={() => selectModule('all')}
+                          style={[styles.sideItem, activeModule === 'all' && styles.sideItemActive]}
+                        >
+                          <Text
+                            style={[
+                              styles.sideItemText,
+                              activeModule === 'all' && styles.sideItemTextActive,
+                            ]}
+                          >
+                            {copy.all}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.sideItemCount,
+                              activeModule === 'all' && styles.sideItemCountActive,
+                            ]}
+                          >
+                            {data.totalStudies}
+                          </Text>
+                        </TouchableOpacity>
+                        {data.modules.map((m) => {
+                          const isOn = activeModule === m.id;
+                          return (
+                            <TouchableOpacity
+                              key={m.id}
+                              onPress={() => selectModule(m.id)}
+                              style={[styles.sideItem, isOn && styles.sideItemActive]}
+                            >
+                              <Text style={[styles.sideItemText, isOn && styles.sideItemTextActive]}>
+                                {copy.moduleNames[m.id] || m.name}
+                              </Text>
+                              <Text style={[styles.sideItemCount, isOn && styles.sideItemCountActive]}>
+                                {m.count}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
                       </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {activeRuleText ? (
+                  <View style={styles.ruleBanner}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.ruleLabel}>{copy.algorithmLabel}</Text>
+                      <Text style={styles.ruleText}>{activeRuleText}</Text>
                     </View>
                   </View>
-                </TouchableOpacity>
-              ))
-            )}
-          </ScrollView>
+                ) : null}
+              </View>
+
+              {/* Lista bibliográfica acadêmica */}
+              <ScrollView
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                {...(Platform.OS === 'web' ? ({ className: 'vc-science-scroll' } as any) : {})}
+              >
+                {loading ? (
+                  <View style={styles.centerBox}>
+                    <ActivityIndicator size="large" color={ACADEMIC_NAVY} />
+                    <Text style={styles.centerText}>{copy.loading}</Text>
+                  </View>
+                ) : error ? (
+                  <View style={styles.centerBox}>
+                    <Text style={styles.centerText}>{copy.error}</Text>
+                  </View>
+                ) : (
+                  filteredStudies.map((s, idx) => (
+                    <TouchableOpacity
+                      key={`${s.pmid}-${idx}`}
+                      onPress={() => openUrl(s.url)}
+                      activeOpacity={0.78}
+                      style={styles.studyRow}
+                    >
+                      <Text style={styles.studyIndex}>{idx + 1}.</Text>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={styles.studyTitle}>{s.title}</Text>
+                        <Text style={styles.studyJournal}>
+                          {s.firstAuthor ? `${s.firstAuthor} et al.  ·  ` : ''}
+                          <Text style={{ fontStyle: 'italic' }}>{s.journal}</Text>
+                          {`  (${s.year})`}
+                        </Text>
+                        <View style={styles.studyFoot}>
+                          <Text style={styles.studyPmid}>PMID: {s.pmid}</Text>
+                          {s.doi ? (
+                            <Text style={styles.studyDoi} numberOfLines={1}>
+                              DOI: {s.doi}
+                            </Text>
+                          ) : null}
+                          <View style={{ flex: 1 }} />
+                          <View style={styles.pubmedBtn}>
+                            <Text style={styles.pubmedBtnText}>{copy.openPubMed}</Text>
+                            <ExternalLink size={11} color={PUBMED_BLUE} strokeWidth={2.2} />
+                          </View>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  ))
+                )}
+              </ScrollView>
+            </View>
+          </View>
 
           {/* Disclaimer de independência bibliográfica */}
           <View style={styles.disclaimerBar}>
@@ -433,7 +546,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 880,
+    maxWidth: 960,
     maxHeight: '90%',
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
@@ -495,11 +608,103 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bodySplit: {
+    flex: 1,
+    flexDirection: 'row',
+    minHeight: 0,
+  },
+  sidebar: {
+    width: 236,
+    backgroundColor: '#F7F8FA',
+    borderRightWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    gap: 8,
+  },
+  sidebarHeading: {
+    color: '#6B7280',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    paddingHorizontal: 10,
+    marginBottom: 2,
+  },
+  sideItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 5,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+  },
+  sideItemActive: {
+    backgroundColor: '#E8EEF5',
+    borderLeftColor: ACADEMIC_NAVY,
+  },
+  sideItemText: {
+    flex: 1,
+    color: '#374151',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  sideItemTextActive: {
+    color: ACADEMIC_NAVY,
+    fontWeight: '700',
+  },
+  sideItemCount: {
+    color: '#6B7280',
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '600',
+  },
+  sideItemCountActive: {
+    color: ACADEMIC_NAVY,
+    fontWeight: '800',
+  },
+  mainCol: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+  },
+  mobileSelectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  mobileSelectLabel: {
+    color: '#6B7280',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  mobileSelectValue: {
+    flex: 1,
+    color: ACADEMIC_NAVY,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  mobileDropdownMenu: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    padding: 6,
+    gap: 2,
+  },
   controlsArea: {
-    paddingHorizontal: 26,
-    paddingTop: 14,
-    paddingBottom: 14,
-    gap: 11,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 12,
+    gap: 10,
     borderBottomWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#F7F8FA',
