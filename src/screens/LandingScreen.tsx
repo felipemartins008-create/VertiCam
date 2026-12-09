@@ -841,41 +841,17 @@ export const LandingScreen: React.FC = () => {
         {/* Recursos */}
         <View style={styles.section}>
           <View style={styles.inner}>
-            <View style={{ gap: 10, marginBottom: 6 }}>
-              <View style={styles.discoveryKickerPill}>
-                <View style={styles.discoveryKickerDot} />
-                <Text style={styles.discoveryKickerText}>{t.features.kicker}</Text>
-              </View>
-              <H2>{t.features.title}</H2>
-            </View>
+            <H2>{t.features.title}</H2>
             <View style={styles.grid}>
               {t.features.items.map((item, i) => {
                 const Icon = FEATURE_ICONS[i % FEATURE_ICONS.length];
-                const accents = [
-                  { color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.28)' },
-                  { color: RED, bg: 'rgba(230, 30, 42, 0.14)', border: 'rgba(230, 30, 42, 0.34)' },
-                  { color: '#F59E0B', bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.30)' },
-                  { color: '#10B981', bg: 'rgba(16, 185, 129, 0.12)', border: 'rgba(16, 185, 129, 0.30)' },
-                ];
-                const acc = accents[i % accents.length];
                 return (
-                  <View key={item.title} style={[styles.featureBentoCard, isDesktop && styles.featureCardHalf]}>
-                    <View style={styles.featureCardTop}>
-                      <View style={[styles.featureIconBox, { backgroundColor: acc.bg, borderColor: acc.border }]}>
-                        <Icon size={19} color={acc.color} strokeWidth={2.4} />
-                      </View>
-                      <View style={[styles.featureTagPill, { backgroundColor: acc.bg, borderColor: acc.border }]}>
-                        <Text style={[styles.featureTagText, { color: acc.color }]}>{item.tag}</Text>
-                      </View>
+                  <View key={item.title} style={[styles.featureCard, isDesktop && styles.featureCardHalf]}>
+                    <View style={styles.iconBox}>
+                      <Icon size={18} color={RED} strokeWidth={2.4} />
                     </View>
-                    <View style={{ gap: 6, flex: 1 }}>
-                      <Text style={styles.featureBentoTitle}>{item.title}</Text>
-                      <Text style={styles.featureBentoText}>{item.text}</Text>
-                    </View>
-                    <View style={styles.featureMetricBar}>
-                      <View style={[styles.featureMetricDot, { backgroundColor: acc.color }]} />
-                      <Text style={[styles.featureMetricText, { color: acc.color }]}>{item.metric}</Text>
-                    </View>
+                    <Text style={styles.cardTitle}>{item.title}</Text>
+                    <Text style={styles.cardText}>{item.text}</Text>
                   </View>
                 );
               })}
@@ -2006,77 +1982,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
     fontWeight: '800',
     textAlign: 'center',
-  },
-
-  // Recursos — Bento Grid de Telemetria
-  featureBentoCard: {
-    width: '100%',
-    backgroundColor: '#131317',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#24242B',
-    padding: 22,
-    gap: 14,
-    justifyContent: 'space-between',
-  },
-  featureCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  featureIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureTagPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  featureTagText: {
-    fontSize: 10.5,
-    fontFamily: Fonts.mono,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
-  featureBentoTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  featureBentoText: {
-    color: Colors.textSecondary,
-    fontSize: 14.5,
-    lineHeight: 22,
-  },
-  featureMetricBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#0D0D10',
-    borderWidth: 1,
-    borderColor: '#1F1F26',
-  },
-  featureMetricDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  featureMetricText: {
-    fontSize: 11.5,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
 });
