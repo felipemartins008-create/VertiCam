@@ -53,7 +53,11 @@ export interface LandingCopy {
     calculating: string;
     slowmo: string;
   };
-  features: { title: string; items: Array<{ title: string; text: string }> };
+  features: {
+    kicker: string;
+    title: string;
+    items: Array<{ title: string; text: string; tag: string; metric: string }>;
+  };
   discovery: {
     kicker: string;
     title: string;
@@ -143,12 +147,33 @@ const pt: LandingCopy = {
     slowmo: 'CÂMERA LENTA',
   },
   features: {
+    kicker: 'TECNOLOGIA VERTICAM',
     title: 'Tudo para o seu salto subir.',
     items: [
-      { title: 'Medição pela câmera', text: 'Filme em câmera lenta. A IA calcula a altura de cada salto em centímetros.' },
-      { title: 'Carga ótima automática', text: 'O app encontra o peso com que você salta na zona de potência máxima.' },
-      { title: 'Ajuste a cada série', text: 'Saltou fora da zona? A próxima série já vem com a carga corrigida.' },
-      { title: 'Cuidado com o tendão', text: 'Volume controlado e checagem de dor no joelho antes de treinar.' },
+      {
+        title: 'Medição pela câmera',
+        text: 'Filme em câmera lenta. A IA calcula a altura de cada salto em centímetros.',
+        tag: '240 FPS · IA',
+        metric: 't = 0,41s  →  20,6 cm',
+      },
+      {
+        title: 'Carga ótima automática',
+        text: 'O app encontra o peso com que você salta na zona de potência máxima.',
+        tag: 'ZONA OPL',
+        metric: 'ALVO 18,5–21,5 cm',
+      },
+      {
+        title: 'Ajuste a cada série',
+        text: 'Saltou fora da zona? A próxima série já vem com a carga corrigida.',
+        tag: 'TEMPO REAL',
+        metric: '23,4 cm  →  +2 kg  →  20,2 cm ✓',
+      },
+      {
+        title: 'Cuidado com o tendão',
+        text: 'Volume controlado e checagem de dor no joelho antes de treinar.',
+        tag: 'SNC & JOELHO',
+        metric: 'CORTE DE FADIGA · 10%',
+      },
     ],
   },
   discovery: {
@@ -284,12 +309,33 @@ const it: LandingCopy = {
     slowmo: 'SLOW-MO',
   },
   features: {
+    kicker: 'TECNOLOGIA VERTICAM',
     title: 'Tutto ciò che serve per aumentare la tua elevazione.',
     items: [
-      { title: 'Misura con la fotocamera', text: 'Registra in slow-motion. L’IA calcola l’altezza di ogni salto in centimetri.' },
-      { title: 'Carico ottimale automatico', text: 'L’app trova il peso con cui salti nella zona di massima potenza.' },
-      { title: 'Regolazione a ogni serie', text: 'Sei uscito dalla zona? La serie successiva aggiorna subito il carico ideale.' },
-      { title: 'Protezione tendinea', text: 'Volume controllato e check del dolore al ginocchio prima di ogni sessione.' },
+      {
+        title: 'Misura con la fotocamera',
+        text: 'Registra in slow-motion. L’IA calcola l’altezza di ogni salto in centimetri.',
+        tag: '240 FPS · IA',
+        metric: 't = 0,41s  →  20,6 cm',
+      },
+      {
+        title: 'Carico ottimale automatico',
+        text: 'L’app trova il peso con cui salti nella zona di massima potenza.',
+        tag: 'ZONA OPL',
+        metric: 'TARGET 18,5–21,5 cm',
+      },
+      {
+        title: 'Regolazione a ogni serie',
+        text: 'Sei uscito dalla zona? La serie successiva aggiorna subito il carico ideale.',
+        tag: 'TEMPO REALE',
+        metric: '23,4 cm  →  +2 kg  →  20,2 cm ✓',
+      },
+      {
+        title: 'Protezione tendinea',
+        text: 'Volume controllato e check del dolore al ginocchio prima di ogni sessione.',
+        tag: 'SNC & GINOCCHIO',
+        metric: 'SOGLIA FATICA · 10%',
+      },
     ],
   },
   discovery: {
@@ -425,12 +471,33 @@ const en: LandingCopy = {
     slowmo: 'SLOW-MO',
   },
   features: {
+    kicker: 'VERTICAM ENGINE',
     title: 'Everything you need to take your vertical higher.',
     items: [
-      { title: 'Camera measurement', text: 'Record in slow-mo. Our AI measures every jump in centimeters.' },
-      { title: 'Automatic optimal load', text: 'The app finds the weight that puts you right in your peak power zone.' },
-      { title: 'Adjusted every set', text: 'Jumped outside the zone? Your next set automatically updates to the right load.' },
-      { title: 'Tendon care', text: 'Controlled volume and a quick knee pain check before every session.' },
+      {
+        title: 'Camera measurement',
+        text: 'Record in slow-mo. Our AI measures every jump in centimeters.',
+        tag: '240 FPS · AI',
+        metric: 't = 0.41s  →  20.6 cm',
+      },
+      {
+        title: 'Automatic optimal load',
+        text: 'The app finds the weight that puts you right in your peak power zone.',
+        tag: 'OPL ZONE',
+        metric: 'TARGET 18.5–21.5 cm',
+      },
+      {
+        title: 'Adjusted every set',
+        text: 'Jumped outside the zone? Your next set automatically updates to the right load.',
+        tag: 'REAL-TIME',
+        metric: '23.4 cm  →  +2 kg  →  20.2 cm ✓',
+      },
+      {
+        title: 'Tendon care',
+        text: 'Controlled volume and a quick knee pain check before every session.',
+        tag: 'CNS & KNEE',
+        metric: 'FATIGUE CUTOFF · 10%',
+      },
     ],
   },
   discovery: {
