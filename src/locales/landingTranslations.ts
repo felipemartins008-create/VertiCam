@@ -62,6 +62,7 @@ export interface LandingCopy {
     text: string;
     statNumber: string;
     statCaption: string;
+    stats: Array<{ value: string; label: string; accent?: 'red' | 'cyan' }>;
     cta: string;
     pillars: Array<{ id: string; label: string; count: number }>;
   };
@@ -154,6 +155,11 @@ const pt: LandingCopy = {
     text: 'O algoritmo do VertiCam foi construído sobre 380 estudos científicos de biomecânica e potência de salto. Se você estudasse 1 por semana, levaria mais de 7 anos — e ainda precisaria de um laboratório de R$ 40 mil pra aplicar. Nós colocamos os 380 dentro da câmera do seu celular.',
     statNumber: '380',
     statCaption: 'estudos revisados por pares catalogados com PMID e DOI',
+    stats: [
+      { value: '380', label: 'estudos revisados por pares no PubMed', accent: 'red' },
+      { value: '+7 anos', label: 'se você estudasse 1 artigo por semana' },
+      { value: 'R$ 40 mil', label: 'de laboratório dentro da sua câmera', accent: 'cyan' },
+    ],
     cta: 'Explorar os 380 estudos no PubMed',
     pillars: [
       { id: 'opl_power_load', label: 'Carga Ótima OPL', count: 50 },
@@ -286,6 +292,11 @@ const it: LandingCopy = {
     text: 'L’algoritmo di VertiCam nasce da 380 studi scientifici di biomeccanica e potenza di salto. Studiandone 1 a settimana ti servirebbero più di 7 anni — e un laboratorio da 10.000 € per applicarli. Noi abbiamo messo tutti i 380 dentro la fotocamera del tuo telefono.',
     statNumber: '380',
     statCaption: 'studi peer-reviewed catalogati con PMID e DOI',
+    stats: [
+      { value: '380', label: 'studi peer-reviewed su PubMed', accent: 'red' },
+      { value: '+7 anni', label: 'studiandone 1 a settimana' },
+      { value: '10.000 €', label: 'di laboratorio dentro la tua fotocamera', accent: 'cyan' },
+    ],
     cta: 'Esplora i 380 studi su PubMed',
     pillars: [
       { id: 'opl_power_load', label: 'Carico Ottimale OPL', count: 50 },
@@ -418,6 +429,11 @@ const en: LandingCopy = {
     text: 'VertiCam’s algorithm is built on 380 peer-reviewed studies in biomechanics and jump power. Studying 1 per week would take you over 7 years — plus a $10,000 lab to apply them. We put all 380 inside your phone’s camera.',
     statNumber: '380',
     statCaption: 'peer-reviewed studies indexed with PMID & DOI',
+    stats: [
+      { value: '380', label: 'peer-reviewed studies on PubMed', accent: 'red' },
+      { value: '7+ yrs', label: 'if you studied 1 paper per week' },
+      { value: '$10,000', label: 'biomechanics lab inside your camera', accent: 'cyan' },
+    ],
     cta: 'Explore all 380 studies on PubMed',
     pillars: [
       { id: 'opl_power_load', label: 'Optimum Power Load', count: 50 },

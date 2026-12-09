@@ -890,43 +890,67 @@ export const LandingScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Base Científica: 380 estudos reais */}
+        {/* Base Científica: 380 estudos reais (Bento premium centralizado) */}
         <View style={styles.section}>
-          <View style={[styles.inner, styles.scienceBox, isDesktop && styles.twoCol]}>
-            <View style={[styles.scienceLeft, isDesktop && { flex: 0.72 }]}>
-              <View style={styles.scienceBadge}>
-                <BookOpen size={14} color={RED} strokeWidth={2.5} />
+          <View style={[styles.inner, { alignItems: 'center', gap: 22 }]}>
+            <View style={{ alignItems: 'center', gap: 12, maxWidth: 740 }}>
+              <View style={styles.scienceTopPill}>
+                <BookOpen size={13} color={RED} strokeWidth={2.5} />
                 <Text style={styles.scienceBadgeText}>{t.science.kicker}</Text>
               </View>
-              <Text style={styles.scienceBigNumber}>{t.science.statNumber}</Text>
-              <Text style={styles.scienceBigCaption}>{t.science.statCaption}</Text>
+              <H2 center>{t.science.title}</H2>
+              <Text style={[styles.body, styles.scienceLead]}>{t.science.text}</Text>
             </View>
-            <View style={[{ gap: 14 }, isDesktop && { flex: 1.28 }]}>
-              <H2>{t.science.title}</H2>
-              <Text style={styles.body}>{t.science.text}</Text>
-              <View style={styles.sciencePillarsWrap}>
-                {t.science.pillars.map((pillar) => (
-                  <TouchableOpacity
-                    key={pillar.id}
-                    activeOpacity={0.85}
-                    onPress={() => openScienceModal(pillar.id)}
-                    style={styles.sciencePillarChip}
+
+            {/* 3 Cards de Contraste (380 · +7 anos · R$ 40 mil) */}
+            <View style={[styles.scienceBentoRow, !isDesktop && { flexDirection: 'column' }]}>
+              {t.science.stats.map((st, idx) => (
+                <View
+                  key={st.value}
+                  style={[
+                    styles.scienceBentoCard,
+                    isDesktop && { flex: 1 },
+                    idx === 0 && styles.scienceBentoCardFeatured,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.scienceBentoValue,
+                      st.accent === 'red' && { color: RED },
+                      st.accent === 'cyan' && { color: '#38BDF8' },
+                    ]}
                   >
-                    <Text style={styles.sciencePillarLabel}>{pillar.label}</Text>
-                    <Text style={styles.sciencePillarCount}>{pillar.count}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.88}
-                onPress={() => openScienceModal(null)}
-                style={styles.scienceCtaBtn}
-              >
-                <BookOpen size={16} color="#FFFFFF" strokeWidth={2.3} />
-                <Text style={styles.scienceCtaText}>{t.science.cta}</Text>
-                <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.4} />
-              </TouchableOpacity>
+                    {st.value}
+                  </Text>
+                  <Text style={styles.scienceBentoLabel}>{st.label}</Text>
+                </View>
+              ))}
             </View>
+
+            {/* Pilares clicáveis + CTA centralizado */}
+            <View style={styles.sciencePillarsWrap}>
+              {t.science.pillars.map((pillar) => (
+                <TouchableOpacity
+                  key={pillar.id}
+                  activeOpacity={0.85}
+                  onPress={() => openScienceModal(pillar.id)}
+                  style={styles.sciencePillarChip}
+                >
+                  <Text style={styles.sciencePillarLabel}>{pillar.label}</Text>
+                  <Text style={styles.sciencePillarCount}>{pillar.count}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => openScienceModal(null)}
+              style={styles.scienceCtaBtn}
+            >
+              <BookOpen size={16} color="#FFFFFF" strokeWidth={2.3} />
+              <Text style={styles.scienceCtaText}>{t.science.cta}</Text>
+              <ChevronRight size={16} color="#FFFFFF" strokeWidth={2.4} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -1599,61 +1623,80 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.9,
   },
-  scienceBox: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 26,
-    gap: 24,
-  },
-  scienceLeft: {
-    backgroundColor: '#111114',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.28)',
-    padding: 22,
-    justifyContent: 'center',
-    gap: 8,
-  },
-  scienceBadge: {
+  scienceTopPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.32)',
   },
   scienceBadgeText: {
     color: RED,
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1.2,
+    letterSpacing: 1.3,
   },
-  scienceBigNumber: {
-    color: '#FFFFFF',
-    fontFamily: HEADLINE_FONT,
-    fontSize: 64,
-    lineHeight: 68,
-    fontWeight: '900',
+  scienceLead: {
+    textAlign: 'center',
+    fontSize: 16,
+    lineHeight: 25,
+    color: '#D4D4D8',
+  },
+  scienceBentoRow: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 14,
     marginTop: 4,
   },
-  scienceBigCaption: {
+  scienceBentoCard: {
+    backgroundColor: '#131317',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#24242A',
+    paddingVertical: 24,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  scienceBentoCardFeatured: {
+    backgroundColor: '#171114',
+    borderColor: 'rgba(230, 30, 42, 0.38)',
+  },
+  scienceBentoValue: {
+    color: '#FFFFFF',
+    fontFamily: HEADLINE_FONT,
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  scienceBentoLabel: {
     color: Colors.textSecondary,
     fontSize: 13.5,
-    lineHeight: 20,
+    lineHeight: 19,
+    textAlign: 'center',
+    maxWidth: 230,
   },
   sciencePillarsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 8,
-    marginTop: 2,
+    maxWidth: 820,
   },
   sciencePillarChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    gap: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: '#111114',
+    backgroundColor: '#141418',
     borderWidth: 1,
     borderColor: '#27272A',
   },
@@ -1669,21 +1712,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.mono,
   },
   scienceCtaBtn: {
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginTop: 4,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
     borderRadius: 12,
-    backgroundColor: '#1C1C22',
+    backgroundColor: '#1A1A20',
     borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.45)',
+    borderColor: 'rgba(230, 30, 42, 0.48)',
   },
   scienceCtaText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '700',
   },
   pricingScienceCallout: {
