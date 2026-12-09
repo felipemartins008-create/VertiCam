@@ -39,9 +39,6 @@ interface ScienceDataset {
   modules: StudyModule[];
 }
 
-const SERIF_FONT =
-  Platform.OS === 'web' ? 'Georgia, "Times New Roman", Cambria, serif' : undefined;
-
 const ACADEMIC_NAVY = '#1B365D';
 const PUBMED_BLUE = '#205493';
 
@@ -587,14 +584,16 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#111827',
-    fontSize: 24,
-    fontFamily: SERIF_FONT,
-    fontWeight: '700',
+    fontSize: 22,
+    fontFamily: Fonts.display,
+    fontWeight: '800',
+    letterSpacing: -0.4,
     marginTop: 2,
   },
   subtitle: {
     color: '#4B5563',
     fontSize: 13.5,
+    fontFamily: Fonts.body,
     lineHeight: 20,
     maxWidth: 660,
   },
@@ -848,14 +847,15 @@ const styles = StyleSheet.create({
   },
   studyTitle: {
     color: PUBMED_BLUE,
-    fontSize: 15,
-    fontFamily: SERIF_FONT,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontFamily: Fonts.body,
+    fontWeight: '600',
     lineHeight: 21,
   },
   studyJournal: {
     color: '#374151',
     fontSize: 12.5,
+    fontFamily: Fonts.body,
     lineHeight: 18,
   },
   studyFoot: {
