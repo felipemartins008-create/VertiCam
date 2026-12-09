@@ -761,7 +761,7 @@ export const LandingScreen: React.FC = () => {
         {/* Topo fixo */}
         <View style={styles.nav}>
           <View style={styles.navInner}>
-            <VertiCamLogo size="small" />
+            <VertiCamLogo size="medium" />
             <View style={styles.navRight}>
               {isDesktop ? (
                 <>
