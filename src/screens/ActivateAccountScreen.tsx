@@ -17,6 +17,7 @@ import {
   User,
   Eye,
   EyeOff,
+  ArrowLeft,
   ArrowRight,
   Check,
   Ruler,
@@ -35,6 +36,35 @@ import {
   isRunningAsInstalledPwa,
 } from '../components/InstallAppGuideModal';
 
+const BACK_LABELS: Record<string, string> = {
+  pt: 'Voltar',
+  it: 'Indietro',
+  en: 'Back',
+  es: 'Volver',
+  fr: 'Retour',
+  de: 'Zurück',
+  pl: 'Wstecz',
+  tr: 'Geri',
+  ru: 'Назад',
+  ja: '戻る',
+  ko: '뒤로',
+};
+
+function hasPaidActivationParams(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('login') === 'true') return false;
+    return (
+      params.get('payment') === 'success' ||
+      Boolean(params.get('session_id')) ||
+      params.get('activate') === 'true'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const ActivateAccountScreen: React.FC = () => {
   const {
     navigate,
@@ -44,8 +74,14 @@ export const ActivateAccountScreen: React.FC = () => {
     language,
   } = useApp();
   const copy = getAuthPaywallCopy(language).activate;
+  const backLabel = BACK_LABELS[language] || BACK_LABELS.en;
 
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  // Só libera criação de conta quando o usuário retornou do pagamento (Stripe).
+  // No acesso direto / "Entrar", mostra exclusivamente o login.
+  const [canSignup] = useState<boolean>(() => hasPaidActivationParams());
+  const [mode, setMode] = useState<'signup' | 'login'>(() =>
+    hasPaidActivationParams() ? 'signup' : 'login'
+  );
   const [step, setStep] = useState<'credentials' | 'biometrics'>('credentials');
 
   // Credenciais
@@ -83,6 +119,23 @@ export const ActivateAccountScreen: React.FC = () => {
       } catch {}
     }
   }, []);
+
+  const handleBack = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        const sameOriginRef =
+          document.referrer &&
+          new URL(document.referrer).origin === window.location.origin;
+        if (sameOriginRef && window.history.length > 1) {
+          window.history.back();
+          return;
+        }
+      } catch {}
+      window.location.href = '/lp';
+      return;
+    }
+    navigate('Quiz');
+  };
 
   const passwordCopy = getPasswordCopy(language);
 
@@ -233,42 +286,54 @@ export const ActivateAccountScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.card}>
+          {/* Botão Voltar */}
+          <TouchableOpacity
+            onPress={handleBack}
+            activeOpacity={0.75}
+            style={styles.topBackBtn}
+          >
+            <ArrowLeft size={15} color="#A1A1AA" strokeWidth={2.3} />
+            <Text style={styles.topBackBtnText}>{backLabel}</Text>
+          </TouchableOpacity>
+
           {/* Logo VertiCam */}
           <View style={styles.logoWrapper}>
             <VertiCamLogo size="medium" />
           </View>
 
-          {/* Alternador Criar Conta / Entrar */}
-          <View style={styles.modeToggleRow}>
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'signup' && styles.modeTabActive]}
-              onPress={() => {
-                setMode('signup');
-                setStep('credentials');
-                setErrorMessage(null);
-                setInfoMessage(null);
-              }}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
-                {copy.tabSignup}
-              </Text>
-            </TouchableOpacity>
+          {/* Alternador Criar Conta / Entrar (apenas após pagamento aprovado) */}
+          {canSignup ? (
+            <View style={styles.modeToggleRow}>
+              <TouchableOpacity
+                style={[styles.modeTab, mode === 'signup' && styles.modeTabActive]}
+                onPress={() => {
+                  setMode('signup');
+                  setStep('credentials');
+                  setErrorMessage(null);
+                  setInfoMessage(null);
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
+                  {copy.tabSignup}
+                </Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
-              onPress={() => {
-                setMode('login');
-                setErrorMessage(null);
-                setInfoMessage(null);
-              }}
-              activeOpacity={0.85}
-            >
-              <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-                {copy.tabLogin}
-              </Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
+                onPress={() => {
+                  setMode('login');
+                  setErrorMessage(null);
+                  setInfoMessage(null);
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
+                  {copy.tabLogin}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {infoMessage && (
             <View style={styles.infoBox}>
@@ -512,6 +577,23 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#A1A1AA',
+  },
+  topBackBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  topBackBtnText: {
+    color: '#A1A1AA',
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   modeTabTextActive: {
     color: '#FFFFFF',
