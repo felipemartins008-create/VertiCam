@@ -812,19 +812,6 @@ export const LandingScreen: React.FC = () => {
           <HeroCurves />
           <View style={[styles.inner, isDesktop && styles.heroRow]}>
             <View style={[styles.heroText, isDesktop && { flex: 1 }]}>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => openScienceModal(null)}
-                style={styles.scienceHeroPill}
-              >
-                <View style={styles.scienceHeroTag}>
-                  <Text style={styles.scienceHeroTagText}>PUBMED</Text>
-                </View>
-                <Text style={styles.scienceHeroPillText} numberOfLines={1}>
-                  {t.science.heroPill}
-                </Text>
-                <ChevronRight size={14} color="#A1A1AA" strokeWidth={2.2} />
-              </TouchableOpacity>
               <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
                 {t.hero.titleA.toUpperCase()} <Text style={styles.highlight}>{` ${t.hero.highlight.toUpperCase()} `}</Text>{' '}
                 {t.hero.titleB.toUpperCase()}
@@ -835,6 +822,14 @@ export const LandingScreen: React.FC = () => {
                 <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full={!isDesktop} />
               </View>
               <Text style={styles.heroMicro}>{t.hero.micro}</Text>
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => openScienceModal(null)}
+                style={styles.heroScienceLinkRow}
+              >
+                <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
+                <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
+              </TouchableOpacity>
             </View>
             <View style={[styles.phoneWrap, isDesktop && { flex: 0.8, marginTop: 0 }]}>
               <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
@@ -1667,40 +1662,18 @@ const styles = StyleSheet.create({
   stickyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 
   // Base Científica (380 estudos)
-  scienceHeroPill: {
+  heroScienceLinkRow: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: 6,
-    paddingRight: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.045)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    marginBottom: 8,
+    gap: 4,
+    marginTop: -4,
   },
-  scienceHeroTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.25)',
-  },
-  scienceHeroTagText: {
-    color: '#E2E8F0',
-    fontSize: 10,
-    fontFamily: Fonts.mono,
-    fontWeight: '700',
-    letterSpacing: 1.0,
-  },
-  scienceHeroPillText: {
-    color: '#E4E4E7',
-    fontSize: 13,
+  heroScienceLinkText: {
+    color: Colors.textSecondary,
+    fontSize: 12.5,
     fontWeight: '500',
-    letterSpacing: 0.1,
+    textDecorationLine: 'underline',
   },
   scienceTopPill: {
     flexDirection: 'row',
