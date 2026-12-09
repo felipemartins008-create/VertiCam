@@ -52,6 +52,7 @@ const UI_COPY: Record<
     error: string;
     showing: string;
     openPubMed: string;
+    disclaimer: string;
     moduleNames: Record<string, string>;
   }
 > = {
@@ -66,6 +67,8 @@ const UI_COPY: Record<
     error: 'Não foi possível carregar os estudos agora. Tente novamente.',
     showing: 'Mostrando {{n}} estudos',
     openPubMed: 'Abrir no PubMed',
+    disclaimer:
+      'Referências públicas da literatura científica que fundamentam os métodos do algoritmo. A listagem não implica afiliação ou endosso dos autores, instituições ou periódicos ao VertiCam.',
     moduleNames: {
       opl_power_load: 'Carga Ótima OPL (50)',
       vbt_velocity_loss: 'VBT e Corte 10% (65)',
@@ -87,6 +90,8 @@ const UI_COPY: Record<
     error: 'Impossibile caricare gli studi ora. Riprova.',
     showing: '{{n}} studi visualizzati',
     openPubMed: 'Apri su PubMed',
+    disclaimer:
+      'Riferimenti pubblici della letteratura scientifica alla base dei metodi dell’algoritmo. L’elenco non implica affiliazione o approvazione da parte degli autori, degli istituti o delle riviste verso VertiCam.',
     moduleNames: {
       opl_power_load: 'Carico Ottimale OPL (50)',
       vbt_velocity_loss: 'VBT & Soglia 10% (65)',
@@ -108,6 +113,8 @@ const UI_COPY: Record<
     error: 'Could not load studies right now. Please try again.',
     showing: 'Showing {{n}} studies',
     openPubMed: 'View on PubMed',
+    disclaimer:
+      'Public peer-reviewed references underlying the algorithm’s methods. Listing these studies does not imply affiliation with or endorsement by the authors, institutions, or journals.',
     moduleNames: {
       opl_power_load: 'Optimum Power Load (50)',
       vbt_velocity_loss: 'VBT & 10% Cutoff (65)',
@@ -319,6 +326,11 @@ export const ScienceLibraryModal: React.FC<Props> = ({
               ))
             )}
           </ScrollView>
+
+          {/* Disclaimer de independência bibliográfica */}
+          <View style={styles.disclaimerBar}>
+            <Text style={styles.disclaimerText}>{copy.disclaimer}</Text>
+          </View>
         </View>
       </View>
     </Modal>
@@ -498,5 +510,17 @@ const styles = StyleSheet.create({
   studyMeta: {
     color: Colors.textMuted,
     fontSize: 12,
+  },
+  disclaimerBar: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderColor: '#1E1E22',
+    backgroundColor: '#0C0C0F',
+  },
+  disclaimerText: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
   },
 });
