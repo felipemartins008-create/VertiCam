@@ -212,19 +212,21 @@ export const ScienceLibraryModal: React.FC<Props> = ({
     };
   }, [visible, initialModuleId]);
 
-  // Injeta scrollbar escura fina na web para eliminar a barra cinza padrão do Windows
+  // Injeta scrollbar fina clara na web para combinar com o tema editorial científico
   useEffect(() => {
     if (!visible || Platform.OS !== 'web' || typeof document === 'undefined') return;
-    if (document.getElementById('vc-science-modal-css')) return;
-    const style = document.createElement('style');
-    style.id = 'vc-science-modal-css';
+    let style = document.getElementById('vc-science-modal-css') as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'vc-science-modal-css';
+      document.head.appendChild(style);
+    }
     style.textContent = `
       .vc-science-scroll::-webkit-scrollbar { width: 6px; }
-      .vc-science-scroll::-webkit-scrollbar-track { background: transparent; }
-      .vc-science-scroll::-webkit-scrollbar-thumb { background: #2E2E36; border-radius: 999px; }
-      .vc-science-scroll::-webkit-scrollbar-thumb:hover { background: #E61E2A; }
+      .vc-science-scroll::-webkit-scrollbar-track { background: #F8FAFC; }
+      .vc-science-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+      .vc-science-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
     `;
-    document.head.appendChild(style);
   }, [visible]);
 
   const filteredStudies = useMemo(() => {
@@ -281,7 +283,7 @@ export const ScienceLibraryModal: React.FC<Props> = ({
               <Text style={styles.subtitle}>{copy.subtitle}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.8}>
-              <X size={19} color={Colors.textPrimary} strokeWidth={2.4} />
+              <X size={19} color="#334155" strokeWidth={2.4} />
             </TouchableOpacity>
           </View>
 
@@ -289,23 +291,23 @@ export const ScienceLibraryModal: React.FC<Props> = ({
           <View style={styles.controlsArea}>
             <View style={styles.searchRow}>
               <View style={styles.searchWrap}>
-                <Search size={15} color={Colors.textMuted} />
+                <Search size={15} color="#64748B" />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   placeholder={copy.searchPlaceholder}
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor="#94A3B8"
                   style={styles.searchInput}
                 />
                 {query ? (
                   <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-                    <X size={15} color={Colors.textMuted} />
+                    <X size={15} color="#64748B" />
                   </TouchableOpacity>
                 ) : null}
               </View>
               {data && !loading ? (
                 <View style={styles.countPill}>
-                  <CheckCircle2 size={13} color="#10B981" strokeWidth={2.4} />
+                  <CheckCircle2 size={13} color="#059669" strokeWidth={2.4} />
                   <Text style={styles.countPillText}>
                     {copy.showing.replace('{{n}}', String(filteredStudies.length))}
                   </Text>
@@ -393,7 +395,7 @@ export const ScienceLibraryModal: React.FC<Props> = ({
                     <View style={{ flex: 1 }} />
                     <View style={styles.pubmedBtn}>
                       <Text style={styles.pubmedBtnText}>{copy.openPubMed}</Text>
-                      <ExternalLink size={12} color="#E4E4E7" strokeWidth={2.3} />
+                      <ExternalLink size={12} color="#0F172A" strokeWidth={2.3} />
                     </View>
                   </View>
                   <Text style={styles.studyTitle}>{s.title}</Text>
@@ -419,7 +421,7 @@ export const ScienceLibraryModal: React.FC<Props> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4, 4, 7, 0.86)',
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -427,19 +429,19 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
-    maxWidth: 840,
+    maxWidth: 860,
     maxHeight: '90%',
-    backgroundColor: '#0E0E12',
-    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#26262E',
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
     ...(Platform.OS === 'web'
-      ? ({ boxShadow: '0 28px 80px rgba(0, 0, 0, 0.72)' } as any)
+      ? ({ boxShadow: '0 28px 80px rgba(15, 23, 42, 0.38)' } as any)
       : {}),
   },
   topAccentBar: {
-    height: 3,
+    height: 4,
     width: '100%',
     backgroundColor: Colors.primary,
   },
@@ -450,8 +452,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 20,
     paddingBottom: 16,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderColor: '#1B1B21',
+    borderColor: '#E2E8F0',
   },
   badgePill: {
     alignSelf: 'flex-start',
@@ -461,47 +464,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(230, 30, 42, 0.12)',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.28)',
+    borderColor: '#FECACA',
   },
   badgeText: {
-    color: Colors.primary,
+    color: '#B91C1C',
     fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 1.2,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#0F172A',
     fontSize: 23,
     fontFamily: Fonts.display,
     fontWeight: '900',
     marginTop: 2,
   },
   subtitle: {
-    color: '#A1A1AA',
+    color: '#475569',
     fontSize: 13.5,
     lineHeight: 20,
-    maxWidth: 640,
+    maxWidth: 650,
   },
   closeBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: '#1A1A21',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#2A2A33',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   controlsArea: {
     paddingHorizontal: 24,
     paddingTop: 14,
-    paddingBottom: 12,
+    paddingBottom: 14,
     gap: 12,
     borderBottomWidth: 1,
-    borderColor: '#1B1B21',
-    backgroundColor: '#111116',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
   },
   searchRow: {
     flexDirection: 'row',
@@ -517,14 +520,14 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     height: 42,
-    borderRadius: 12,
-    backgroundColor: '#17171D',
+    borderRadius: 11,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#2A2A34',
+    borderColor: '#CBD5E1',
   },
   searchInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: '#0F172A',
     fontSize: 13.5,
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
@@ -534,13 +537,13 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 42,
     paddingHorizontal: 13,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderRadius: 11,
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderColor: '#A7F3D0',
   },
   countPillText: {
-    color: '#D4D4D8',
+    color: '#065F46',
     fontSize: 12.5,
     fontWeight: '700',
   },
@@ -556,16 +559,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#17171D',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272730',
+    borderColor: '#CBD5E1',
   },
   chipActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
   chipText: {
-    color: '#D4D4D8',
+    color: '#334155',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -574,7 +577,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   chipCount: {
-    color: '#38BDF8',
+    color: '#0284C7',
     fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '800',
@@ -588,26 +591,27 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(230, 30, 42, 0.07)',
+    borderRadius: 11,
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.24)',
+    borderColor: '#FECACA',
   },
   ruleLabel: {
-    color: Colors.primary,
+    color: '#B91C1C',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.1,
   },
   ruleText: {
-    color: '#E4E4E7',
+    color: '#1E293B',
     fontSize: 12.5,
     lineHeight: 18,
   },
   list: {
     flex: 1,
+    backgroundColor: '#F8FAFC',
     ...(Platform.OS === 'web'
-      ? ({ scrollbarWidth: 'thin', scrollbarColor: '#2E2E36 transparent' } as any)
+      ? ({ scrollbarWidth: 'thin', scrollbarColor: '#CBD5E1 #F8FAFC' } as any)
       : {}),
   },
   listContent: {
@@ -621,16 +625,19 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   centerText: {
-    color: Colors.textSecondary,
+    color: '#475569',
     fontSize: 14,
   },
   studyCard: {
-    backgroundColor: '#14141A',
-    borderRadius: 14,
-    padding: 15,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 13,
+    padding: 16,
     borderWidth: 1,
-    borderColor: '#23232C',
+    borderColor: '#E2E8F0',
     gap: 8,
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)' } as any)
+      : {}),
   },
   studyTop: {
     flexDirection: 'row',
@@ -641,10 +648,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    backgroundColor: '#FEF2F2',
   },
   studyIndex: {
-    color: '#F43F4A',
+    color: '#B91C1C',
     fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '800',
@@ -653,55 +660,55 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    backgroundColor: '#E0F2FE',
   },
   studyYear: {
-    color: '#38BDF8',
+    color: '#0369A1',
     fontSize: 11,
     fontFamily: Fonts.mono,
     fontWeight: '800',
   },
   studyPmid: {
-    color: '#8B8B98',
+    color: '#64748B',
     fontSize: 11,
     fontFamily: Fonts.mono,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   pubmedBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: '#1E1E26',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#2E2E38',
+    borderColor: '#CBD5E1',
   },
   pubmedBtnText: {
-    color: '#E4E4E7',
+    color: '#0F172A',
     fontSize: 11,
     fontWeight: '700',
   },
   studyTitle: {
-    color: '#FAFAFA',
+    color: '#0F172A',
     fontSize: 14.5,
     fontWeight: '700',
     lineHeight: 21,
   },
   studyMeta: {
-    color: '#8E8E9B',
+    color: '#64748B',
     fontSize: 12,
   },
   disclaimerBar: {
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderTopWidth: 1,
-    borderColor: '#1B1B21',
-    backgroundColor: '#0A0A0D',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F1F5F9',
   },
   disclaimerText: {
-    color: '#71717A',
+    color: '#64748B',
     fontSize: 11,
     lineHeight: 16,
   },
