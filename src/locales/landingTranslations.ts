@@ -55,6 +55,16 @@ export interface LandingCopy {
   };
   features: { title: string; items: Array<{ title: string; text: string }> };
   discovery: { kicker: string; title: string; text: string; statLabel: string; problems: string[] };
+  science: {
+    heroPill: string;
+    kicker: string;
+    title: string;
+    text: string;
+    statNumber: string;
+    statCaption: string;
+    cta: string;
+    pillars: Array<{ id: string; label: string; count: number }>;
+  };
   how: { title: string; steps: Array<{ title: string; text: string }> };
   showcase: { title: string; items: Array<{ title: string; text: string }> };
   testimonials: { title: string; gain: string };
@@ -136,6 +146,24 @@ const pt: LandingCopy = {
     text: 'A ciência do esporte mostra que o salto com carga rende mais quando você salta cerca de 20 cm com o peso. Ela muda todo dia com o seu cansaço, por isso o VertiCam mede cada salto.',
     statLabel: 'o salto com carga na zona ótima',
     problems: ['Ficha igual para todo mundo', 'Carga escolhida no chute', 'Salto que ninguém mede'],
+  },
+  science: {
+    heroPill: 'BASEADO EM 380 ESTUDOS CIENTÍFICOS (PUBMED)',
+    kicker: 'CIÊNCIA AUDITÁVEL · PUBMED',
+    title: '380 estudos científicos transformados em 1 algoritmo.',
+    text: 'Cada decisão do VertiCam — da zona ótima de ~20 cm ao corte por fadiga em 10%, prontidão do SNC e proteção do tendão patelar — vem da literatura revisada por pares. Sem achismo.',
+    statNumber: '380',
+    statCaption: 'estudos revisados por pares catalogados com PMID e DOI',
+    cta: 'Explorar os 380 estudos no PubMed',
+    pillars: [
+      { id: 'opl_power_load', label: 'Carga Ótima OPL', count: 50 },
+      { id: 'vbt_velocity_loss', label: 'VBT & Corte 10%', count: 65 },
+      { id: 'cmj_cns_readiness', label: 'SNC & CMJ', count: 65 },
+      { id: 'fv_profile_eur', label: 'Força-Velocidade & EUR', count: 60 },
+      { id: 'camera_flight_time', label: 'Câmera & Tempo de Voo', count: 40 },
+      { id: 'patellar_tendon_isometrics', label: 'Tendão Patelar', count: 50 },
+      { id: 'volleyball_plyometrics', label: 'Vôlei & Pliometria', count: 50 },
+    ],
   },
   how: {
     title: 'Três passos, só com o celular.',
@@ -251,6 +279,24 @@ const it: LandingCopy = {
     statLabel: 'altezza ideale con carico nella zona ottimale',
     problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Nessuno misura i tuoi salti'],
   },
+  science: {
+    heroPill: 'BASATO SU 380 STUDI SCIENTIFICI (PUBMED)',
+    kicker: 'SCIENZA VERIFICABILE · PUBMED',
+    title: '380 studi scientifici trasformati in 1 algoritmo.',
+    text: 'Ogni scelta di VertiCam — dalla zona ottimale di ~20 cm al taglio al 10% di fatica, prontezza del SNC e protezione del tendine rotuleo — nasce dalla letteratura peer-reviewed. Zero improvvisazione.',
+    statNumber: '380',
+    statCaption: 'studi peer-reviewed catalogati con PMID e DOI',
+    cta: 'Esplora i 380 studi su PubMed',
+    pillars: [
+      { id: 'opl_power_load', label: 'Carico Ottimale OPL', count: 50 },
+      { id: 'vbt_velocity_loss', label: 'VBT & Soglia 10%', count: 65 },
+      { id: 'cmj_cns_readiness', label: 'SNC & CMJ', count: 65 },
+      { id: 'fv_profile_eur', label: 'Profilo F-V & EUR', count: 60 },
+      { id: 'camera_flight_time', label: 'Fotocamera & Volo', count: 40 },
+      { id: 'patellar_tendon_isometrics', label: 'Tendine Rotuleo', count: 50 },
+      { id: 'volleyball_plyometrics', label: 'Pallavolo & Pliometria', count: 50 },
+    ],
+  },
   how: {
     title: 'Tre passi, solo con il telefono.',
     steps: [
@@ -364,6 +410,24 @@ const en: LandingCopy = {
     text: 'Sports science shows loaded jumps build the most power around a 20 cm jump height. That optimal load shifts daily with fatigue — which is why VertiCam measures every single jump.',
     statLabel: 'target height in your peak power zone',
     problems: ['The same program for everyone', 'Guessing the load', 'Never measuring your jumps'],
+  },
+  science: {
+    heroPill: 'BUILT ON 380 PEER-REVIEWED STUDIES (PUBMED)',
+    kicker: 'VERIFIABLE SCIENCE · PUBMED',
+    title: '380 peer-reviewed studies distilled into 1 algorithm.',
+    text: 'Every decision inside VertiCam — from the ~20 cm optimal power zone and 10% fatigue cutoff to daily CNS readiness and patellar tendon care — comes from published sports science. Zero guesswork.',
+    statNumber: '380',
+    statCaption: 'peer-reviewed studies indexed with PMID & DOI',
+    cta: 'Explore all 380 studies on PubMed',
+    pillars: [
+      { id: 'opl_power_load', label: 'Optimum Power Load', count: 50 },
+      { id: 'vbt_velocity_loss', label: 'VBT & 10% Cutoff', count: 65 },
+      { id: 'cmj_cns_readiness', label: 'CNS & CMJ Readiness', count: 65 },
+      { id: 'fv_profile_eur', label: 'Force-Velocity & EUR', count: 60 },
+      { id: 'camera_flight_time', label: 'Camera & Flight Time', count: 40 },
+      { id: 'patellar_tendon_isometrics', label: 'Patellar Tendon', count: 50 },
+      { id: 'volleyball_plyometrics', label: 'Volleyball & Plyometrics', count: 50 },
+    ],
   },
   how: {
     title: 'Three steps, just your phone.',
