@@ -1003,6 +1003,18 @@ export const LandingScreen: React.FC = () => {
           <View style={styles.inner}>
             <H2 center>{t.pricing.title}</H2>
             <Text style={[styles.body, { textAlign: 'center' }]}>{t.pricing.subtitle}</Text>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => openScienceModal(null)}
+              style={styles.pricingScienceCallout}
+            >
+              <Text style={styles.pricingScienceQuote}>“{t.science.text}”</Text>
+              <View style={styles.pricingScienceFoot}>
+                <BookOpen size={13} color={RED} strokeWidth={2.5} />
+                <Text style={styles.pricingScienceLink}>{t.science.cta}</Text>
+                <ChevronRight size={13} color={RED} strokeWidth={2.5} />
+              </View>
+            </TouchableOpacity>
             <View style={[styles.plans, isDesktop && { flexDirection: 'row', alignItems: 'stretch' }]}>
               {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCard)}
             </View>
@@ -1673,5 +1685,37 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  pricingScienceCallout: {
+    maxWidth: 760,
+    width: '100%',
+    alignSelf: 'center',
+    marginTop: 4,
+    marginBottom: 8,
+    backgroundColor: '#141418',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#27272A',
+    borderLeftWidth: 4,
+    borderLeftColor: RED,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    gap: 10,
+  },
+  pricingScienceQuote: {
+    color: Colors.textPrimary,
+    fontSize: 15,
+    lineHeight: 23,
+    fontWeight: '600',
+  },
+  pricingScienceFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pricingScienceLink: {
+    color: RED,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });
