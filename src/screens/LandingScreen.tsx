@@ -522,15 +522,24 @@ const ShowcaseCarousel: React.FC<{
     );
   }
 
+  const isMobileShowcase = screenWidth < 768;
+
   // Duplica a lista para loop infinito sem costura
   const looped = [
     ...items.map((item, i) => ({ item, img: images[i], k: `a-${i}`, idx: i })),
     ...items.map((item, i) => ({ item, img: images[i], k: `b-${i}`, idx: i })),
   ];
 
+  const resolveImgSrc = (asset: any): string | null => {
+    if (typeof asset === 'string') return asset;
+    if (asset && typeof asset.uri === 'string') return asset.uri;
+    if (asset && typeof asset.default === 'string') return asset.default;
+    return null;
+  };
+
   return (
     <View style={{ width: containerW, alignSelf: 'center', position: 'relative' }}>
-      {/* Brilho radial sutil de palco 3D */}
+      {/* Brilho radial sutil de palco */}
       <div
         style={{
           position: 'absolute',
@@ -547,7 +556,7 @@ const ShowcaseCarousel: React.FC<{
         }}
       />
 
-      {/* Viewport com fade suave nas bordas esquerda e direita */}
+      {/* Viewport com fade nas bordas por overlay (evita maskImage que derruba a nitidez Retina no mobile) */}
       <div
         onMouseEnter={() => setIsTrackPaused(true)}
         onMouseLeave={() => {
@@ -560,15 +569,37 @@ const ShowcaseCarousel: React.FC<{
           position: 'relative',
           width: '100%',
           overflow: 'hidden',
-          paddingTop: '28px',
-          paddingBottom: '26px',
-          WebkitMaskImage:
-            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
-          maskImage:
-            'linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%)',
+          paddingTop: '24px',
+          paddingBottom: '24px',
           zIndex: 1,
         }}
       >
+        {/* Gradientes sutis nas laterais (substitui WebkitMaskImage sem borrar imagens no iOS/Android) */}
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: isMobileShowcase ? '28px' : '64px',
+            background: 'linear-gradient(to right, #0F0F11 0%, rgba(15, 15, 17, 0) 100%)',
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: isMobileShowcase ? '28px' : '64px',
+            background: 'linear-gradient(to left, #0F0F11 0%, rgba(15, 15, 17, 0) 100%)',
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        />
+
         <div
           style={{
             display: 'flex',
@@ -576,11 +607,12 @@ const ShowcaseCarousel: React.FC<{
             width: 'max-content',
             animation: `vcShowcaseMarquee ${durationSec}s linear infinite`,
             animationPlayState: isTrackPaused ? 'paused' : 'running',
-            willChange: 'transform',
           }}
         >
           {looped.map(({ item, img, k, idx }) => {
             const isHovered = hoveredKey === k;
+            const imgSrc = resolveImgSrc(img);
+            const imgH = Math.round(itemW * 2.08);
             return (
               <div
                 key={k}
@@ -602,24 +634,45 @@ const ShowcaseCarousel: React.FC<{
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    transformStyle: 'preserve-3d',
-                    backfaceVisibility: 'hidden',
-                    WebkitBackfaceVisibility: 'hidden',
-                    animation: isHovered
-                      ? 'none'
-                      : `vcPhoneFloat3D 5.6s ease-in-out ${-(idx * 1.1)}s infinite`,
-                    transform: isHovered
-                      ? 'perspective(1400px) rotateY(0deg) rotateX(0deg) translateY(-12px) scale(1.04)'
-                      : undefined,
-                    transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+                    // No mobile evita preserve-3d/perspective para o Safari/Chrome nunca
+                    // rasterizar os mockups em textura 1x borrada (mantém nitidez 3x Retina).
+                    ...(isMobileShowcase
+                      ? {}
+                      : {
+                          transformStyle: 'preserve-3d',
+                          backfaceVisibility: 'hidden',
+                          WebkitBackfaceVisibility: 'hidden',
+                          animation: isHovered
+                            ? 'none'
+                            : `vcPhoneFloat3D 5.6s ease-in-out ${-(idx * 1.1)}s infinite`,
+                          transform: isHovered
+                            ? 'perspective(1400px) rotateY(0deg) rotateX(0deg) translateY(-12px) scale(1.04)'
+                            : undefined,
+                          transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+                        }),
                   }}
                 >
-                  <Image
-                    source={img}
-                    style={{ width: itemW, height: Math.round(itemW * 2.08) }}
-                    resizeMode="contain"
-                  />
-                  {/* Sombra de piso 3D flutuante (em div separado para não embaçar o texto da imagem) */}
+                  {imgSrc ? (
+                    <img
+                      src={imgSrc}
+                      alt={item.title}
+                      draggable={false}
+                      decoding="sync"
+                      style={{
+                        width: `${itemW}px`,
+                        height: `${imgH}px`,
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <Image
+                      source={img}
+                      style={{ width: itemW, height: imgH }}
+                      resizeMode="contain"
+                    />
+                  )}
+                  {/* Sombra de piso flutuante */}
                   <div
                     style={{
                       width: '76%',
