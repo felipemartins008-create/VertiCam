@@ -13,7 +13,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import {
   Activity,
   BookOpen,
@@ -861,30 +861,104 @@ export const LandingScreen: React.FC = () => {
 
         {/* A descoberta */}
         <View style={[styles.section, styles.sectionTint]}>
-          <View style={[styles.inner, isDesktop && styles.twoCol]}>
-            <View style={[{ gap: 14 }, isDesktop && { flex: 1.2 }]}>
-              <Text style={styles.kicker}>{t.discovery.kicker}</Text>
+          <View style={[styles.inner, isDesktop && styles.twoCol, { gap: isDesktop ? 40 : 26 }]}>
+            <View style={[{ gap: 14 }, isDesktop && { flex: 1.05 }]}>
+              <View style={styles.discoveryKickerPill}>
+                <View style={styles.discoveryKickerDot} />
+                <Text style={styles.discoveryKickerText}>{t.discovery.kicker}</Text>
+              </View>
               <H2>{t.discovery.title}</H2>
               <Text style={styles.body}>{t.discovery.text}</Text>
-              <View style={{ gap: 8, marginTop: 4 }}>
+              <View style={{ gap: 10, marginTop: 6 }}>
                 {t.discovery.problems.map((p) => (
-                  <View key={p} style={styles.problemRow}>
-                    <X size={15} color={Colors.textMuted} strokeWidth={2.8} />
-                    <Text style={styles.problemText}>{p}</Text>
+                  <View key={p} style={styles.discoveryProblemCard}>
+                    <View style={styles.discoveryProblemIcon}>
+                      <X size={13} color={RED} strokeWidth={3} />
+                    </View>
+                    <Text style={styles.discoveryProblemText}>{p}</Text>
                   </View>
                 ))}
               </View>
             </View>
-            <View style={[styles.statCard, isDesktop ? { flex: 0.8 } : { marginTop: 22 }]}>
-              <Text style={styles.statValue}>~20 cm</Text>
-              <Text style={styles.statLabel}>{t.discovery.statLabel}</Text>
-              <View style={styles.statBar}>
-                <View style={styles.statBarZone} />
+
+            {/* Card de Telemetria da Curva OPL */}
+            <View style={[styles.oplCard, isDesktop && { flex: 0.95 }]}>
+              <View style={styles.oplTopRow}>
+                <Text style={styles.oplBadge}>{t.discovery.curveBadge}</Text>
+                <View style={styles.oplVelocityPill}>
+                  <Text style={styles.oplVelocityText}>{lang === 'en' ? '~1.0 m/s' : '~1,0 m/s'}</Text>
+                </View>
               </View>
-              <View style={styles.statScale}>
-                <Text style={styles.statScaleText}>10</Text>
-                <Text style={[styles.statScaleText, { color: RED }]}>{lang === 'en' ? '18.5–21.5' : '18,5–21,5'}</Text>
-                <Text style={styles.statScaleText}>30</Text>
+
+              <View style={styles.oplHeroRow}>
+                <Text style={styles.oplHeroValue}>~20 cm</Text>
+                <View style={styles.oplZoneBadge}>
+                  <Text style={styles.oplZoneBadgeText}>
+                    {lang === 'en' ? '18.5–21.5 cm' : '18,5–21,5 cm'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.oplSubtitle}>{t.discovery.statLabel}</Text>
+
+              {/* Curva de Potência x Carga (SVG) */}
+              <View style={styles.oplChartWrap}>
+                <View style={styles.oplPeakTagWrap}>
+                  <Text style={styles.oplPeakTag}>{t.discovery.peakLabel}</Text>
+                </View>
+                <Svg width="100%" height={132} viewBox="0 0 360 132" preserveAspectRatio="none">
+                  <Defs>
+                    <LinearGradient id="oplZoneGrad" x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor={RED} stopOpacity="0.28" />
+                      <Stop offset="1" stopColor={RED} stopOpacity="0.02" />
+                    </LinearGradient>
+                    <LinearGradient id="oplCurveGrad" x1="0" y1="0" x2="1" y2="0">
+                      <Stop offset="0" stopColor="#52525B" stopOpacity="0.85" />
+                      <Stop offset="0.36" stopColor="#71717A" stopOpacity="0.95" />
+                      <Stop offset="0.5" stopColor={RED} stopOpacity="1" />
+                      <Stop offset="0.64" stopColor="#71717A" stopOpacity="0.95" />
+                      <Stop offset="1" stopColor="#52525B" stopOpacity="0.85" />
+                    </LinearGradient>
+                  </Defs>
+
+                  {/* Linhas de grade sutis */}
+                  <Line x1="12" y1="36" x2="348" y2="36" stroke="#222228" strokeWidth="1" />
+                  <Line x1="12" y1="74" x2="348" y2="74" stroke="#222228" strokeWidth="1" />
+                  <Line x1="12" y1="114" x2="348" y2="114" stroke="#2A2A32" strokeWidth="1.2" />
+
+                  {/* Faixa destacada da Zona Ótima (18,5–21,5 cm) */}
+                  <Rect x="142" y="12" width="76" height="102" rx="6" fill="url(#oplZoneGrad)" />
+                  <Line x1="142" y1="14" x2="142" y2="114" stroke={RED} strokeOpacity="0.32" strokeDasharray="3 3" strokeWidth="1" />
+                  <Line x1="218" y1="14" x2="218" y2="114" stroke={RED} strokeOpacity="0.32" strokeDasharray="3 3" strokeWidth="1" />
+
+                  {/* Curva de sino Força × Velocidade */}
+                  <Path
+                    d="M 16 110 C 68 106, 118 22, 180 22 C 242 22, 292 106, 344 110"
+                    fill="none"
+                    stroke="url(#oplCurveGrad)"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Destaque carmesim no topo da curva */}
+                  <Path
+                    d="M 136 38 C 152 26, 166 22, 180 22 C 194 22, 208 26, 224 38"
+                    fill="none"
+                    stroke={RED}
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Linha vertical até o pico + ponto brilhante */}
+                  <Line x1="180" y1="22" x2="180" y2="114" stroke={RED} strokeOpacity="0.55" strokeDasharray="3 4" strokeWidth="1.2" />
+                  <Circle cx="180" cy="22" r="11" fill={RED} fillOpacity="0.22" />
+                  <Circle cx="180" cy="22" r="5.5" fill={RED} stroke="#FFFFFF" strokeWidth="2" />
+                </Svg>
+              </View>
+
+              <View style={styles.oplAxisRow}>
+                <Text style={styles.oplAxisSide}>{t.discovery.heavyLabel}</Text>
+                <Text style={styles.oplAxisCenter}>{lang === 'en' ? '18.5–21.5 cm' : '18,5–21,5 cm'}</Text>
+                <Text style={[styles.oplAxisSide, { textAlign: 'right' }]}>{t.discovery.lightLabel}</Text>
               </View>
             </View>
           </View>
@@ -1744,5 +1818,169 @@ const styles = StyleSheet.create({
     color: RED,
     fontSize: 12.5,
     fontWeight: '800',
+  },
+
+  // A Descoberta — Curva OPL
+  discoveryKickerPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(230, 30, 42, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.3)',
+  },
+  discoveryKickerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: RED,
+  },
+  discoveryKickerText: {
+    color: RED,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+  },
+  discoveryProblemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.025)',
+    borderWidth: 1,
+    borderColor: '#222228',
+  },
+  discoveryProblemIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(230, 30, 42, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discoveryProblemText: {
+    color: '#A1A1AA',
+    fontSize: 14,
+    fontWeight: '600',
+    textDecorationLine: 'line-through',
+  },
+  oplCard: {
+    backgroundColor: '#131317',
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.3)',
+    padding: 24,
+    gap: 6,
+    ...(Platform.OS === 'web'
+      ? ({ boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)' } as any)
+      : {}),
+  },
+  oplTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  oplBadge: {
+    color: '#A1A1AA',
+    fontSize: 10.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+  },
+  oplVelocityPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+  },
+  oplVelocityText: {
+    color: '#38BDF8',
+    fontSize: 11,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+  },
+  oplHeroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flexWrap: 'wrap',
+  },
+  oplHeroValue: {
+    color: '#FFFFFF',
+    fontFamily: HEADLINE_FONT,
+    fontSize: 48,
+    lineHeight: 54,
+    fontWeight: '900',
+  },
+  oplZoneBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: 'rgba(230, 30, 42, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 30, 42, 0.4)',
+  },
+  oplZoneBadgeText: {
+    color: '#F43F4A',
+    fontSize: 12.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+  },
+  oplSubtitle: {
+    color: Colors.textSecondary,
+    fontSize: 13.5,
+    marginBottom: 10,
+  },
+  oplChartWrap: {
+    position: 'relative',
+    width: '100%',
+    paddingTop: 14,
+  },
+  oplPeakTagWrap: {
+    alignSelf: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: 'rgba(230, 30, 42, 0.18)',
+    marginBottom: 2,
+  },
+  oplPeakTag: {
+    color: '#F43F4A',
+    fontSize: 9.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+    letterSpacing: 1.0,
+  },
+  oplAxisRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    gap: 8,
+  },
+  oplAxisSide: {
+    flex: 1,
+    color: '#71717A',
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  oplAxisCenter: {
+    color: RED,
+    fontSize: 11.5,
+    fontFamily: Fonts.mono,
+    fontWeight: '800',
+    textAlign: 'center',
   },
 });

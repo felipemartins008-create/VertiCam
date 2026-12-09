@@ -54,7 +54,17 @@ export interface LandingCopy {
     slowmo: string;
   };
   features: { title: string; items: Array<{ title: string; text: string }> };
-  discovery: { kicker: string; title: string; text: string; statLabel: string; problems: string[] };
+  discovery: {
+    kicker: string;
+    title: string;
+    text: string;
+    statLabel: string;
+    curveBadge: string;
+    heavyLabel: string;
+    lightLabel: string;
+    peakLabel: string;
+    problems: string[];
+  };
   science: {
     heroPill: string;
     kicker: string;
@@ -145,7 +155,11 @@ const pt: LandingCopy = {
     kicker: 'A DESCOBERTA',
     title: 'Existe uma carga que gera a potência máxima.',
     text: 'A ciência do esporte mostra que o salto com carga rende mais quando você salta cerca de 20 cm com o peso. Ela muda todo dia com o seu cansaço, por isso o VertiCam mede cada salto.',
-    statLabel: 'o salto com carga na zona ótima',
+    statLabel: 'altura ideal com carga na zona ótima',
+    curveBadge: 'CURVA DE POTÊNCIA · OPL',
+    heavyLabel: 'PESADO · LENTO',
+    lightLabel: 'LEVE · SEM CARGA',
+    peakLabel: 'PICO DE POTÊNCIA',
     problems: ['Ficha igual para todo mundo', 'Carga escolhida no chute', 'Salto que ninguém mede'],
   },
   science: {
@@ -283,6 +297,10 @@ const it: LandingCopy = {
     title: 'Esiste un carico esatto che massimizza la tua potenza.',
     text: 'La scienza dello sport dimostra che lo squat jump con carico esprime la massima potenza quando salti intorno ai 20 cm. Ma quel carico cambia ogni giorno in base alla fatica: per questo VertiCam misura ogni singolo salto.',
     statLabel: 'altezza ideale con carico nella zona ottimale',
+    curveBadge: 'CURVA DI POTENZA · OPL',
+    heavyLabel: 'TROPPO PESANTE',
+    lightLabel: 'TROPPO LEGGERO',
+    peakLabel: 'PICCO DI POTENZA',
     problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Nessuno misura i tuoi salti'],
   },
   science: {
@@ -420,6 +438,10 @@ const en: LandingCopy = {
     title: 'There’s one exact load that maximizes your power.',
     text: 'Sports science shows loaded jumps build the most power around a 20 cm jump height. That optimal load shifts daily with fatigue — which is why VertiCam measures every single jump.',
     statLabel: 'target height in your peak power zone',
+    curveBadge: 'POWER CURVE · OPL',
+    heavyLabel: 'TOO HEAVY · SLOW',
+    lightLabel: 'TOO LIGHT · LOW LOAD',
+    peakLabel: 'PEAK POWER',
     problems: ['The same program for everyone', 'Guessing the load', 'Never measuring your jumps'],
   },
   science: {
