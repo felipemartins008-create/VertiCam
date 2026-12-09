@@ -817,9 +817,13 @@ export const LandingScreen: React.FC = () => {
                 onPress={() => openScienceModal(null)}
                 style={styles.scienceHeroPill}
               >
-                <BookOpen size={13} color={RED} strokeWidth={2.5} />
-                <Text style={styles.scienceHeroPillText}>{t.science.heroPill}</Text>
-                <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.4} />
+                <View style={styles.scienceHeroTag}>
+                  <Text style={styles.scienceHeroTagText}>PUBMED</Text>
+                </View>
+                <Text style={styles.scienceHeroPillText} numberOfLines={1}>
+                  {t.science.heroPill}
+                </Text>
+                <ChevronRight size={14} color="#A1A1AA" strokeWidth={2.2} />
               </TouchableOpacity>
               <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
                 {t.hero.titleA.toUpperCase()} <Text style={styles.highlight}>{` ${t.hero.highlight.toUpperCase()} `}</Text>{' '}
@@ -1667,20 +1671,36 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 10,
+    paddingLeft: 6,
+    paddingRight: 12,
+    paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(230, 30, 42, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.045)',
     borderWidth: 1,
-    borderColor: 'rgba(230, 30, 42, 0.34)',
-    marginBottom: 4,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    marginBottom: 8,
+  },
+  scienceHeroTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+  },
+  scienceHeroTagText: {
+    color: '#E2E8F0',
+    fontSize: 10,
+    fontFamily: Fonts.mono,
+    fontWeight: '700',
+    letterSpacing: 1.0,
   },
   scienceHeroPillText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.9,
+    color: '#E4E4E7',
+    fontSize: 13,
+    fontWeight: '500',
+    letterSpacing: 0.1,
   },
   scienceTopPill: {
     flexDirection: 'row',

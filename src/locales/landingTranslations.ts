@@ -163,7 +163,7 @@ const pt: LandingCopy = {
     problems: ['Ficha igual para todo mundo', 'Carga escolhida no chute', 'Salto que ninguém mede'],
   },
   science: {
-    heroPill: 'BASEADO EM 380 ESTUDOS CIENTÍFICOS (PUBMED)',
+    heroPill: 'Baseado em 380 estudos científicos',
     kicker: 'CIÊNCIA AUDITÁVEL · PUBMED',
     title: '380 estudos científicos transformados em 1 algoritmo.',
     text: 'O algoritmo do VertiCam foi construído sobre 380 estudos científicos de biomecânica e potência de salto. Se você estudasse 1 por semana, levaria mais de 7 anos — e ainda precisaria de um laboratório de R$ 40 mil pra aplicar. Nós colocamos os 380 dentro da câmera do seu celular.',
@@ -304,7 +304,7 @@ const it: LandingCopy = {
     problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Nessuno misura i tuoi salti'],
   },
   science: {
-    heroPill: 'BASATO SU 380 STUDI SCIENTIFICI (PUBMED)',
+    heroPill: 'Basato su 380 studi scientifici',
     kicker: 'SCIENZA VERIFICABILE · PUBMED',
     title: '380 studi scientifici trasformati in 1 algoritmo.',
     text: 'L’algoritmo di VertiCam nasce da 380 studi scientifici di biomeccanica e potenza di salto. Studiandone 1 a settimana ti servirebbero più di 7 anni — e un laboratorio da 10.000 € per applicarli. Noi abbiamo messo tutti i 380 dentro la fotocamera del tuo telefono.',
@@ -445,7 +445,7 @@ const en: LandingCopy = {
     problems: ['The same program for everyone', 'Guessing the load', 'Never measuring your jumps'],
   },
   science: {
-    heroPill: 'BUILT ON 380 PEER-REVIEWED STUDIES (PUBMED)',
+    heroPill: 'Built on 380 peer-reviewed studies',
     kicker: 'VERIFIABLE SCIENCE · PUBMED',
     title: '380 peer-reviewed studies distilled into 1 algorithm.',
     text: 'VertiCam’s algorithm is built on 380 peer-reviewed studies in biomechanics and jump power. Studying 1 per week would take you over 7 years — plus a $10,000 lab to apply them. We put all 380 inside your phone’s camera.',
