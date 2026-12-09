@@ -291,20 +291,20 @@ export const ScienceLibraryModal: React.FC<Props> = ({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <View style={[styles.backdrop, !isWide && styles.backdropMobile]}>
+        <View style={[styles.sheet, !isWide && styles.sheetMobile]}>
           {/* Barra institucional azul-marinho (estilo PubMed / NIH) */}
           <View style={styles.topAccentBar} />
 
           {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flex: 1, gap: 4 }}>
+          <View style={[styles.header, !isWide && styles.headerMobile]}>
+            <View style={{ flex: 1, gap: isWide ? 4 : 2 }}>
               <View style={styles.badgePill}>
                 <BookOpen size={12} color={PUBMED_BLUE} strokeWidth={2.2} />
                 <Text style={styles.badgeText}>{copy.badge}</Text>
               </View>
-              <Text style={styles.title}>{copy.title}</Text>
-              <Text style={styles.subtitle}>{copy.subtitle}</Text>
+              <Text style={[styles.title, !isWide && styles.titleMobile]}>{copy.title}</Text>
+              {isWide ? <Text style={styles.subtitle}>{copy.subtitle}</Text> : null}
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.8}>
               <X size={18} color="#374151" strokeWidth={2.2} />
@@ -370,7 +370,7 @@ export const ScienceLibraryModal: React.FC<Props> = ({
 
             {/* Coluna direita: Busca + Dropdown (mobile) + Nota + Lista */}
             <View style={styles.mainCol}>
-              <View style={styles.controlsArea}>
+              <View style={[styles.controlsArea, !isWide && styles.controlsAreaMobile]}>
                 <View style={styles.searchRow}>
                   <View style={styles.searchWrap}>
                     <Search size={15} color="#6B7280" />
@@ -387,7 +387,7 @@ export const ScienceLibraryModal: React.FC<Props> = ({
                       </TouchableOpacity>
                     ) : null}
                   </View>
-                  {data && !loading ? (
+                  {isWide && data && !loading ? (
                     <View style={styles.countPill}>
                       <CheckCircle2 size={13} color={ACADEMIC_NAVY} strokeWidth={2.2} />
                       <Text style={styles.countPillText}>
@@ -473,7 +473,9 @@ export const ScienceLibraryModal: React.FC<Props> = ({
               {/* Lista bibliográfica acadêmica */}
               <ScrollView
                 style={styles.list}
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={[styles.listContent, !isWide && styles.listContentMobile]}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
                 {...(Platform.OS === 'web' ? ({ className: 'vc-science-scroll' } as any) : {})}
               >
                 {loading ? (
@@ -523,8 +525,10 @@ export const ScienceLibraryModal: React.FC<Props> = ({
           </View>
 
           {/* Disclaimer de independência bibliográfica */}
-          <View style={styles.disclaimerBar}>
-            <Text style={styles.disclaimerText}>{copy.disclaimer}</Text>
+          <View style={[styles.disclaimerBar, !isWide && styles.disclaimerBarMobile]}>
+            <Text style={[styles.disclaimerText, !isWide && { fontSize: 10, lineHeight: 14 }]}>
+              {copy.disclaimer}
+            </Text>
           </View>
         </View>
       </View>
@@ -541,9 +545,13 @@ const styles = StyleSheet.create({
     padding: 16,
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)' } as any) : {}),
   },
+  backdropMobile: {
+    padding: 10,
+  },
   sheet: {
     width: '100%',
     maxWidth: 960,
+    height: '88%',
     maxHeight: '90%',
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
@@ -551,8 +559,16 @@ const styles = StyleSheet.create({
     borderColor: '#D1D5DB',
     overflow: 'hidden',
     ...(Platform.OS === 'web'
-      ? ({ boxShadow: '0 24px 70px rgba(15, 23, 42, 0.34)' } as any)
+      ? ({
+          height: '88vh',
+          boxShadow: '0 24px 70px rgba(15, 23, 42, 0.34)',
+        } as any)
       : {}),
+  },
+  sheetMobile: {
+    height: '92%',
+    maxHeight: '94%',
+    ...(Platform.OS === 'web' ? ({ height: '92dvh', maxHeight: '94dvh' } as any) : {}),
   },
   topAccentBar: {
     height: 4,
@@ -569,6 +585,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderColor: '#E5E7EB',
+  },
+  headerMobile: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
+    gap: 10,
   },
   badgePill: {
     alignSelf: 'flex-start',
@@ -589,6 +611,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.4,
     marginTop: 2,
+  },
+  titleMobile: {
+    fontSize: 18,
+    marginTop: 0,
   },
   subtitle: {
     color: '#4B5563',
@@ -708,6 +734,12 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     backgroundColor: '#F7F8FA',
   },
+  controlsAreaMobile: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
+    gap: 8,
+  },
   searchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -810,14 +842,25 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: '#FFFFFF',
     ...(Platform.OS === 'web'
-      ? ({ scrollbarWidth: 'thin', scrollbarColor: '#CBD5E1 #FFFFFF' } as any)
+      ? ({
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y',
+          scrollbarWidth: 'thin',
+          scrollbarColor: '#CBD5E1 #FFFFFF',
+        } as any)
       : {}),
   },
   listContent: {
     paddingHorizontal: 26,
     paddingVertical: 6,
+  },
+  listContentMobile: {
+    paddingHorizontal: 14,
+    paddingVertical: 4,
   },
   centerBox: {
     paddingVertical: 48,
@@ -899,6 +942,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: '#E5E7EB',
     backgroundColor: '#F7F8FA',
+  },
+  disclaimerBarMobile: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   disclaimerText: {
     color: '#6B7280',
