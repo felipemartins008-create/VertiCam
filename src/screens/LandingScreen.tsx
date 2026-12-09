@@ -927,21 +927,6 @@ export const LandingScreen: React.FC = () => {
               ))}
             </View>
 
-            {/* Pilares clicáveis + CTA centralizado */}
-            <View style={styles.sciencePillarsWrap}>
-              {t.science.pillars.map((pillar) => (
-                <TouchableOpacity
-                  key={pillar.id}
-                  activeOpacity={0.85}
-                  onPress={() => openScienceModal(pillar.id)}
-                  style={styles.sciencePillarChip}
-                >
-                  <Text style={styles.sciencePillarLabel}>{pillar.label}</Text>
-                  <Text style={styles.sciencePillarCount}>{pillar.count}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <TouchableOpacity
               activeOpacity={0.88}
               onPress={() => openScienceModal(null)}
