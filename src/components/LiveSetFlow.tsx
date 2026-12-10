@@ -81,6 +81,24 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Sair',
     sound: 'Som',
+    stepHeader: "SALTO {n} DE {total} · {ev}",
+    instrTakeoff: "Toque no 1º quadro com os dois pés fora do chão",
+    instrLanding: "Toque no 1º quadro em que um pé toca o chão",
+    aiPick: "sugestão da IA",
+    yourPick: "sua escolha",
+    groundLine: "LINHA DO CHÃO",
+    heightNow: "Altura deste salto",
+    ctaTakeoff: "Decolagem certa · ir para o pouso",
+    ctaLandingNext: "Pouso certo · próximo salto",
+    ctaLandingEnd: "Pouso certo · ver resumo",
+    back: "Voltar",
+    skipReview: "Confiar na marcação automática",
+    summaryTitle: "Série {a} conferida",
+    summaryHint: "Seus ajustes calibram a câmera: nas próximas séries a marcação automática já chega mais perto do certo. Toque num salto para rever.",
+    badgeAdjusted: "ajustado",
+    badgeChecked: "conferido",
+    badgeAuto: "automático",
+    reviewAgain: "Rever os saltos",
     groundLast: "último no chão",
     airFirst: "1º no ar",
     airLast: "último no ar",
@@ -127,6 +145,24 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Exit',
     sound: 'Sound',
+    stepHeader: "JUMP {n} OF {total} · {ev}",
+    instrTakeoff: "Tap the first frame with both feet off the ground",
+    instrLanding: "Tap the first frame where a foot touches the ground",
+    aiPick: "AI suggestion",
+    yourPick: "your pick",
+    groundLine: "GROUND LINE",
+    heightNow: "This jump",
+    ctaTakeoff: "Takeoff is right · go to landing",
+    ctaLandingNext: "Landing is right · next jump",
+    ctaLandingEnd: "Landing is right · see summary",
+    back: "Back",
+    skipReview: "Trust the automatic marking",
+    summaryTitle: "Set {a} checked",
+    summaryHint: "Your adjustments calibrate the camera: in the next sets the automatic marking lands closer. Tap a jump to review it.",
+    badgeAdjusted: "adjusted",
+    badgeChecked: "checked",
+    badgeAuto: "automatic",
+    reviewAgain: "Review jumps",
     groundLast: "last on the ground",
     airFirst: "first in the air",
     airLast: "last in the air",
@@ -173,6 +209,24 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Esci',
     sound: 'Audio',
+    stepHeader: "SALTO {n} DI {total} · {ev}",
+    instrTakeoff: "Tocca il primo fotogramma con entrambi i piedi staccati da terra",
+    instrLanding: "Tocca il primo fotogramma in cui un piede tocca terra",
+    aiPick: "proposta IA",
+    yourPick: "tua scelta",
+    groundLine: "LINEA DEL SUOLO",
+    heightNow: "Altezza di questo salto",
+    ctaTakeoff: "Stacco giusto · vai all’atterraggio",
+    ctaLandingNext: "Atterraggio giusto · salto successivo",
+    ctaLandingEnd: "Atterraggio giusto · vedi riepilogo",
+    back: "Indietro",
+    skipReview: "Fidati della marcatura automatica",
+    summaryTitle: "Serie {a} controllata",
+    summaryHint: "Le tue correzioni calibrano la fotocamera: nelle prossime serie la marcatura automatica sarà più precisa. Tocca un salto per rivederlo.",
+    badgeAdjusted: "corretto",
+    badgeChecked: "controllato",
+    badgeAuto: "automatico",
+    reviewAgain: "Rivedi i salti",
     groundLast: "ultimo a terra",
     airFirst: "primo in aria",
     airLast: "ultimo in aria",
@@ -219,6 +273,24 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Salir',
     sound: 'Sonido',
+    stepHeader: "SALTO {n} DE {total} · {ev}",
+    instrTakeoff: "Toca el 1.er cuadro con los dos pies fuera del suelo",
+    instrLanding: "Toca el 1.er cuadro en que un pie toca el suelo",
+    aiPick: "sugerencia de la IA",
+    yourPick: "tu elección",
+    groundLine: "LÍNEA DEL SUELO",
+    heightNow: "Altura de este salto",
+    ctaTakeoff: "Despegue correcto · ir al aterrizaje",
+    ctaLandingNext: "Aterrizaje correcto · siguiente salto",
+    ctaLandingEnd: "Aterrizaje correcto · ver resumen",
+    back: "Volver",
+    skipReview: "Confiar en la marca automática",
+    summaryTitle: "Serie {a} revisada",
+    summaryHint: "Tus ajustes calibran la cámara: en las próximas series la marca automática se acerca más. Toca un salto para revisarlo.",
+    badgeAdjusted: "ajustado",
+    badgeChecked: "revisado",
+    badgeAuto: "automático",
+    reviewAgain: "Revisar los saltos",
     groundLast: "último en el suelo",
     airFirst: "1º en el aire",
     airLast: "último en el aire",
@@ -245,6 +317,44 @@ const fmtCm = (v: number, lang: string) => {
 // Áudio compartilhado entre as séries: o iPhone só libera som depois de um toque,
 // então o 1º "Começar" desbloqueia e as séries seguintes já abrem gravando sozinhas.
 let sharedAudio: AudioContext | null = null;
+
+// IA de pose carregada UMA vez e reaproveitada em todas as séries (carregar leva alguns segundos)
+let sharedLandmarker: Promise<any> | null = null;
+function getSharedLandmarker(): Promise<any> {
+  if (!sharedLandmarker) {
+    sharedLandmarker = createLivePoseLandmarker();
+    sharedLandmarker.catch(() => {
+      sharedLandmarker = null;
+    });
+  }
+  return sharedLandmarker;
+}
+/** Começa a carregar a IA antes da série (chamado quando o treino abre). */
+export function preloadLiveLandmarker() {
+  getSharedLandmarker().catch(() => {});
+}
+
+/** Som no iPhone mesmo com a chave do silencioso ligada (Safari 16.4+: sessão de áudio de "reprodução"). */
+function unlockAudio(): AudioContext | null {
+  try {
+    const nav = navigator as any;
+    if (nav.audioSession && nav.audioSession.type !== 'playback') nav.audioSession.type = 'playback';
+  } catch {}
+  try {
+    const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (AC && !sharedAudio) sharedAudio = new AC();
+    sharedAudio?.resume?.();
+    // Toca um silêncio curtíssimo dentro do toque: no iOS isso libera o áudio de vez
+    if (sharedAudio) {
+      const b = sharedAudio.createBuffer(1, 1, 22050);
+      const src = sharedAudio.createBufferSource();
+      src.buffer = b;
+      src.connect(sharedAudio.destination);
+      src.start(0);
+    }
+  } catch {}
+  return sharedAudio;
+}
 
 const RED = '#E61E2A';
 const GREEN = '#10B981';
@@ -298,7 +408,7 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   jumpsRef.current = jumps;
 
   // ── Som de "check" (Web Audio; desbloqueado no toque em Começar) ──
-  const beep = (kind: 'check' | 'done') => {
+  const beep = (kind: 'check' | 'done' | 'start' | 'ready') => {
     if (!soundOnRef.current) return;
     const ctx = audioRef.current;
     if (!ctx) return;
@@ -319,6 +429,11 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       if (kind === 'check') {
         play(880, 0, 0.09);
         play(1320, 0.09, 0.14);
+      } else if (kind === 'start') {
+        play(660, 0, 0.12);
+      } else if (kind === 'ready') {
+        play(660, 0, 0.1);
+        play(660, 0.16, 0.1);
       } else {
         play(880, 0, 0.1);
         play(1175, 0.11, 0.1);
@@ -473,7 +588,13 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     engineRef.current?.dispose();
     engineRef.current = new LiveJumpEngine({
       onState: (s) => {
-        if (!cancelled) setTracking(s);
+        if (cancelled) return;
+        setTracking(s);
+        // Corpo enquadrado e chão marcado: avisa com som que já pode saltar (uma vez por série)
+        if (s === 'armed' && !readyPlayedRef.current && runningRef.current) {
+          readyPlayedRef.current = true;
+          beep('ready');
+        }
       },
       onJump: (j) => {
         if (cancelled) return;
@@ -494,19 +615,11 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       },
     });
     startCamera();
-    if (!landmarkerRef.current) {
-      createLivePoseLandmarker()
-        .then((lm) => {
-          if (cancelled) {
-            try {
-              lm?.close?.();
-            } catch {}
-            return;
-          }
-          landmarkerRef.current = lm;
-        })
-        .catch(() => {});
-    }
+    getSharedLandmarker()
+      .then((lm) => {
+        if (!cancelled) landmarkerRef.current = lm;
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
       stopCamera();
@@ -517,9 +630,6 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   useEffect(() => {
     return () => {
       stopCamera();
-      try {
-        landmarkerRef.current?.close?.();
-      } catch {}
       landmarkerRef.current = null;
       engineRef.current?.dispose();
     };
@@ -527,23 +637,26 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   }, []);
 
   const startedRef = useRef(false);
-  const handleStart = async () => {
+  const readyPlayedRef = useRef(false);
+  // Resposta IMEDIATA ao toque: som + câmera vigiando na hora; o resto (tela acesa) em segundo plano
+  const handleStart = () => {
     if (startedRef.current) return;
     startedRef.current = true;
-    try {
-      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
-      if (AC && !sharedAudio) sharedAudio = new AC();
-      audioRef.current = sharedAudio;
-      await audioRef.current?.resume?.();
-    } catch {}
-    try {
-      wakeLockRef.current = await (navigator as any).wakeLock?.request?.('screen');
-    } catch {}
+    audioRef.current = unlockAudio();
+    beep('start');
     setStarted(true);
     runningRef.current = true;
     const v = videoRef.current as any;
     if (v && typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(onFrame);
     else requestAnimationFrame((ts) => onFrame(ts));
+    try {
+      (navigator as any).wakeLock
+        ?.request?.('screen')
+        .then((lock: any) => {
+          wakeLockRef.current = lock;
+        })
+        .catch(() => {});
+    } catch {}
   };
 
   // Séries seguintes: com o som já liberado, a câmera começa sozinha
@@ -572,12 +685,13 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   // ─────────────────────────── CONFERÊNCIA ───────────────────────────
   const [calib, setCalib] = useState(() => loadLiveCalibration());
   const [edits, setEdits] = useState<Record<number, JumpEdit>>({});
-  const [selJump, setSelJump] = useState(0);
-  const [selEvent, setSelEvent] = useState<'takeoff' | 'landing'>('takeoff');
+  // Conferência guiada: um passo por evento (salto 1 decolagem, salto 1 pouso, salto 2 …) e depois o resumo
+  const [step, setStep] = useState(0);
+  const [skipped, setSkipped] = useState(false);
   const [nowTick, setNowTick] = useState(Date.now());
   const confirmedRef = useRef(false);
   const viewerRef = useRef<HTMLCanvasElement | null>(null);
-  const viewerPrevRef = useRef<HTMLCanvasElement | null>(null);
+  const thumbRefs = useRef<(HTMLCanvasElement | null)[]>([]);
 
   useEffect(() => {
     if (phase !== 'review') return;
@@ -662,35 +776,71 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, restLeft, restStartedAt]);
 
+  const totalSteps = jumps.length * 2;
+  const inSummary = step >= totalSteps;
+  const selJump = Math.min(Math.max(0, jumps.length - 1), Math.floor(step / 2));
+  const selEvent: 'takeoff' | 'landing' = step % 2 === 0 ? 'takeoff' : 'landing';
   const curJump = jumps[selJump];
-  const curIdx = curJump
-    ? selEvent === 'takeoff'
-      ? edits[curJump.id]?.takeoffIdx ?? curJump.takeoffIdx
-      : edits[curJump.id]?.landingIdx ?? curJump.landingIdx
-    : 0;
 
-  // Desenha o quadro escolhido
+  /** Quadro onde cai a marcação automática (já com a calibragem): o 1º quadro depois do instante. */
+  const autoIdxOf = (j: LiveJump, ev: 'takeoff' | 'landing') => {
+    const tAuto = ev === 'takeoff' ? j.rawTakeoffMs + calib.takeoffMs : j.rawLandingMs + calib.landingMs;
+    const k = j.frames.findIndex((f) => f.t >= tAuto);
+    return Math.max(1, Math.min(j.frames.length - 1, k < 0 ? j.frames.length - 1 : k));
+  };
+  const autoIdx = curJump ? autoIdxOf(curJump, selEvent) : 1;
+  const curIdx = curJump
+    ? (selEvent === 'takeoff' ? edits[curJump.id]?.takeoffIdx : edits[curJump.id]?.landingIdx) ?? autoIdx
+    : 1;
+
+  // Tira de 7 quadros em volta do quadro escolhido
+  const stripStart = curJump ? Math.max(0, Math.min(curJump.frames.length - 7, curIdx - 3)) : 0;
+  const stripIdx = curJump
+    ? Array.from({ length: Math.min(7, curJump.frames.length) }, (_, k) => stripStart + k)
+    : [];
+
+  const pickFrame = (idx: number) => {
+    if (!curJump) return;
+    const key = selEvent === 'takeoff' ? 'takeoffIdx' : 'landingIdx';
+    const next = Math.max(1, Math.min(curJump.frames.length - 1, idx));
+    setEdits((prev) => {
+      const cur = { ...prev[curJump.id] };
+      // Escolher o mesmo quadro da IA mantém a marcação automática (mais precisa dentro do quadro)
+      if (next === autoIdx) delete (cur as any)[key];
+      else (cur as any)[key] = next;
+      return { ...prev, [curJump.id]: cur };
+    });
+  };
+
+  // Desenha o quadro grande e as miniaturas, com a linha do chão
   useEffect(() => {
-    if (phase !== 'review' || !curJump) return;
-    const paint = (c: HTMLCanvasElement | null, f?: { canvas: HTMLCanvasElement }) => {
+    if (phase !== 'review' || !curJump || inSummary) return;
+    const paint = (c: HTMLCanvasElement | null, f: { canvas: HTMLCanvasElement } | undefined, line: boolean) => {
       if (!c || !f) return;
       c.width = f.canvas.width;
       c.height = f.canvas.height;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
       try {
-        c.getContext('2d')?.drawImage(f.canvas, 0, 0);
+        ctx.drawImage(f.canvas, 0, 0);
       } catch {}
+      if (line) {
+        const y = Math.round(curJump.groundFrac * c.height);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(230,30,42,0.95)';
+        ctx.lineWidth = Math.max(2, c.height / 90);
+        ctx.setLineDash([c.width / 30, c.width / 40]);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(c.width, y);
+        ctx.stroke();
+        ctx.restore();
+      }
     };
-    paint(viewerPrevRef.current, curJump.frames[curIdx - 1]);
-    paint(viewerRef.current, curJump.frames[curIdx]);
-  }, [phase, curJump, curIdx]);
-
-  const nudge = (d: number) => {
-    if (!curJump) return;
-    const maxIdx = curJump.frames.length - 1;
-    const key = selEvent === 'takeoff' ? 'takeoffIdx' : 'landingIdx';
-    const next = Math.max(1, Math.min(maxIdx, curIdx + d));
-    setEdits((prev) => ({ ...prev, [curJump.id]: { ...prev[curJump.id], [key]: next } }));
-  };
+    paint(viewerRef.current, curJump.frames[curIdx], true);
+    stripIdx.forEach((fi, k) => paint(thumbRefs.current[k] ?? null, curJump.frames[fi], true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, curJump, curIdx, step, inSummary]);
 
   // Libera as imagens ao sair
   useEffect(() => {
@@ -912,16 +1062,26 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     );
   }
 
-  // ─────────────────────────── RENDER: CONFERÊNCIA ───────────────────────────
-  const restPct = restSec > 0 ? restLeft / restSec : 0;
-  const ringLen = 100.5;
+  // ─────────────────────────── RENDER: CONFERÊNCIA GUIADA ───────────────────────────
   const mm = Math.floor(restLeft / 60);
   const ss = restLeft % 60;
   const curFrame = curJump ? curJump.frames[curIdx] : null;
   const inAirNow = curFrame ? curFrame.lift > AIR_LIFT_THRESHOLD : false;
-  const autoIdx = curJump ? (selEvent === 'takeoff' ? curJump.takeoffIdx : curJump.landingIdx) : 0;
-  const deltaFrames = curIdx - autoIdx;
-  const signed = (v: number) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`);
+  const curStat = stats[selJump];
+  const edited = (j: LiveJump) => edits[j.id] && (edits[j.id].takeoffIdx !== undefined || edits[j.id].landingIdx !== undefined);
+
+  const restBar = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 14, background: '#18181B', border: '1px solid rgba(56,189,248,0.35)' }}>
+      <span style={{ width: 8, height: 8, borderRadius: 4, background: CYAN }} />
+      <span style={{ fontSize: 13, color: '#A1A1AA', flex: 1 }}>
+        {currentSet < totalSets ? L('rest', { n: currentSet + 1 }) : L('restLast')}
+      </span>
+      <span style={{ fontFamily: MONO, fontSize: 16, fontWeight: 800, color: CYAN }}>
+        {mm}:{ss < 10 ? '0' : ''}
+        {ss}
+      </span>
+    </div>
+  );
 
   return (
     <div style={{ ...fixed, overflowY: 'auto' }}>
@@ -931,152 +1091,180 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
           margin: '0 auto',
           minHeight: '100%',
           boxSizing: 'border-box',
-          padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px)',
+          padding: 'calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 18px)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 14,
+          gap: 12,
         }}
       >
-        {/* Descanso correndo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderRadius: 16, background: '#18181B', border: '1px solid rgba(56,189,248,0.35)' }}>
-          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-            <circle cx="20" cy="20" r="16" fill="none" stroke="#222227" strokeWidth="5" />
-            <circle
-              cx="20"
-              cy="20"
-              r="16"
-              fill="none"
-              stroke={CYAN}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray={ringLen}
-              strokeDashoffset={ringLen * (1 - restPct)}
-              transform="rotate(-90 20 20)"
-            />
-          </svg>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-            <span style={{ fontSize: 12, color: '#A1A1AA' }}>
-              {currentSet < totalSets ? L('rest', { n: currentSet + 1 }) : L('restLast')}
-            </span>
-            <span style={{ fontFamily: MONO, fontSize: 22, fontWeight: 800, color: CYAN }}>
-              {mm}:{ss < 10 ? '0' : ''}
-              {ss}
-            </span>
-          </div>
-          <button onClick={confirm} style={{ ...btnReset, height: 44, padding: '0 14px', borderRadius: 12, background: '#222227', fontSize: 13, fontWeight: 700 }}>
-            {L('skip')}
-          </button>
-        </div>
+        {restBar}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <span style={{ fontFamily: "'Space Grotesk', Inter, sans-serif", fontSize: 24, fontWeight: 700 }}>
-            {L('title', { a: currentSet, n: jumps.length })}
-          </span>
-          {bestCm > 0 ? <span style={{ fontSize: 13, color: '#A1A1AA' }}>{L('best', { v: fmtCm(bestCm, language) })}</span> : null}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(5, Math.max(1, jumps.length))}, minmax(0, 1fr))`, gap: 8 }}>
-          {jumps.map((j, i) => {
-            const on = i === selJump;
-            const s = stats[i];
-            return (
-              <button
-                key={j.id}
-                onClick={() => setSelJump(i)}
-                style={{
-                  ...btnReset,
-                  height: 82,
-                  borderRadius: 14,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 2,
-                  background: on ? 'rgba(230,30,42,0.16)' : '#18181B',
-                  border: `2px solid ${on ? RED : 'rgba(255,255,255,0.08)'}`,
-                }}
-              >
-                <span style={{ fontSize: 11, color: '#A1A1AA' }}>{L('jump', { n: i + 1 })}</span>
-                <span style={{ fontFamily: MONO, fontSize: 20, fontWeight: 800, color: s?.valid ? '#FFFFFF' : '#F59E0B' }}>
-                  {s?.valid ? fmtCm(s.heightCm, language) : '--'}
+        {!inSummary && curJump ? (
+          <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontFamily: MONO, fontSize: 12, letterSpacing: 1.5, color: '#A1A1AA' }}>
+                  {L('stepHeader', { n: selJump + 1, total: jumps.length, ev: selEvent === 'takeoff' ? L('takeoff').toUpperCase() : L('landing').toUpperCase() })}
                 </span>
-                <span style={{ fontSize: 11, color: '#A1A1AA' }}>{s?.valid ? 'cm' : L('invalid')}</span>
-              </button>
-            );
-          })}
-        </div>
+                <span style={{ fontFamily: MONO, fontSize: 12, color: '#A1A1AA' }}>
+                  {step + 1}/{totalSteps}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${totalSteps}, minmax(0, 1fr))`, gap: 4 }}>
+                {Array.from({ length: totalSteps }).map((_, k) => (
+                  <div key={k} style={{ height: 6, borderRadius: 3, background: k < step ? GREEN : k === step ? RED : '#27272A' }} />
+                ))}
+              </div>
+              <span style={{ fontFamily: "'Space Grotesk', Inter, sans-serif", fontSize: 21, fontWeight: 700, lineHeight: 1.2 }}>
+                {selEvent === 'takeoff' ? L('instrTakeoff') : L('instrLanding')}
+              </span>
+            </div>
 
-        {/* Par de quadros em volta do evento: o atleta só confirma se o instante está entre os dois */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 14, fontWeight: 700 }}>{selEvent === 'takeoff' ? L('askTakeoff') : L('askLanding')}</span>
-            <span style={{ fontFamily: MONO, fontSize: 12, color: '#A1A1AA', whiteSpace: 'nowrap' }}>
-              {L('jump', { n: selJump + 1 })} · {deltaFrames === 0 ? 'auto' : signed(deltaFrames)}
+            {/* Quadro grande com a linha do chão */}
+            <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: '#111114', aspectRatio: '5 / 4' }}>
+              <canvas ref={viewerRef as any} style={{ width: '100%', height: '100%', display: 'block' }} />
+              <div style={{ position: 'absolute', left: 10, top: 10, padding: '6px 10px', borderRadius: 999, background: 'rgba(10,10,11,0.78)', fontSize: 12, fontWeight: 700, color: inAirNow ? CYAN : GREEN }}>
+                {inAirNow ? L('footAir') : L('footGround')}
+              </div>
+              <div style={{ position: 'absolute', right: 10, top: 10, padding: '6px 10px', borderRadius: 999, background: 'rgba(10,10,11,0.78)', fontFamily: MONO, fontSize: 12, fontWeight: 700 }}>
+                {curIdx === autoIdx ? L('aiPick') : L('yourPick')}
+              </div>
+              <div style={{ position: 'absolute', left: 10, bottom: 8, fontSize: 11, fontWeight: 800, color: '#F43F4A', letterSpacing: 1 }}>{L('groundLine')}</div>
+            </div>
+
+            {/* Tira de quadros: toque no quadro certo */}
+            <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
+              <button
+                aria-label={L('minus')}
+                onClick={() => pickFrame(curIdx - 1)}
+                style={{ ...btnReset, width: 40, borderRadius: 12, background: '#18181B', fontSize: 20, fontWeight: 800 }}
+              >
+                ‹
+              </button>
+              <div style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${stripIdx.length}, minmax(0, 1fr))`, gap: 4 }}>
+                {stripIdx.map((fi, k) => {
+                  const on = fi === curIdx;
+                  const isAi = fi === autoIdx;
+                  return (
+                    <button
+                      key={fi}
+                      onClick={() => pickFrame(fi)}
+                      aria-label={L('frame', { k: fi })}
+                      style={{
+                        ...btnReset,
+                        padding: 0,
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        background: '#111114',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'stretch',
+                        border: `2px solid ${on ? RED : 'rgba(255,255,255,0.08)'}`,
+                      }}
+                    >
+                      <canvas
+                        ref={((el: HTMLCanvasElement | null) => {
+                          thumbRefs.current[k] = el;
+                        }) as any}
+                        style={{ width: '100%', aspectRatio: '5 / 4', display: 'block' }}
+                      />
+                      <span style={{ fontFamily: MONO, fontSize: 9, fontWeight: 800, height: 13, lineHeight: '13px', textAlign: 'center', color: CYAN }}>
+                        {isAi ? 'IA' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                aria-label={L('plus')}
+                onClick={() => pickFrame(curIdx + 1)}
+                style={{ ...btnReset, width: 40, borderRadius: 12, background: '#18181B', fontSize: 20, fontWeight: 800 }}
+              >
+                ›
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: 14, background: '#18181B' }}>
+              <span style={{ fontSize: 13, color: '#A1A1AA' }}>{L('heightNow')}</span>
+              <span style={{ fontFamily: MONO, fontSize: 20, fontWeight: 800, color: curStat?.valid ? '#FFFFFF' : '#F59E0B' }}>
+                {curStat?.valid ? `${fmtCm(curStat.heightCm, language)} cm` : L('invalid')}
+              </span>
+            </div>
+
+            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button
+                onClick={() => setStep(step + 1)}
+                style={{ ...btnReset, height: 56, borderRadius: 16, background: RED, fontSize: 16, fontWeight: 800 }}
+              >
+                {selEvent === 'takeoff' ? L('ctaTakeoff') : selJump < jumps.length - 1 ? L('ctaLandingNext') : L('ctaLandingEnd')}
+              </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <button
+                  onClick={() => setStep(Math.max(0, step - 1))}
+                  disabled={step === 0}
+                  style={{ ...btnReset, background: 'transparent', fontSize: 13, fontWeight: 600, color: step === 0 ? '#3F3F46' : '#A1A1AA', padding: 8 }}
+                >
+                  {L('back')}
+                </button>
+                <button
+                  onClick={() => {
+                    setSkipped(true);
+                    setStep(totalSteps);
+                  }}
+                  style={{ ...btnReset, background: 'transparent', fontSize: 13, fontWeight: 600, color: '#A1A1AA', textDecoration: 'underline', padding: 8 }}
+                >
+                  {L('skipReview')}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <span style={{ fontFamily: "'Space Grotesk', Inter, sans-serif", fontSize: 24, fontWeight: 700 }}>
+              {L('summaryTitle', { a: currentSet })}
             </span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            {[0, 1].map((side) => {
-              const isPrev = side === 0;
-              const label =
-                selEvent === 'takeoff'
-                  ? isPrev
-                    ? L('groundLast')
-                    : L('airFirst')
-                  : isPrev
-                  ? L('airLast')
-                  : L('groundFirst');
-              const color = (selEvent === 'takeoff') === isPrev ? GREEN : CYAN;
+            <span style={{ fontSize: 14, lineHeight: 1.45, color: '#A1A1AA' }}>{L('summaryHint')}</span>
+            {jumps.map((j, i) => {
+              const st = stats[i];
+              const seen = !skipped && i * 2 < step;
+              const badge = edited(j) ? L('badgeAdjusted') : seen ? L('badgeChecked') : L('badgeAuto');
+              const badgeColor = edited(j) ? GREEN : seen ? CYAN : '#A1A1AA';
               return (
-                <div key={side} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: '#111114', aspectRatio: '5 / 4', border: `2px solid ${color}` }}>
-                  <canvas ref={(isPrev ? viewerPrevRef : viewerRef) as any} style={{ width: '100%', height: '100%', display: 'block' }} />
-                  <div style={{ position: 'absolute', left: 6, bottom: 6, padding: '4px 8px', borderRadius: 999, background: 'rgba(10,10,11,0.8)', fontSize: 11, fontWeight: 700, color }}>
-                    {label}
-                  </div>
-                </div>
+                <button
+                  key={j.id}
+                  onClick={() => {
+                    setSkipped(false);
+                    setStep(i * 2);
+                  }}
+                  style={{ ...btnReset, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 14, borderRadius: 14, background: '#18181B', border: '1px solid rgba(255,255,255,0.08)' }}
+                >
+                  <span style={{ fontSize: 15, fontWeight: 700 }}>{L('jump', { n: i + 1 })}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: badgeColor }}>{badge}</span>
+                  <span style={{ fontFamily: MONO, fontSize: 20, fontWeight: 800, color: st?.valid ? '#FFFFFF' : '#F59E0B' }}>
+                    {st?.valid ? `${fmtCm(st.heightCm, language)} cm` : L('invalid')}
+                  </span>
+                </button>
               );
             })}
-          </div>
-          <span style={{ fontSize: 12, color: inAirNow ? CYAN : '#A1A1AA' }}>
-            {inAirNow ? L('footAir') : L('footGround')} · {landing.fromEvaluation ? L('scaleEval') : L('scaleDefault')}
-          </span>
-        </div>
-
-        <div role="tablist" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, background: '#18181B', borderRadius: 12 }}>
-          {(['takeoff', 'landing'] as const).map((ev) => (
-            <button
-              key={ev}
-              role="tab"
-              aria-selected={selEvent === ev}
-              onClick={() => setSelEvent(ev)}
-              style={{ ...btnReset, height: 42, borderRadius: 9, fontWeight: 700, fontSize: 14, background: selEvent === ev ? '#222227' : 'transparent', color: selEvent === ev ? '#FFFFFF' : '#A1A1AA' }}
-            >
-              {ev === 'takeoff' ? L('takeoff') : L('landing')}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => nudge(-1)} style={{ ...btnReset, flex: 1, height: 52, borderRadius: 14, background: '#18181B', border: '1px solid rgba(255,255,255,0.08)', fontWeight: 700, fontSize: 15 }}>
-            {L('minus')}
-          </button>
-          <button onClick={() => nudge(1)} style={{ ...btnReset, flex: 1, height: 52, borderRadius: 14, background: '#18181B', border: '1px solid rgba(255,255,255,0.08)', fontWeight: 700, fontSize: 15 }}>
-            {L('plus')}
-          </button>
-        </div>
-
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.45, color: '#A1A1AA' }}>{L('calibNote')}</p>
-        {calib.takeoffN + calib.landingN > 0 ? (
-          <p style={{ margin: 0, fontFamily: MONO, fontSize: 11, color: '#71717A' }}>
-            {L('calibState', { a: signed(calib.takeoffMs), b: signed(calib.landingMs) })}
-          </p>
-        ) : null}
-
-        <button
-          onClick={confirm}
-          style={{ ...btnReset, marginTop: 'auto', height: 56, borderRadius: 16, background: RED, fontSize: 16, fontWeight: 800 }}
-        >
-          {L('confirm')}
-        </button>
+            <span style={{ fontSize: 12, color: '#71717A' }}>
+              {landing.fromEvaluation ? L('scaleEval') : L('scaleDefault')}
+            </span>
+            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button onClick={confirm} style={{ ...btnReset, height: 56, borderRadius: 16, background: RED, fontSize: 16, fontWeight: 800 }}>
+                {L('confirm')}
+              </button>
+              <button
+                onClick={() => {
+                  setSkipped(false);
+                  setStep(0);
+                }}
+                style={{ ...btnReset, background: 'transparent', fontSize: 13, fontWeight: 600, color: '#A1A1AA', textDecoration: 'underline', padding: 8 }}
+              >
+                {L('reviewAgain')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

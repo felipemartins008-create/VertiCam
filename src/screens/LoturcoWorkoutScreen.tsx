@@ -33,7 +33,7 @@ import { RealJumpCamera } from '../components/RealJumpCamera';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
 import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
-import { LiveSetFlow } from '../components/LiveSetFlow';
+import { LiveSetFlow, preloadLiveLandmarker } from '../components/LiveSetFlow';
 
 /**
  * Treino ao vivo (câmera do app, sem enviar vídeo). Em validação: ligado fora do site oficial
@@ -281,6 +281,10 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   const restChimePlayedRef = useRef<boolean>(false);
   const [liveTrainingEnabled] = useState<boolean>(() => isLiveTrainingEnabled());
   const [useVideoUpload, setUseVideoUpload] = useState<boolean>(false);
+  // Treino ao vivo: começa a carregar a IA de pose já ao abrir o treino (o botão Começar responde na hora)
+  useEffect(() => {
+    if (liveTrainingEnabled) preloadLiveLandmarker();
+  }, [liveTrainingEnabled]);
   const [pendingAdjustment, setPendingAdjustment] = useState<OplAdjustmentResult | null>(
     initialDraft?.pendingAdjustment ?? null
   );

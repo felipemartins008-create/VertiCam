@@ -36,6 +36,8 @@ export interface LiveJump {
   takeoffIdx: number;
   /** Índice (em frames) do 1º quadro com o pé de volta no chão. */
   landingIdx: number;
+  /** Altura da linha do chão dentro do recorte (0 = topo, 1 = base), para desenhar na conferência. */
+  groundFrac: number;
 }
 
 /** Limiar de "pé no ar" (fração da perna) usado na interpolação e na conferência. */
@@ -87,6 +89,7 @@ export class LiveJumpEngine {
 
   // Recorte dos pés (px do vídeo), fixo após a calibração
   private crop: { sx: number; sy: number; sw: number; sh: number } | null = null;
+  private videoH = 1;
 
   // Estado do salto
   private inAir = false;
@@ -181,6 +184,7 @@ export class LiveJumpEngine {
   private computeCrop(video: HTMLVideoElement, legExt: number) {
     const vw = video.videoWidth || 1;
     const vh = video.videoHeight || 1;
+    this.videoH = vh;
     const gy = this.groundFootY ?? 0.9;
     const sh = Math.max(40, Math.min(vh, 0.8 * legExt * vh));
     const sw = Math.max(40, Math.min(vw, sh * (CROP_W / CROP_H)));
@@ -486,6 +490,9 @@ export class LiveJumpEngine {
       frames,
       takeoffIdx: a - from,
       landingIdx: g - from,
+      groundFrac: this.crop
+        ? Math.max(0.05, Math.min(0.98, ((this.groundFootY ?? 0.9) * this.videoH - this.crop.sy) / this.crop.sh))
+        : 0.75,
     });
   }
 }
