@@ -14,7 +14,7 @@
 import { FilesetResolver, PoseLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 import { LiveJumpEngine } from './liveJumpEngine.js';
 
-const VIDEOS = (new URLSearchParams(location.search).get('v') || '9681_o0,9681_o1,9681_o2,9681_o3,9750_o0,9750_o1,9750_o2,9750_o3').split(',');
+const VIDEOS = (new URLSearchParams(location.search).get('v') || '9681_o0,9681_o1:9:21,9681_o2:9:21,9681_o3:9:21,9750_o0,9750_o1,9750_o2,9750_o3').split(',');
 const FPS = 60;
 const out = document.getElementById('out');
 const log = (s) => { out.textContent += '\n' + s; };
@@ -32,15 +32,17 @@ out.textContent = 'modelo ok';
 const video = document.getElementById('v');
 let tsBase = 0;
 
-for (const name of VIDEOS) {
+for (const spec of VIDEOS) {
+  const [name, from, to] = spec.split(':');
   video.src = `./${name}.mp4`;
   await new Promise((r) => { video.onloadeddata = r; video.onerror = r; });
-  const total = Math.round(video.duration * FPS);
+  const total = Math.round((to ? Math.min(+to, video.duration) : video.duration) * FPS);
+  const startK = from ? Math.round(+from * FPS) : 0;
   const jumps = [];
   const engine = new LiveJumpEngine({ onJump: (j) => jumps.push(j) });
   const t0 = performance.now();
   const videoOffset = tsBase + 1000;
-  for (let k = 0; k < total; k++) {
+  for (let k = startK; k < total; k++) {
     await new Promise((r) => { const f = () => { video.removeEventListener('seeked', f); r(); }; video.addEventListener('seeked', f); video.currentTime = (k + 0.5) / FPS; });
     const t = (k * 1000) / FPS;
     let pose = null;
@@ -59,8 +61,8 @@ for (const name of VIDEOS) {
       voo_ms: Math.round(T * 1000),
     };
   });
-  window.__bench.results[name] = res;
-  log(`${name}: ${jumps.length} saltos em ${((performance.now() - t0) / 1000).toFixed(0)} s → ` + JSON.stringify(res));
+  window.__bench.results[spec] = res;
+  log(`${spec}: ${jumps.length} saltos em ${((performance.now() - t0) / 1000).toFixed(0)} s → ` + JSON.stringify(res));
 }
 window.__bench.done = true;
 log('FIM');

@@ -82,6 +82,8 @@ export class LiveJumpEngine {
   private prevFootY: number | null = null;
   private prevHipY: number | null = null;
   private noBodyFrames = 0;
+  private stillFrames = 0;
+  private prevLowestFootY: number | null = null;
 
   // Recorte dos pés (px do vídeo), fixo após a calibração
   private crop: { sx: number; sy: number; sw: number; sh: number } | null = null;
@@ -297,6 +299,22 @@ export class LiveJumpEngine {
       if (this.pending.framesLeft <= 0) this.finalizeJump();
     }
 
+    // Atleta parado de pé por ~0,35 s: o chão passa a ser onde ele está AGORA
+    // (ele pode ter andado até a posição depois da 1ª calibração)
+    const stepFoot = this.prevFootY === null ? 0 : Math.abs(avgFootY - this.prevFootY);
+    const stepHip = this.prevHipY === null ? 0 : Math.abs(hipY - this.prevHipY);
+    if (!this.inAir && !this.pending && stepFoot < 0.012 * baseLeg && stepHip < 0.015 * baseLeg && legExt >= 0.85 * baseLeg) {
+      this.stillFrames++;
+    } else {
+      this.stillFrames = 0;
+    }
+    if (this.stillFrames >= 20 && Math.abs(lowestFootY - baseFoot) >= 0.03 * baseLeg) {
+      this.groundFootY = lowestFootY;
+      this.groundHipY = hipY;
+      this.standingLegExt = legExt;
+      this.stillFrames = 0;
+    }
+
     if (!this.inAir) {
       const standingStill =
         Math.abs(lowestFootY - baseFoot) < 0.03 * baseLeg &&
@@ -329,7 +347,14 @@ export class LiveJumpEngine {
       if (hipLift > this.peakHipLift) this.peakHipLift = hipLift;
       const takeoffFrame = this.atSeq(this.takeoffSeq);
       const flightSec = takeoffFrame ? (t - takeoffFrame.t) / 1000 : 0;
-      const touched = lowestLift <= 0.042;
+      // Pouso: pé de volta ao nível do chão, ou o pé PAROU de descer depois do ápice
+      // (cobre um chão marcado um pouco acima do real)
+      const footStopped =
+        this.prevLowestFootY !== null &&
+        lift < 0.5 * this.peakFootLift &&
+        lowestFootY - this.prevLowestFootY < 0.004 * baseLeg &&
+        flightSec >= 0.18;
+      const touched = lowestLift <= 0.042 || footStopped;
       if ((touched && flightSec >= 0.18) || flightSec > 1.15 || !takeoffFrame) {
         this.inAir = false;
         this.cooldownUntil = t + 1000;
@@ -344,6 +369,7 @@ export class LiveJumpEngine {
 
     this.prevFootY = avgFootY;
     this.prevHipY = hipY;
+    this.prevLowestFootY = lowestFootY;
     return { groundY: this.groundFootY, feet, inAir: this.inAir };
   }
 
@@ -361,30 +387,40 @@ export class LiveJumpEngine {
       if (f) win.push(f);
     }
     if (win.length < 6) return;
-    const thr = AIR_LIFT_THRESHOLD;
+    const median = (xs: number[]) => {
+      const v = xs.filter((x) => isFinite(x)).sort((m, n) => m - n);
+      return v.length ? v[Math.floor(v.length / 2)] : 0;
+    };
+    // Chão LOCAL de cada salto: nível do pé logo antes da decolagem e depois do pouso
+    const cand = p.takeoffSeq - startSeq;
+    const preBase = median(win.slice(Math.max(0, cand - 8), Math.max(1, cand - 1)).map((f) => f.lift));
+    const postBase = median(win.slice(Math.max(0, win.length - 5)).map((f) => f.lift));
+    const thrT = preBase + AIR_LIFT_THRESHOLD;
+    const thrL = postBase + AIR_LIFT_THRESHOLD;
 
     // 1º quadro no ar: volta a partir do 1º candidato enquanto o pé ainda está acima do limiar
-    let a = p.takeoffSeq - startSeq;
-    while (a > 0 && win[a - 1].lift > thr) a--;
+    let a = cand;
+    while (a > 0 && win[a - 1].lift > thrT) a--;
     if (a <= 0) return;
 
-    // 1º quadro de volta ao chão: a partir do pouso detectado, avança até o pé cair abaixo do limiar
+    // 1º quadro de volta ao chão: a partir do pouso detectado, ajusta até o pé cruzar o limiar
     let g = p.landingSeq - startSeq;
-    while (g > a + 1 && win[g - 1].lift <= thr) g--;
-    while (g < win.length - 1 && win[g].lift > thr) g++;
+    while (g > a + 1 && win[g - 1].lift <= thrL) g--;
+    while (g < win.length - 1 && win[g].lift > thrL) g++;
     if (g <= a) return;
 
-    const cross = (f0: RingFrame, f1: RingFrame) => {
+    const cross = (f0: RingFrame, f1: RingFrame, thr: number) => {
       const d = f1.lift - f0.lift;
       const frac = Math.abs(d) > 1e-6 ? Math.max(0, Math.min(1, (thr - f0.lift) / d)) : 0.5;
       return f0.t + frac * (f1.t - f0.t);
     };
-    let rawTakeoffMs = cross(win[a - 1], win[a]);
-    let rawLandingMs = cross(win[g - 1], win[g]);
+    let rawTakeoffMs = cross(win[a - 1], win[a], thrT);
+    let rawLandingMs = cross(win[g - 1], win[g], thrL);
 
     // Refinamento pela curva do voo: ajusta uma parábola à altura do pé no ar e usa os pontos onde
     // ela cruza o chão (o limiar de ~2 cm atrasa a decolagem e adianta o pouso em alguns ms).
-    const roots = fitLiftRoots(win.slice(a, g));
+    const base = (preBase + postBase) / 2;
+    const roots = fitLiftRoots(win.slice(a, g).map((f) => ({ t: f.t, lift: f.lift - base })));
     if (roots) {
       const frameMs = (win[g].t - win[a - 1].t) / Math.max(1, g - a + 1);
       const okTk = roots.t0 <= rawTakeoffMs + 0.5 && roots.t0 >= rawTakeoffMs - 2 * frameMs;
@@ -427,7 +463,8 @@ export class LiveJumpEngine {
           ctx.drawImage(src.canvas, 0, 0);
         } catch {}
       }
-      frames.push({ t: src.t, lift: src.lift, canvas: copy });
+      // Altura do pé relativa ao chão local (a conferência usa para "pé no ar / no chão")
+      frames.push({ t: src.t, lift: src.lift - (i < g ? preBase : postBase), canvas: copy });
     }
 
     this.cb.onJump?.({
