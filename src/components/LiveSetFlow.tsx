@@ -603,16 +603,26 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   const startCamera = async () => {
     setCameraError(false);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'environment',
-          // 960×540: o iPhone libera 60 fps com mais facilidade que em 720p, e os pés ainda saem nítidos
-          width: { ideal: 960 },
-          height: { ideal: 540 },
-          frameRate: { ideal: 60, min: 30 },
-        },
-        audio: false,
-      });
+      // 960×540: o iPhone libera 60 fps com mais facilidade que em 720p, e os pés ainda saem nítidos.
+      // 60 fps FIXOS: com min = 60 o iPhone não baixa para 30 fps quando falta luz (a imagem fica um pouco
+      // mais escura, o que não atrapalha a IA). Se o aparelho recusar, volta ao modo flexível.
+      const base = { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 540 } };
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { ...base, frameRate: { min: 60, ideal: 60 } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { ...base, frameRate: { ideal: 60, min: 30 } },
+          audio: false,
+        });
+      }
+      // Reforça o travamento na própria trilha de vídeo (alguns navegadores só respeitam assim)
+      try {
+        await stream.getVideoTracks()[0]?.applyConstraints?.({ frameRate: { min: 60, ideal: 60 } });
+      } catch {}
       streamRef.current = stream;
       const v = videoRef.current;
       if (v) {
