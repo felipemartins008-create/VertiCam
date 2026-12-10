@@ -519,3 +519,63 @@ export function addLiveCalibrationSamples(base, takeoffSamples, landingSamples) 
     catch { }
     return next;
 }
+// Bancada com vídeos reais (19 saltos, 60 fps): o meio do intervalo errou +0,2 ± 1,0 cm; o cruzamento do
+// limiar não melhorou (+0,2 ± 1,1) e a extrapolação piorou (+1,4 ± 1,2). Fica o meio do intervalo.
+export let MANUAL_EVENT_METHOD = 'mid';
+/**
+ * `idx` = quadro escolhido pelo atleta (1º no ar na decolagem; 1º no chão no pouso).
+ * O instante fica preso entre os quadros idx-1 e idx; dentro dele usa a altura do pé
+ * (cruzamento do limiar ou extrapolação pela velocidade), e na dúvida o meio do intervalo.
+ */
+export function manualEventMs(frames, idx, kind, method = MANUAL_EVENT_METHOD) {
+    const i = Math.max(1, Math.min(frames.length - 1, idx));
+    const a = frames[i - 1];
+    const b = frames[i];
+    const mid = (a.t + b.t) / 2;
+    if (method === 'mid')
+        return mid;
+    if (method === 'cross') {
+        const thr = AIR_LIFT_THRESHOLD;
+        const ground = kind === 'takeoff' ? a : b;
+        const air = kind === 'takeoff' ? b : a;
+        if (ground.lift < thr && air.lift > thr && Math.abs(b.lift - a.lift) > 1e-6) {
+            return a.t + ((thr - a.lift) / (b.lift - a.lift)) * (b.t - a.t);
+        }
+        return mid;
+    }
+    // extrap: velocidade do pé pelos 2 quadros no ar mais próximos, de volta até o chão
+    const p = kind === 'takeoff' ? frames[i] : frames[i - 1];
+    const q = kind === 'takeoff' ? frames[i + 1] : frames[i - 2];
+    if (!p || !q)
+        return mid;
+    const vel = (q.lift - p.lift) / (q.t - p.t);
+    if (!(Math.abs(vel) > 1e-6))
+        return mid;
+    return Math.max(a.t, Math.min(b.t, p.t - p.lift / vel));
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// Relação do atleta: altura oficial (velocidade de decolagem) ÷ altura pelo tempo de voo
+// ─────────────────────────────────────────────────────────────────────────────
+const LANDING_KEY = 'vc_landing_factor_v1';
+/** Sem avaliação com as duas alturas: valor típico medido nos vídeos de calibragem (0,89–0,95). */
+export const DEFAULT_LANDING_FACTOR = 0.92;
+export function loadLandingFactor() {
+    try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(LANDING_KEY) : null;
+        if (raw) {
+            const v = JSON.parse(raw);
+            if (typeof v.factor === 'number' && v.factor >= 0.8 && v.factor <= 1.02)
+                return { factor: v.factor, fromEvaluation: true };
+        }
+    }
+    catch { }
+    return { factor: DEFAULT_LANDING_FACTOR, fromEvaluation: false };
+}
+export function saveLandingFactor(ratios) {
+    const sorted = [...ratios].sort((x, y) => x - y);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    try {
+        localStorage.setItem(LANDING_KEY, JSON.stringify({ factor: Math.round(med * 1000) / 1000, at: Date.now(), n: ratios.length }));
+    }
+    catch { }
+}

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
+import { saveLandingFactor } from '../utils/liveJumpEngine';
 import { getSlowMoNoticeCopy } from '../locales/slowMoNoticeTranslations';
 import {
   analyzeJumpVideo,
@@ -688,6 +689,17 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     }
 
     const validMethods = visibleSlotStats.filter((s) => s.valid).map((s) => s.method);
+
+    // Relação "altura oficial ÷ altura pelo tempo de voo" deste atleta (depende do jeito de pousar).
+    // O treino ao vivo a 60 fps mede o tempo de voo e usa esta relação para falar na mesma escala da avaliação.
+    if (variant === 'evaluation' && jumpType === 'CMJ') {
+      const ratios = visibleSlotStats
+        .filter((s) => s.valid && s.method === 'takeoff_velocity' && s.flightHeight > 0)
+        .map((s) => s.height / s.flightHeight)
+        .filter((r) => r >= 0.8 && r <= 1.02);
+      if (ratios.length >= 2) saveLandingFactor(ratios);
+    }
+
     if (onBatchJumpsConfirmed) {
       onBatchJumpsConfirmed(validHeights, validMethods);
     } else {

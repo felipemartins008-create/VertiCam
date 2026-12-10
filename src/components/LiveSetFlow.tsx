@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveRep, LiveSetMeta } from './LiveWorkoutCamera';
 import { useApp } from '../context/AppContext';
-import { createLivePoseLandmarker, resolveJumpHeight } from '../utils/jumpVideoAnalyzer';
+import { calculateJumpHeightCm, createLivePoseLandmarker } from '../utils/jumpVideoAnalyzer';
 import {
   AIR_LIFT_THRESHOLD,
   LiveJump,
   LiveJumpEngine,
   LiveTrackingState,
   addLiveCalibrationSamples,
+  loadLandingFactor,
   loadLiveCalibration,
+  manualEventMs,
 } from '../utils/liveJumpEngine';
 
 /**
@@ -79,6 +81,14 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Sair',
     sound: 'Som',
+    groundLast: "último no chão",
+    airFirst: "1º no ar",
+    airLast: "último no ar",
+    groundFirst: "1º no chão",
+    askTakeoff: "A decolagem foi entre estes dois quadros?",
+    askLanding: "O pouso foi entre estes dois quadros?",
+    scaleEval: "Escala ajustada pela sua avaliação",
+    scaleDefault: "Escala padrão — faça a avaliação para ajustar ao seu pouso",
   },
   en: {
     setOf: 'Set {a} of {b}',
@@ -117,6 +127,14 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Exit',
     sound: 'Sound',
+    groundLast: "last on the ground",
+    airFirst: "first in the air",
+    airLast: "last in the air",
+    groundFirst: "first on the ground",
+    askTakeoff: "Did takeoff happen between these two frames?",
+    askLanding: "Did landing happen between these two frames?",
+    scaleEval: "Scale adjusted from your assessment",
+    scaleDefault: "Default scale — do the assessment to fit your landing",
   },
   it: {
     setOf: 'Serie {a} di {b}',
@@ -155,6 +173,14 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Esci',
     sound: 'Audio',
+    groundLast: "ultimo a terra",
+    airFirst: "primo in aria",
+    airLast: "ultimo in aria",
+    groundFirst: "primo a terra",
+    askTakeoff: "Lo stacco è avvenuto tra questi due fotogrammi?",
+    askLanding: "L’atterraggio è avvenuto tra questi due fotogrammi?",
+    scaleEval: "Scala adattata dalla tua valutazione",
+    scaleDefault: "Scala standard — fai la valutazione per adattarla al tuo atterraggio",
   },
   es: {
     setOf: 'Serie {a} de {b}',
@@ -193,6 +219,14 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Salir',
     sound: 'Sonido',
+    groundLast: "último en el suelo",
+    airFirst: "1º en el aire",
+    airLast: "último en el aire",
+    groundFirst: "1º en el suelo",
+    askTakeoff: "¿El despegue fue entre estos dos cuadros?",
+    askLanding: "¿El aterrizaje fue entre estos dos cuadros?",
+    scaleEval: "Escala ajustada por tu evaluación",
+    scaleDefault: "Escala estándar — haz la evaluación para ajustarla a tu aterrizaje",
   },
 };
 
@@ -543,6 +577,7 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   const [nowTick, setNowTick] = useState(Date.now());
   const confirmedRef = useRef(false);
   const viewerRef = useRef<HTMLCanvasElement | null>(null);
+  const viewerPrevRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     if (phase !== 'review') return;
@@ -550,16 +585,13 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     return () => clearInterval(id);
   }, [phase]);
 
-  const mid = (j: LiveJump, idx: number) => {
-    const k = Math.max(1, Math.min(j.frames.length - 1, idx));
-    return (j.frames[k - 1].t + j.frames[k].t) / 2;
-  };
+  const landing = useMemo(() => loadLandingFactor(), []);
 
   /** Tempos finais de um salto: ajuste do atleta (meio entre quadros) ou automático + calibragem. */
   const jumpTimes = (j: LiveJump) => {
     const e = edits[j.id] || {};
-    const tk = e.takeoffIdx !== undefined ? mid(j, e.takeoffIdx) : j.rawTakeoffMs + calib.takeoffMs;
-    const ld = e.landingIdx !== undefined ? mid(j, e.landingIdx) : j.rawLandingMs + calib.landingMs;
+    const tk = e.takeoffIdx !== undefined ? manualEventMs(j.frames, e.takeoffIdx, 'takeoff') : j.rawTakeoffMs + calib.takeoffMs;
+    const ld = e.landingIdx !== undefined ? manualEventMs(j.frames, e.landingIdx, 'landing') : j.rawLandingMs + calib.landingMs;
     return { tk, ld };
   };
 
@@ -568,10 +600,9 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       const { tk, ld } = jumpTimes(j);
       const flight = (ld - tk) / 1000;
       const valid = flight >= 0.15 && flight <= 1.0;
-      // Velocidade de decolagem (ápice do quadril), o mesmo método da avaliação; tempo de voo como reserva
-      const h = valid
-        ? resolveJumpHeight(tk / 1000, ld / 1000, j.rawApexMs != null ? j.rawApexMs / 1000 : null, 1).heightCm
-        : 0;
+      // Tempo de voo (decolagem e pouso marcáveis pelo atleta) convertido para a escala da avaliação
+      // oficial pela relação de pouso do atleta
+      const h = valid ? Math.round(calculateJumpHeightCm(flight) * landing.factor * 10) / 10 : 0;
       return { valid: valid && h > 0 && h <= 120, heightCm: h, flightMs: Math.round(flight * 1000) };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -591,8 +622,10 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     for (const j of jumps) {
       const e = edits[j.id];
       if (!e) continue;
-      if (e.takeoffIdx !== undefined && e.takeoffIdx !== j.takeoffIdx) tkS.push(mid(j, e.takeoffIdx) - j.rawTakeoffMs);
-      if (e.landingIdx !== undefined && e.landingIdx !== j.landingIdx) ldS.push(mid(j, e.landingIdx) - j.rawLandingMs);
+      if (e.takeoffIdx !== undefined && e.takeoffIdx !== j.takeoffIdx)
+        tkS.push(manualEventMs(j.frames, e.takeoffIdx, 'takeoff') - j.rawTakeoffMs);
+      if (e.landingIdx !== undefined && e.landingIdx !== j.landingIdx)
+        ldS.push(manualEventMs(j.frames, e.landingIdx, 'landing') - j.rawLandingMs);
     }
     if (tkS.length || ldS.length) setCalib(addLiveCalibrationSamples(calib, tkS, ldS));
 
@@ -639,15 +672,16 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   // Desenha o quadro escolhido
   useEffect(() => {
     if (phase !== 'review' || !curJump) return;
-    const c = viewerRef.current;
-    const f = curJump.frames[curIdx];
-    if (!c || !f) return;
-    c.width = f.canvas.width;
-    c.height = f.canvas.height;
-    const ctx = c.getContext('2d');
-    try {
-      ctx?.drawImage(f.canvas, 0, 0);
-    } catch {}
+    const paint = (c: HTMLCanvasElement | null, f?: { canvas: HTMLCanvasElement }) => {
+      if (!c || !f) return;
+      c.width = f.canvas.width;
+      c.height = f.canvas.height;
+      try {
+        c.getContext('2d')?.drawImage(f.canvas, 0, 0);
+      } catch {}
+    };
+    paint(viewerPrevRef.current, curJump.frames[curIdx - 1]);
+    paint(viewerRef.current, curJump.frames[curIdx]);
   }, [phase, curJump, curIdx]);
 
   const nudge = (d: number) => {
@@ -972,16 +1006,39 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
           })}
         </div>
 
-        {/* Quadro do salto escolhido */}
-        <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: '#111114', aspectRatio: '5 / 4' }}>
-          <canvas ref={viewerRef as any} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }} />
-          <div style={{ position: 'absolute', left: 10, top: 10, padding: '6px 10px', borderRadius: 999, background: 'rgba(10,10,11,0.75)', fontFamily: MONO, fontSize: 12, fontWeight: 700 }}>
-            {L('jump', { n: selJump + 1 })} · {selEvent === 'takeoff' ? L('takeoffLower') : L('landingLower')} ·{' '}
-            {L('frame', { k: deltaFrames === 0 ? 'auto' : signed(deltaFrames) })}
+        {/* Par de quadros em volta do evento: o atleta só confirma se o instante está entre os dois */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontSize: 14, fontWeight: 700 }}>{selEvent === 'takeoff' ? L('askTakeoff') : L('askLanding')}</span>
+            <span style={{ fontFamily: MONO, fontSize: 12, color: '#A1A1AA', whiteSpace: 'nowrap' }}>
+              {L('jump', { n: selJump + 1 })} · {deltaFrames === 0 ? 'auto' : signed(deltaFrames)}
+            </span>
           </div>
-          <div style={{ position: 'absolute', right: 10, top: 10, padding: '6px 10px', borderRadius: 999, background: 'rgba(10,10,11,0.75)', fontSize: 12, fontWeight: 700, color: inAirNow ? CYAN : GREEN }}>
-            {inAirNow ? L('footAir') : L('footGround')}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+            {[0, 1].map((side) => {
+              const isPrev = side === 0;
+              const label =
+                selEvent === 'takeoff'
+                  ? isPrev
+                    ? L('groundLast')
+                    : L('airFirst')
+                  : isPrev
+                  ? L('airLast')
+                  : L('groundFirst');
+              const color = (selEvent === 'takeoff') === isPrev ? GREEN : CYAN;
+              return (
+                <div key={side} style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: '#111114', aspectRatio: '5 / 4', border: `2px solid ${color}` }}>
+                  <canvas ref={(isPrev ? viewerPrevRef : viewerRef) as any} style={{ width: '100%', height: '100%', display: 'block' }} />
+                  <div style={{ position: 'absolute', left: 6, bottom: 6, padding: '4px 8px', borderRadius: 999, background: 'rgba(10,10,11,0.8)', fontSize: 11, fontWeight: 700, color }}>
+                    {label}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+          <span style={{ fontSize: 12, color: inAirNow ? CYAN : '#A1A1AA' }}>
+            {inAirNow ? L('footAir') : L('footGround')} · {landing.fromEvaluation ? L('scaleEval') : L('scaleDefault')}
+          </span>
         </div>
 
         <div role="tablist" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, background: '#18181B', borderRadius: 12 }}>
