@@ -81,6 +81,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Sair',
     sound: 'Som',
+    camera: 'câmera',
+    analysis: 'análise',
     stepHeader: "SALTO {n} DE {total} · {ev}",
     instrTakeoff: "Toque no 1º quadro com os dois pés fora do chão",
     instrLanding: "Toque no 1º quadro em que um pé toca o chão",
@@ -145,6 +147,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Exit',
     sound: 'Sound',
+    camera: 'camera',
+    analysis: 'analysis',
     stepHeader: "JUMP {n} OF {total} · {ev}",
     instrTakeoff: "Tap the first frame with both feet off the ground",
     instrLanding: "Tap the first frame where a foot touches the ground",
@@ -209,6 +213,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Esci',
     sound: 'Audio',
+    camera: 'camera',
+    analysis: 'analisi',
     stepHeader: "SALTO {n} DI {total} · {ev}",
     instrTakeoff: "Tocca il primo fotogramma con entrambi i piedi staccati da terra",
     instrLanding: "Tocca il primo fotogramma in cui un piede tocca terra",
@@ -273,6 +279,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Salir',
     sound: 'Sonido',
+    camera: 'cámara',
+    analysis: 'análisis',
     stepHeader: "SALTO {n} DE {total} · {ev}",
     instrTakeoff: "Toca el 1.er cuadro con los dos pies fuera del suelo",
     instrLanding: "Toca el 1.er cuadro en que un pie toca el suelo",
@@ -390,6 +398,10 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   const [cameraError, setCameraError] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [fps, setFps] = useState<number | null>(null);
+  // Quadros que a CÂMERA entrega (≠ quadros que a IA consegue analisar)
+  const [camFps, setCamFps] = useState<number | null>(null);
+  const presentedRef = useRef<{ n: number; t: number } | null>(null);
+  const poseCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -540,12 +552,45 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       }
     }
     lastFrameTRef.current = tFrame;
+    // Ritmo real da câmera pelo contador de quadros apresentados (conta também os que a IA pulou)
+    if (meta && typeof meta.presentedFrames === 'number') {
+      const pr = presentedRef.current;
+      if (!pr) presentedRef.current = { n: meta.presentedFrames, t: now };
+      else if (now - pr.t >= 1000) {
+        setCamFps(Math.round(((meta.presentedFrames - pr.n) * 1000) / (now - pr.t)));
+        presentedRef.current = { n: meta.presentedFrames, t: now };
+      }
+    }
 
     let landmarks: any[] | null = null;
     try {
       const ts = Math.max(lastTsRef.current + 1, Math.round(tFrame));
       lastTsRef.current = ts;
-      const res = lm.detectForVideo(video, ts);
+      // A IA recebe uma imagem pequena (~320 px): no iPhone, mandar o quadro em 720p é o que mais pesa.
+      // Os pontos saem normalizados (0–1), então o resultado é o mesmo; o recorte dos pés usa o vídeo cheio.
+      let src: HTMLVideoElement | HTMLCanvasElement = video;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const scale = Math.min(1, 320 / Math.max(vw, vh));
+      if (scale < 1) {
+        let c = poseCanvasRef.current;
+        if (!c) {
+          c = document.createElement('canvas');
+          poseCanvasRef.current = c;
+        }
+        const w = Math.round(vw * scale);
+        const h = Math.round(vh * scale);
+        if (c.width !== w || c.height !== h) {
+          c.width = w;
+          c.height = h;
+        }
+        const cctx = c.getContext('2d');
+        if (cctx) {
+          cctx.drawImage(video, 0, 0, w, h);
+          src = c;
+        }
+      }
+      const res = lm.detectForVideo(src, ts);
       landmarks = res?.landmarks?.[0] ?? null;
     } catch {
       landmarks = null;
@@ -561,8 +606,9 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'environment',
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
+          // 960×540: o iPhone libera 60 fps com mais facilidade que em 720p, e os pés ainda saem nítidos
+          width: { ideal: 960 },
+          height: { ideal: 540 },
           frameRate: { ideal: 60, min: 30 },
         },
         audio: false,
@@ -929,7 +975,10 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
               {L('setOf', { a: currentSet, b: totalSets })} · {prescribedLoadKg} kg
             </span>
             {fps ? (
-              <span style={{ fontFamily: MONO, fontSize: 12, color: fps >= 50 ? GREEN : '#F59E0B' }}>{L('fps', { n: fps })}</span>
+              <span style={{ fontFamily: MONO, fontSize: 12, color: fps >= 50 ? GREEN : '#F59E0B' }}>
+                {camFps ? `${L('camera')} ${camFps} · ` : ''}
+                {L('analysis')} {fps}
+              </span>
             ) : null}
           </div>
           <button
