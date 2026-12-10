@@ -292,8 +292,19 @@ export class LiveJumpEngine {
             const touched = lowestLift <= 0.042 || footStopped;
             if ((touched && flightSec >= 0.18) || flightSec > 1.15 || !takeoffFrame) {
                 this.inAir = false;
-                this.cooldownUntil = t + 1000;
                 this.setState('armed');
+                if (!touched) {
+                    // "Voo" que não terminou em pouso (o atleta só mudou de lugar/postura): o chão passa a ser
+                    // o nível atual dos pés e o detector volta a vigiar na hora, sem pausa
+                    this.groundFootY = lowestFootY;
+                    this.groundHipY = hipY;
+                    this.cooldownUntil = t + 150;
+                    this.prevFootY = avgFootY;
+                    this.prevHipY = hipY;
+                    this.prevLowestFootY = lowestFootY;
+                    return { groundY: this.groundFootY, feet, inAir: false };
+                }
+                this.cooldownUntil = t + 1000;
                 const valid = touched && flightSec >= 0.2 && flightSec <= 1.05 && this.peakFootLift >= 0.085 && this.peakHipLift >= 0.075;
                 if (valid) {
                     this.pending = { landingSeq: thisSeq, takeoffSeq: this.takeoffSeq, framesLeft: POST_FRAMES };
