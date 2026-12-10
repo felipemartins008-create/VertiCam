@@ -409,9 +409,14 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
     if (slot.takeoffTime !== null && slot.landingTime !== null && slot.landingTime > slot.takeoffTime) {
       const rawDelta = Math.max(0, slot.landingTime - slot.takeoffTime);
       // Câmera lenta: a física (gravidade) decide quando foi conclusiva; senão, a duração + escolha do atleta
+      // Só confia no fator da física se ele ainda der um voo possível com as marcações ATUAIS
+      // (o atleta pode ter movido decolagem/pouso depois da detecção automática).
+      const physicsFlight = slot.physicsFactor ? rawDelta / slot.physicsFactor : 0;
       const physicsOk =
         slot.physicsFactor != null &&
-        (slot.factorSource === 'physics_confirmed' || slot.factorSource === 'physics_corrected');
+        (slot.factorSource === 'physics_confirmed' || slot.factorSource === 'physics_corrected') &&
+        physicsFlight >= 0.2 &&
+        physicsFlight <= 1.0;
       const effectiveFactor = physicsOk ? (slot.physicsFactor as number) : resolveEffectiveSlowMoFactor(rawDelta, speedMode);
       const flightSec = Math.round((rawDelta / effectiveFactor) * 1000) / 1000;
       // Altura pela velocidade de decolagem (ponto mais alto da parábola do quadril) quando disponível;
@@ -421,6 +426,23 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
           ? resolveJumpHeight(slot.takeoffTime, slot.landingTime, slot.apexTime, effectiveFactor)
           : { heightCm: calculateJumpHeightCm(flightSec), method: 'flight_time' as JumpHeightMethod };
       const height = resolved.heightCm;
+      // Altura humanamente impossível (ex.: 600 cm): marcação ou câmera lenta erradas — não aceita
+      if (!(height > 0) || height > 120 || flightSec > 1.0) {
+        return {
+          method: 'flight_time' as JumpHeightMethod,
+          flightHeight: 0,
+          apexRatio: null as number | null,
+          factorSource: null as SlowMoFactorSource | null,
+          legMeters: null as number | null,
+          chosenFactor: resolveEffectiveSlowMoFactor(rawDelta, speedMode),
+          valid: false,
+          rawDeltaSec: rawDelta,
+          effectiveFactor,
+          flightSec,
+          flightMs: Math.round(flightSec * 1000),
+          height: 0,
+        };
+      }
       const apexRatio =
         slot.apexTime != null ? (slot.apexTime - slot.takeoffTime) / (slot.landingTime - slot.takeoffTime) : null;
       return {
