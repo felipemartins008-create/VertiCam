@@ -1,0 +1,462 @@
+/**
+ * VertiCam — Motor de detecção de saltos AO VIVO (câmera do navegador, ~60 fps).
+ *
+ * Diferenças para o detector antigo da LiveWorkoutCamera:
+ *  - Usa o horário REAL de cada quadro (requestVideoFrameCallback: captureTime/mediaTime),
+ *    não o horário em que o JavaScript conseguiu processar o quadro.
+ *  - Decolagem e pouso são INTERPOLADOS entre dois quadros (cruzamento de um limiar de altura do pé),
+ *    o que reduz o erro de "1 quadro inteiro" (16,7 ms a 60 fps).
+ *  - Guarda um recorte dos pés de cada quadro em volta da decolagem e do pouso, para o atleta
+ *    conferir e calibrar a câmera depois da série (sem precisar gravar vídeo).
+ */
+
+export type LiveTrackingState = 'loading' | 'no_body' | 'calibrating' | 'armed' | 'air';
+
+export interface LiveJumpFrame {
+  /** Horário do quadro (ms, relógio da câmera). */
+  t: number;
+  /** Altura dos DOIS pés acima do chão, em fração do comprimento da perna (min dos dois pés). */
+  lift: number;
+  canvas: HTMLCanvasElement;
+}
+
+export interface LiveJump {
+  id: number;
+  /** Decolagem/pouso interpolados (ms), ANTES de aplicar a calibragem do atleta. */
+  rawTakeoffMs: number;
+  rawLandingMs: number;
+  /** Quadros recortados em volta do salto (do chão antes da decolagem ao chão depois do pouso). */
+  frames: LiveJumpFrame[];
+  /** Índice (em frames) do 1º quadro com os pés no ar. */
+  takeoffIdx: number;
+  /** Índice (em frames) do 1º quadro com o pé de volta no chão. */
+  landingIdx: number;
+}
+
+/** Limiar de "pé no ar" (fração da perna) usado na interpolação e na conferência. */
+export const AIR_LIFT_THRESHOLD = 0.025;
+
+const RING_CAPACITY = 100; // ~1,6 s a 60 fps (voo máximo ~1,0 s + margem)
+const PRE_FRAMES = 6;
+const POST_FRAMES = 8;
+const CROP_W = 240;
+const CROP_H = 192;
+
+interface RingFrame {
+  t: number;
+  lift: number;
+  canvas: HTMLCanvasElement | null;
+}
+
+interface EngineCallbacks {
+  onState?: (state: LiveTrackingState) => void;
+  onJump?: (jump: LiveJump) => void;
+}
+
+function makeCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = CROP_W;
+  c.height = CROP_H;
+  return c;
+}
+
+export class LiveJumpEngine {
+  private cb: EngineCallbacks;
+  private state: LiveTrackingState = 'loading';
+  private nextId = 1;
+
+  // Calibração do chão (corpo parado de pé)
+  private calibrated = false;
+  private stableFrames = 0;
+  private groundFootY: number | null = null;
+  private groundHipY: number | null = null;
+  private standingLegExt: number | null = null;
+  private footX = 0.5;
+  private prevFootY: number | null = null;
+  private prevHipY: number | null = null;
+  private noBodyFrames = 0;
+
+  // Recorte dos pés (px do vídeo), fixo após a calibração
+  private crop: { sx: number; sy: number; sw: number; sh: number } | null = null;
+
+  // Estado do salto
+  private inAir = false;
+  private pendingTakeoffFrames = 0;
+  private takeoffSeq = -1;
+  private cooldownUntil = 0;
+  private peakFootLift = 0;
+  private peakHipLift = 0;
+
+  // Anel de quadros recentes
+  private ring: RingFrame[] = [];
+  private seq = 0; // número do próximo quadro
+  private pool: HTMLCanvasElement[] = [];
+
+  // Salto aguardando quadros pós-pouso para fechar a janela de conferência
+  private pending: { landingSeq: number; takeoffSeq: number; framesLeft: number } | null = null;
+
+  constructor(cb: EngineCallbacks) {
+    this.cb = cb;
+  }
+
+  getState(): LiveTrackingState {
+    return this.state;
+  }
+
+  private setState(next: LiveTrackingState) {
+    if (this.state !== next) {
+      this.state = next;
+      this.cb.onState?.(next);
+    }
+  }
+
+  /** Zera o chão e o salto em andamento (ex.: atleta saiu do quadro). Mantém o anel. */
+  resetCalibration() {
+    this.calibrated = false;
+    this.stableFrames = 0;
+    this.groundFootY = null;
+    this.groundHipY = null;
+    this.standingLegExt = null;
+    this.prevFootY = null;
+    this.prevHipY = null;
+    this.crop = null;
+    this.inAir = false;
+    this.pendingTakeoffFrames = 0;
+    this.pending = null;
+  }
+
+  /** Libera os buffers de imagem do anel. */
+  dispose() {
+    for (const f of this.ring) {
+      if (f.canvas) {
+        f.canvas.width = 0;
+        f.canvas.height = 0;
+      }
+    }
+    for (const c of this.pool) {
+      c.width = 0;
+      c.height = 0;
+    }
+    this.ring = [];
+    this.pool = [];
+  }
+
+  private pushFrame(t: number, lift: number, video: HTMLVideoElement | null) {
+    let canvas: HTMLCanvasElement | null = null;
+    if (this.crop && video) {
+      canvas = this.pool.pop() || makeCanvas();
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        try {
+          ctx.drawImage(video, this.crop.sx, this.crop.sy, this.crop.sw, this.crop.sh, 0, 0, CROP_W, CROP_H);
+        } catch {
+          // quadro indisponível: mantém o canvas anterior
+        }
+      }
+    }
+    this.ring.push({ t, lift, canvas });
+    this.seq++;
+    while (this.ring.length > RING_CAPACITY) {
+      const old = this.ring.shift();
+      if (old && old.canvas) this.pool.push(old.canvas);
+    }
+  }
+
+  /** Quadro do anel pelo número de sequência (ou null se já saiu do anel). */
+  private atSeq(s: number): RingFrame | null {
+    const firstSeq = this.seq - this.ring.length;
+    const i = s - firstSeq;
+    return i >= 0 && i < this.ring.length ? this.ring[i] : null;
+  }
+
+  private computeCrop(video: HTMLVideoElement, legExt: number) {
+    const vw = video.videoWidth || 1;
+    const vh = video.videoHeight || 1;
+    const gy = this.groundFootY ?? 0.9;
+    const sh = Math.max(40, Math.min(vh, 0.8 * legExt * vh));
+    const sw = Math.max(40, Math.min(vw, sh * (CROP_W / CROP_H)));
+    const sx = Math.max(0, Math.min(vw - sw, this.footX * vw - sw / 2));
+    const sy = Math.max(0, Math.min(vh - sh, (gy - 0.6 * legExt) * vh));
+    this.crop = { sx, sy, sw, sh };
+  }
+
+  /**
+   * Processa um quadro: `lm` = 33 pontos do MediaPipe Pose (ou null), `t` = horário do quadro em ms.
+   * Retorna a linha do chão e os pés (coordenadas normalizadas) para o desenho sobre a câmera.
+   */
+  process(
+    lm: any[] | null,
+    t: number,
+    video: HTMLVideoElement | null
+  ): { groundY: number | null; feet: { x: number; y: number }[]; inAir: boolean } {
+    const vis = (p: any) => (p && typeof p.visibility === 'number' ? p.visibility : 0);
+    const inFrame = (p: any) => Boolean(p && p.x >= 0.02 && p.x <= 0.98 && p.y >= 0.02 && p.y <= 0.99);
+
+    const lHip = lm?.[23];
+    const rHip = lm?.[24];
+    const lKnee = lm?.[25];
+    const rKnee = lm?.[26];
+    const lAnkle = lm?.[27];
+    const rAnkle = lm?.[28];
+    const lHeel = lm?.[29];
+    const rHeel = lm?.[30];
+    const lToe = lm?.[31];
+    const rToe = lm?.[32];
+
+    const hipsOk = vis(lHip) >= 0.5 && vis(rHip) >= 0.5 && inFrame(lHip) && inFrame(rHip);
+    const kneesOk = vis(lKnee) >= 0.45 && vis(rKnee) >= 0.45;
+    const feetOk =
+      Math.max(vis(lAnkle), vis(lHeel), vis(lToe)) >= 0.45 &&
+      Math.max(vis(rAnkle), vis(rHeel), vis(rToe)) >= 0.45 &&
+      inFrame(lAnkle) &&
+      inFrame(rAnkle);
+    const hipY = hipsOk ? (lHip.y + rHip.y) / 2 : 0;
+    const ankleY = feetOk ? (lAnkle.y + rAnkle.y) / 2 : 0;
+    const legExt = ankleY - hipY;
+    const fullBody = Boolean(lm) && hipsOk && kneesOk && feetOk && legExt >= 0.14;
+
+    if (!fullBody) {
+      // Tolera falhas curtas da IA (~0,15 s) e o atleta saindo parcialmente do quadro no ar;
+      // só exige nova calibração do chão quando o corpo some de verdade.
+      this.noBodyFrames++;
+      this.pushFrame(t, this.inAir ? 1 : 0, video);
+      if (this.pending) {
+        this.pending.framesLeft--;
+        if (this.pending.framesLeft <= 0) this.finalizeJump();
+      }
+      if (!this.inAir && this.noBodyFrames >= 9) {
+        if (this.pending) this.finalizeJump();
+        this.resetCalibration();
+        this.setState('no_body');
+      }
+      return { groundY: this.calibrated ? this.groundFootY : null, feet: [], inAir: this.inAir };
+    }
+    this.noBodyFrames = 0;
+
+    const leftFootY = Math.max(lAnkle.y, lHeel?.y ?? lAnkle.y, lToe?.y ?? lAnkle.y);
+    const rightFootY = Math.max(rAnkle.y, rHeel?.y ?? rAnkle.y, rToe?.y ?? rAnkle.y);
+    const lowestFootY = Math.max(leftFootY, rightFootY);
+    const avgFootY = (leftFootY + rightFootY) / 2;
+    const feet = [
+      { x: lAnkle.x, y: leftFootY },
+      { x: rAnkle.x, y: rightFootY },
+    ];
+
+    // ── Calibração do chão: ~0,3 s parado de pé ──
+    if (!this.calibrated) {
+      const feetLevel = Math.abs(leftFootY - rightFootY) < 0.09 * legExt;
+      const smallFoot = this.prevFootY === null || Math.abs(avgFootY - this.prevFootY) < 0.022 * legExt;
+      const smallHip = this.prevHipY === null || Math.abs(hipY - this.prevHipY) < 0.022 * legExt;
+      if (feetLevel && smallFoot && smallHip) {
+        this.stableFrames++;
+        this.groundFootY = this.groundFootY === null ? lowestFootY : this.groundFootY * 0.8 + lowestFootY * 0.2;
+        this.groundHipY = this.groundHipY === null ? hipY : this.groundHipY * 0.8 + hipY * 0.2;
+        this.standingLegExt = this.standingLegExt === null ? legExt : this.standingLegExt * 0.8 + legExt * 0.2;
+        this.footX = (lAnkle.x + rAnkle.x) / 2;
+        if (this.stableFrames >= 18) {
+          this.calibrated = true;
+          this.cooldownUntil = t + 250;
+          if (video) this.computeCrop(video, this.standingLegExt);
+          this.setState('armed');
+        } else {
+          this.setState('calibrating');
+        }
+      } else {
+        this.stableFrames = Math.max(0, this.stableFrames - 2);
+        this.groundFootY = lowestFootY;
+        this.groundHipY = hipY;
+        this.standingLegExt = legExt;
+        this.setState('calibrating');
+      }
+      this.prevFootY = avgFootY;
+      this.prevHipY = hipY;
+      this.pushFrame(t, 0, video);
+      return { groundY: this.groundFootY, feet, inAir: false };
+    }
+
+    const baseFoot = this.groundFootY ?? lowestFootY;
+    const baseHip = this.groundHipY ?? hipY;
+    const baseLeg = Math.max(0.14, this.standingLegExt ?? legExt);
+    const lift = Math.min(baseFoot - leftFootY, baseFoot - rightFootY) / baseLeg;
+    const lowestLift = (baseFoot - lowestFootY) / baseLeg;
+    const hipLift = (baseHip - hipY) / baseLeg;
+
+    this.pushFrame(t, lift, video);
+    const thisSeq = this.seq - 1;
+
+    // Fecha a janela de um salto que acabou de pousar
+    if (this.pending) {
+      this.pending.framesLeft--;
+      if (this.pending.framesLeft <= 0) this.finalizeJump();
+    }
+
+    if (!this.inAir) {
+      const standingStill =
+        Math.abs(lowestFootY - baseFoot) < 0.03 * baseLeg &&
+        Math.abs(hipY - baseHip) < 0.04 * baseLeg &&
+        legExt >= 0.85 * baseLeg;
+      if (standingStill && t >= this.cooldownUntil && !this.pending) {
+        this.groundFootY = baseFoot * 0.94 + lowestFootY * 0.06;
+        this.groundHipY = baseHip * 0.94 + hipY * 0.06;
+        this.standingLegExt = baseLeg * 0.94 + legExt * 0.06;
+      }
+
+      const takeoffCandidate =
+        t >= this.cooldownUntil && lift > 0.065 && hipLift > 0.055 && legExt >= 0.76 * baseLeg;
+      if (takeoffCandidate) {
+        if (this.pendingTakeoffFrames === 0) this.takeoffSeq = thisSeq;
+        this.pendingTakeoffFrames++;
+        if (this.pendingTakeoffFrames >= 2) {
+          this.inAir = true;
+          this.peakFootLift = lift;
+          this.peakHipLift = hipLift;
+          this.pendingTakeoffFrames = 0;
+          this.setState('air');
+        }
+      } else {
+        this.pendingTakeoffFrames = 0;
+        this.setState('armed');
+      }
+    } else {
+      if (lift > this.peakFootLift) this.peakFootLift = lift;
+      if (hipLift > this.peakHipLift) this.peakHipLift = hipLift;
+      const takeoffFrame = this.atSeq(this.takeoffSeq);
+      const flightSec = takeoffFrame ? (t - takeoffFrame.t) / 1000 : 0;
+      const touched = lowestLift <= 0.042;
+      if ((touched && flightSec >= 0.18) || flightSec > 1.15 || !takeoffFrame) {
+        this.inAir = false;
+        this.cooldownUntil = t + 1000;
+        this.setState('armed');
+        const valid =
+          touched && flightSec >= 0.2 && flightSec <= 1.05 && this.peakFootLift >= 0.085 && this.peakHipLift >= 0.075;
+        if (valid) {
+          this.pending = { landingSeq: thisSeq, takeoffSeq: this.takeoffSeq, framesLeft: POST_FRAMES };
+        }
+      }
+    }
+
+    this.prevFootY = avgFootY;
+    this.prevHipY = hipY;
+    return { groundY: this.groundFootY, feet, inAir: this.inAir };
+  }
+
+  /** Monta o salto com tempos interpolados e copia os quadros da janela para conferência. */
+  private finalizeJump() {
+    const p = this.pending;
+    this.pending = null;
+    if (!p) return;
+    const firstSeq = this.seq - this.ring.length;
+    const startSeq = Math.max(firstSeq, p.takeoffSeq - PRE_FRAMES - 4);
+    const endSeq = this.seq - 1;
+    const win: RingFrame[] = [];
+    for (let s = startSeq; s <= endSeq; s++) {
+      const f = this.atSeq(s);
+      if (f) win.push(f);
+    }
+    if (win.length < 6) return;
+    const thr = AIR_LIFT_THRESHOLD;
+
+    // 1º quadro no ar: volta a partir do 1º candidato enquanto o pé ainda está acima do limiar
+    let a = p.takeoffSeq - startSeq;
+    while (a > 0 && win[a - 1].lift > thr) a--;
+    if (a <= 0) return;
+
+    // 1º quadro de volta ao chão: a partir do pouso detectado, avança até o pé cair abaixo do limiar
+    let g = p.landingSeq - startSeq;
+    while (g > a + 1 && win[g - 1].lift <= thr) g--;
+    while (g < win.length - 1 && win[g].lift > thr) g++;
+    if (g <= a) return;
+
+    const cross = (f0: RingFrame, f1: RingFrame) => {
+      const d = f1.lift - f0.lift;
+      const frac = Math.abs(d) > 1e-6 ? Math.max(0, Math.min(1, (thr - f0.lift) / d)) : 0.5;
+      return f0.t + frac * (f1.t - f0.t);
+    };
+    const rawTakeoffMs = cross(win[a - 1], win[a]);
+    const rawLandingMs = cross(win[g - 1], win[g]);
+    const flight = (rawLandingMs - rawTakeoffMs) / 1000;
+    if (!(flight >= 0.18 && flight <= 1.05)) return;
+
+    // Janela de conferência: PRE_FRAMES antes da decolagem até POST_FRAMES depois do pouso
+    const from = Math.max(0, a - PRE_FRAMES);
+    const to = Math.min(win.length - 1, g + POST_FRAMES);
+    const frames: LiveJumpFrame[] = [];
+    for (let i = from; i <= to; i++) {
+      const src = win[i];
+      const copy = makeCanvas();
+      const ctx = copy.getContext('2d');
+      if (ctx && src.canvas) {
+        try {
+          ctx.drawImage(src.canvas, 0, 0);
+        } catch {}
+      }
+      frames.push({ t: src.t, lift: src.lift, canvas: copy });
+    }
+
+    this.cb.onJump?.({
+      id: this.nextId++,
+      rawTakeoffMs,
+      rawLandingMs,
+      frames,
+      takeoffIdx: a - from,
+      landingIdx: g - from,
+    });
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Calibragem do atleta (guardada no aparelho): atraso médio da câmera na decolagem e no pouso
+// ─────────────────────────────────────────────────────────────────────────────
+export interface LiveCalibration {
+  takeoffMs: number;
+  landingMs: number;
+  takeoffN: number;
+  landingN: number;
+}
+
+const CALIB_KEY = 'vc_live_calibration_v1';
+const MAX_SAMPLES = 20;
+
+export function loadLiveCalibration(): LiveCalibration {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CALIB_KEY) : null;
+    if (raw) {
+      const c = JSON.parse(raw);
+      const num = (v: any) => (typeof v === 'number' && isFinite(v) ? v : 0);
+      // Limite de segurança: um ajuste de calibragem nunca passa de ±50 ms
+      const clamp = (v: number) => Math.max(-50, Math.min(50, v));
+      return {
+        takeoffMs: clamp(num(c.takeoffMs)),
+        landingMs: clamp(num(c.landingMs)),
+        takeoffN: Math.max(0, Math.round(num(c.takeoffN))),
+        landingN: Math.max(0, Math.round(num(c.landingN))),
+      };
+    }
+  } catch {}
+  return { takeoffMs: 0, landingMs: 0, takeoffN: 0, landingN: 0 };
+}
+
+/** Junta novas amostras (diferença ajuste do atleta − detecção automática, em ms) à calibragem. */
+export function addLiveCalibrationSamples(
+  base: LiveCalibration,
+  takeoffSamples: number[],
+  landingSamples: number[]
+): LiveCalibration {
+  const merge = (mean: number, n: number, samples: number[]) => {
+    let m = mean;
+    let k = Math.min(n, MAX_SAMPLES);
+    for (const s of samples) {
+      if (!isFinite(s) || Math.abs(s) > 60) continue; // ajuste absurdo: ignora
+      k = Math.min(k + 1, MAX_SAMPLES);
+      m = m + (s - m) / k;
+    }
+    return { mean: Math.max(-50, Math.min(50, m)), n: k };
+  };
+  const tk = merge(base.takeoffMs, base.takeoffN, takeoffSamples);
+  const ld = merge(base.landingMs, base.landingN, landingSamples);
+  const next = { takeoffMs: tk.mean, landingMs: ld.mean, takeoffN: tk.n, landingN: ld.n };
+  try {
+    localStorage.setItem(CALIB_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
