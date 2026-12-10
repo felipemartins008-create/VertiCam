@@ -239,7 +239,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       result.diagnostics &&
       Platform.OS === 'web' &&
       typeof window !== 'undefined' &&
-      /[?&]lab=1/.test(window.location.search || '')
+      /[?&](lab|diag)=1/.test(window.location.search || '')
     ) {
       const d = result.diagnostics;
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
