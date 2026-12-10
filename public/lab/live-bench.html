@@ -38,13 +38,16 @@ for (const spec of VIDEOS) {
   await new Promise((r) => { video.onloadeddata = r; video.onerror = r; });
   const total = Math.round((to ? Math.min(+to, video.duration) : video.duration) * FPS);
   const startK = from ? Math.round(+from * FPS) : 0;
+  // Horário REAL de cada quadro (o 240 fps do iPhone não é exato); sem arquivo, assume ritmo fixo
+  let times = null;
+  try { const r = await fetch(`./${name}.times.json`); if (r.ok) times = await r.json(); } catch {}
   const jumps = [];
   const engine = new LiveJumpEngine({ onJump: (j) => jumps.push(j) });
   const t0 = performance.now();
   const videoOffset = tsBase + 1000;
   for (let k = startK; k < total; k++) {
     await new Promise((r) => { const f = () => { video.removeEventListener('seeked', f); r(); }; video.addEventListener('seeked', f); video.currentTime = (k + 0.5) / FPS; });
-    const t = (k * 1000) / FPS;
+    const t = times && times[k] != null ? times[k] * 1000 : (k * 1000) / FPS;
     let pose = null;
     const ts = Math.max(tsBase + 1, videoOffset + Math.round(t) + 1); tsBase = ts;
     try { pose = lm.detectForVideo(video, ts)?.landmarks?.[0] ?? null; } catch {}
