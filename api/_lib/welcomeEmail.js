@@ -1,5 +1,5 @@
 // Envio automático de e-mail de boas-vindas pós-compra via Resend (sem dependências externas).
-// Requer apenas RESEND_API_KEY na Vercel (e opcionalmente RESEND_FROM_EMAIL, ex.: "VertiCam <support@verticam.app>").
+// Requer apenas RESEND_API_KEY na Vercel (e opcionalmente RESEND_FROM_EMAIL, ex.: "VertiCam <appverticam@gmail.com>").
 const https = require('https');
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
@@ -16,7 +16,7 @@ const COPY = {
     tipTitle: 'Dica rápida no celular:',
     tipBody: 'Depois de abrir o app no Safari (iPhone) ou Chrome (Android), toque em "Adicionar à Tela de Início" para usar o VertiCam como um aplicativo nativo.',
     fallbackLink: 'Se o botão não abrir, copie e cole este link no navegador:',
-    footer: 'Qualquer dúvida, basta responder a este e-mail ou escrever para support@verticam.app.',
+    footer: 'Qualquer dúvida, basta responder a este e-mail ou escrever para appverticam@gmail.com.',
   },
   it: {
     subject: 'Benvenuto in VertiCam Pro — Accedi subito all’app',
@@ -27,7 +27,7 @@ const COPY = {
     tipTitle: 'Consiglio rapido da smartphone:',
     tipBody: 'Una volta aperta l’app su Safari (iPhone) o Chrome (Android), seleziona "Aggiungi alla schermata Home" per usare VertiCam come un’app nativa.',
     fallbackLink: 'Se il pulsante non si apre, copia e incolla questo link nel browser:',
-    footer: 'Per qualsiasi domanda, rispondi a questa email o scrivi a support@verticam.app.',
+    footer: 'Per qualsiasi domanda, rispondi a questa email o scrivi a appverticam@gmail.com.',
   },
   en: {
     subject: 'Welcome to VertiCam Pro — Access your app now',
@@ -38,7 +38,7 @@ const COPY = {
     tipTitle: 'Quick mobile tip:',
     tipBody: 'Once opened in Safari (iPhone) or Chrome (Android), tap "Add to Home Screen" to use VertiCam just like a native app.',
     fallbackLink: 'If the button doesn’t open, copy and paste this link into your browser:',
-    footer: 'Need help? Just reply to this email or contact support@verticam.app.',
+    footer: 'Need help? Just reply to this email or contact appverticam@gmail.com.',
   },
 };
 
@@ -123,7 +123,7 @@ function sendWelcomeEmail({ to, sessionId, locale, currency }) {
   const payload = JSON.stringify({
     from: RESEND_FROM,
     to: [String(to).trim()],
-    reply_to: 'support@verticam.app',
+    reply_to: 'appverticam@gmail.com',
     subject: c.subject,
     html: buildHtml(c, accessUrl),
   });

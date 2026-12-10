@@ -163,16 +163,16 @@ const pt: LandingCopy = {
     problems: ['Ficha igual para todo mundo', 'Carga escolhida no chute', 'Salto que ninguém mede'],
   },
   science: {
-    heroPill: 'Método com base em ciência do esporte',
+    heroPill: 'Baseado em 380 estudos científicos',
     kicker: 'CIÊNCIA AUDITÁVEL · PUBMED',
-    title: '380 estudos científicos por trás do método.',
-    text: 'O que o VertiCam usa — carga ótima de potência, corte por perda de velocidade e medição do salto pelo tempo de voo — vem da ciência do esporte. Reunimos 380 estudos revisados por pares sobre esses temas, com PMID e DOI, pra você conferir. Lendo 1 por semana, você levaria mais de 7 anos. O VertiCam aplica esses princípios direto pela câmera do seu celular.',
+    title: '380 estudos científicos transformados em 1 algoritmo.',
+    text: 'O algoritmo do VertiCam foi construído sobre 380 estudos científicos de biomecânica e potência de salto. Se você estudasse 1 por semana, levaria mais de 7 anos — e ainda precisaria de um laboratório de R$ 40 mil pra aplicar. Nós colocamos os 380 dentro da câmera do seu celular.',
     statNumber: '380',
     statCaption: 'estudos revisados por pares catalogados com PMID e DOI',
     stats: [
       { value: '380', label: 'estudos revisados por pares no PubMed', accent: 'red' },
       { value: '+7 anos', label: 'se você estudasse 1 artigo por semana' },
-      { value: '1 câmera', label: 'é tudo que você precisa — sem plataforma de salto', accent: 'cyan' },
+      { value: 'R$ 40 mil', label: 'de laboratório dentro da sua câmera', accent: 'cyan' },
     ],
     cta: 'Explorar os 380 estudos no PubMed',
     pillars: [
@@ -304,16 +304,16 @@ const it: LandingCopy = {
     problems: ['Scheda uguale per tutti', 'Carico scelto a occhio', 'Nessuno misura i tuoi salti'],
   },
   science: {
-    heroPill: 'Metodo basato sulla scienza dello sport',
+    heroPill: 'Basato su 380 studi scientifici',
     kicker: 'SCIENZA VERIFICABILE · PUBMED',
-    title: '380 studi scientifici dietro il metodo.',
-    text: 'Quello che usa VertiCam — carico ottimale di potenza, stop per perdita di velocità e misura del salto dal tempo di volo — viene dalla scienza dello sport. Abbiamo raccolto 380 studi peer-reviewed su questi temi, con PMID e DOI, da verificare quando vuoi. Leggendone 1 a settimana ti servirebbero più di 7 anni. VertiCam applica questi principi direttamente con la fotocamera del tuo telefono.',
+    title: '380 studi scientifici trasformati in 1 algoritmo.',
+    text: 'L’algoritmo di VertiCam nasce da 380 studi scientifici di biomeccanica e potenza di salto. Studiandone 1 a settimana ti servirebbero più di 7 anni — e un laboratorio da 10.000 € per applicarli. Noi abbiamo messo tutti i 380 dentro la fotocamera del tuo telefono.',
     statNumber: '380',
     statCaption: 'studi peer-reviewed catalogati con PMID e DOI',
     stats: [
       { value: '380', label: 'studi peer-reviewed su PubMed', accent: 'red' },
       { value: '+7 anni', label: 'studiandone 1 a settimana' },
-      { value: '1 fotocamera', label: 'è tutto ciò che serve — senza pedana di salto', accent: 'cyan' },
+      { value: '10.000 €', label: 'di laboratorio dentro la tua fotocamera', accent: 'cyan' },
     ],
     cta: 'Esplora i 380 studi su PubMed',
     pillars: [
@@ -445,16 +445,16 @@ const en: LandingCopy = {
     problems: ['The same program for everyone', 'Guessing the load', 'Never measuring your jumps'],
   },
   science: {
-    heroPill: 'A method grounded in sports science',
+    heroPill: 'Built on 380 peer-reviewed studies',
     kicker: 'VERIFIABLE SCIENCE · PUBMED',
-    title: '380 peer-reviewed studies behind the method.',
-    text: 'What VertiCam uses — optimum power load, velocity-loss cutoffs and jump height from flight time — comes from sports science. We gathered 380 peer-reviewed studies on these topics, with PMID and DOI, so you can check them yourself. Reading 1 per week would take you over 7 years. VertiCam applies these principles straight from your phone’s camera.',
+    title: '380 peer-reviewed studies distilled into 1 algorithm.',
+    text: 'VertiCam’s algorithm is built on 380 peer-reviewed studies in biomechanics and jump power. Studying 1 per week would take you over 7 years — plus a $10,000 lab to apply them. We put all 380 inside your phone’s camera.',
     statNumber: '380',
     statCaption: 'peer-reviewed studies indexed with PMID & DOI',
     stats: [
       { value: '380', label: 'peer-reviewed studies on PubMed', accent: 'red' },
       { value: '7+ yrs', label: 'if you studied 1 paper per week' },
-      { value: '1 camera', label: 'is all you need — no jump mat required', accent: 'cyan' },
+      { value: '$10,000', label: 'biomechanics lab inside your camera', accent: 'cyan' },
     ],
     cta: 'Explore all 380 studies on PubMed',
     pillars: [

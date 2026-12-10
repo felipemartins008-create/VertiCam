@@ -30,7 +30,7 @@ export interface LegalDictionary {
   }>;
 }
 
-export const SUPPORT_EMAIL = 'support@verticam.app';
+export const SUPPORT_EMAIL = 'appverticam@gmail.com';
 
 export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
   pt: {
@@ -73,7 +73,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '5. Seus Direitos (Acesso, Exclusão e Portabilidade)',
-            body: 'Você tem o direito de solicitar acesso, correção, portabilidade ou exclusão definitiva da sua conta e de todos os seus dados pessoais a qualquer momento, bem como revogar o consentimento, enviando um e-mail para support@verticam.app.',
+            body: 'Você tem o direito de solicitar acesso, correção, portabilidade ou exclusão definitiva da sua conta e de todos os seus dados pessoais a qualquer momento, bem como revogar o consentimento, enviando um e-mail para appverticam@gmail.com.',
           },
         ],
       },
@@ -115,7 +115,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '3. Como Solicitar Cancelamento ou Reembolso',
-            body: 'Basta enviar um e-mail para support@verticam.app informando o e-mail utilizado na compra. Nossa equipe responde em até 24 horas úteis.',
+            body: 'Basta enviar um e-mail para appverticam@gmail.com informando o e-mail utilizado na compra. Nossa equipe responde em até 24 horas úteis.',
           },
         ],
       },
@@ -162,7 +162,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '5. Diritti dell’Interessato (Artt. 15–22 GDPR)',
-            body: 'Hai il diritto di accedere ai tuoi dati, chiederne la rettifica, la portabilità, la limitazione o la cancellazione definitiva (“diritto all’oblio”), nonché revocare il consenso in qualsiasi momento scrivendo a support@verticam.app.',
+            body: 'Hai il diritto di accedere ai tuoi dati, chiederne la rettifica, la portabilità, la limitazione o la cancellazione definitiva (“diritto all’oblio”), nonché revocare il consenso in qualsiasi momento scrivendo a appverticam@gmail.com.',
           },
         ],
       },
@@ -204,7 +204,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '3. Come Richiedere Assistenza o Cancellazione',
-            body: 'Scrivi a support@verticam.app indicando l’indirizzo e-mail utilizzato in fase di acquisto. Il nostro supporto risponde entro 24 ore lavorative.',
+            body: 'Scrivi a appverticam@gmail.com indicando l’indirizzo e-mail utilizzato in fase di acquisto. Il nostro supporto risponde entro 24 ore lavorative.',
           },
         ],
       },
@@ -251,7 +251,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '5. Your Data Rights',
-            body: 'You may request access, correction, data portability, or permanent deletion of your account and personal data at any time by emailing support@verticam.app.',
+            body: 'You may request access, correction, data portability, or permanent deletion of your account and personal data at any time by emailing appverticam@gmail.com.',
           },
         ],
       },
@@ -293,7 +293,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '3. How to Request Cancellation or Refund',
-            body: 'Email support@verticam.app with the email address used at checkout. Our team responds within 24 business hours.',
+            body: 'Email appverticam@gmail.com with the email address used at checkout. Our team responds within 24 business hours.',
           },
         ],
       },
@@ -340,7 +340,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '5. Tus Derechos',
-            body: 'Puedes solicitar acceso, rectificación, portabilidad o eliminación total de tus datos en cualquier momento escribiendo a support@verticam.app.',
+            body: 'Puedes solicitar acceso, rectificación, portabilidad o eliminación total de tus datos en cualquier momento escribiendo a appverticam@gmail.com.',
           },
         ],
       },
@@ -373,7 +373,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Derecho de Desistimiento (14 días UE)',
-            body: 'Respetamos el derecho legal de desistimiento de 14 días en la UE y atendemos solicitudes rápidamente en support@verticam.app.',
+            body: 'Respetamos el derecho legal de desistimiento de 14 días en la UE y atendemos solicitudes rápidamente en appverticam@gmail.com.',
           },
         ],
       },
@@ -416,7 +416,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '4. Vos Droits RGPD',
-            body: 'Vous pouvez demander l’accès, la rectification, la portabilité ou la suppression de vos données à tout moment via support@verticam.app.',
+            body: 'Vous pouvez demander l’accès, la rectification, la portabilité ou la suppression de vos données à tout moment via appverticam@gmail.com.',
           },
         ],
       },
@@ -440,7 +440,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Résiliation à Tout Moment & Droit de Rétractation (14 jours UE)',
-            body: 'Vous pouvez annuler le renouvellement automatique à tout moment sans frais. Conformément au droit européen, nous respectons le délai légal de rétractation de 14 jours. Contact : support@verticam.app.',
+            body: 'Vous pouvez annuler le renouvellement automatique à tout moment sans frais. Conformément au droit européen, nous respectons le délai légal de rétractation de 14 jours. Contact : appverticam@gmail.com.',
           },
         ],
       },
@@ -483,7 +483,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '4. Ihre DSGVO-Rechte',
-            body: 'Sie haben jederzeit das Recht auf Auskunft, Berichtigung, Datenübertragbarkeit und Löschung Ihrer Daten über support@verticam.app.',
+            body: 'Sie haben jederzeit das Recht auf Auskunft, Berichtigung, Datenübertragbarkeit und Löschung Ihrer Daten über appverticam@gmail.com.',
           },
         ],
       },
@@ -507,7 +507,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Jederzeit kündbar & 14 Tage EU-Widerrufsrecht',
-            body: 'Sie können die automatische Verlängerung jederzeit vor dem nächsten Abrechnungszeitraum kündigen. Es gilt das gesetzliche 14-tägige EU-Widerrufsrecht. Kontakt: support@verticam.app.',
+            body: 'Sie können die automatische Verlängerung jederzeit vor dem nächsten Abrechnungszeitraum kündigen. Es gilt das gesetzliche 14-tägige EU-Widerrufsrecht. Kontakt: appverticam@gmail.com.',
           },
         ],
       },
@@ -541,7 +541,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Płatności Stripe i Twoje Prawa',
-            body: 'Płatności obsługuje Stripe (PCI-DSS Poziom 1). Możesz w każdej chwili zażądać dostępu lub usunięcia danych pod adresem support@verticam.app.',
+            body: 'Płatności obsługuje Stripe (PCI-DSS Poziom 1). Możesz w każdej chwili zażądać dostępu lub usunięcia danych pod adresem appverticam@gmail.com.',
           },
         ],
       },
@@ -561,7 +561,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Anulowanie w Dowolnym Momencie (14 dni UE)',
-            body: 'Możesz anulować subskrypcję w dowolnym momencie przed kolejnym okresem rozliczeniowym. Szanujemy 14-dniowe prawo odstąpienia UE. Kontakt: support@verticam.app.',
+            body: 'Możesz anulować subskrypcję w dowolnym momencie przed kolejnym okresem rozliczeniowym. Szanujemy 14-dniowe prawo odstąpienia UE. Kontakt: appverticam@gmail.com.',
           },
         ],
       },
@@ -595,7 +595,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Güvenli Ödemeler (Stripe) ve Haklarınız',
-            body: 'Ödemeler Stripe (PCI-DSS Seviye 1) üzerinden şifreli olarak işlenir. Verilerinizin silinmesini istediğiniz zaman support@verticam.app adresinden talep edebilirsiniz.',
+            body: 'Ödemeler Stripe (PCI-DSS Seviye 1) üzerinden şifreli olarak işlenir. Verilerinizin silinmesini istediğiniz zaman appverticam@gmail.com adresinden talep edebilirsiniz.',
           },
         ],
       },
@@ -615,7 +615,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. İstediğiniz Zaman İptal Edin',
-            body: 'Bir sonraki fatura tarihinden önce istediğiniz zaman cezasız iptal edebilirsiniz. Destek ve iade talepleri için: support@verticam.app.',
+            body: 'Bir sonraki fatura tarihinden önce istediğiniz zaman cezasız iptal edebilirsiniz. Destek ve iade talepleri için: appverticam@gmail.com.',
           },
         ],
       },
@@ -649,7 +649,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Безопасные платежи (Stripe) и ваши права',
-            body: 'Оплата обрабатывается через Stripe (PCI-DSS Level 1). Вы можете запросить доступ или удаление своих данных в любое время по адресу support@verticam.app.',
+            body: 'Оплата обрабатывается через Stripe (PCI-DSS Level 1). Вы можете запросить доступ или удаление своих данных в любое время по адресу appverticam@gmail.com.',
           },
         ],
       },
@@ -669,7 +669,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. Отмена в любой момент',
-            body: 'Вы можете отменить автопродление в любое время до следующей даты списания. По вопросам отмены и возврата пишите на support@verticam.app.',
+            body: 'Вы можете отменить автопродление в любое время до следующей даты списания. По вопросам отмены и возврата пишите на appverticam@gmail.com.',
           },
         ],
       },
@@ -703,7 +703,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. 安全な決済（Stripe）とお客様の権利',
-            body: '決済はStripe（PCI-DSS準拠）で暗号化処理されます。データの開示・削除はいつでも support@verticam.app までご依頼いただけます。',
+            body: '決済はStripe（PCI-DSS準拠）で暗号化処理されます。データの開示・削除はいつでも appverticam@gmail.com までご依頼いただけます。',
           },
         ],
       },
@@ -723,7 +723,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. いつでも解約可能',
-            body: '次回請求日前であればいつでも違約金なしで自動更新を停止できます。お問い合わせは support@verticam.app までご連絡ください。',
+            body: '次回請求日前であればいつでも違約金なしで自動更新を停止できます。お問い合わせは appverticam@gmail.com までご連絡ください。',
           },
         ],
       },
@@ -757,7 +757,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. 안전한 결제(Stripe) 및 이용자 권리',
-            body: '모든 결제는 Stripe(PCI-DSS 레벨 1)를 통해 암호화 처리됩니다. 언제든지 support@verticam.app 으로 데이터 열람 또는 삭제를 요청할 수 있습니다.',
+            body: '모든 결제는 Stripe(PCI-DSS 레벨 1)를 통해 암호화 처리됩니다. 언제든지 appverticam@gmail.com 으로 데이터 열람 또는 삭제를 요청할 수 있습니다.',
           },
         ],
       },
@@ -777,7 +777,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
         sections: [
           {
             title: '1. 언제든지 취소 가능',
-            body: '다음 결제일 전 언제든지 위약금 없이 자동 갱신을 취소할 수 있습니다. 문의: support@verticam.app.',
+            body: '다음 결제일 전 언제든지 위약금 없이 자동 갱신을 취소할 수 있습니다. 문의: appverticam@gmail.com.',
           },
         ],
       },
