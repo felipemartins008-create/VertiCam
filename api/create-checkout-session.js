@@ -63,7 +63,8 @@ module.exports = async (req, res) => {
       authUser = null;
     }
     const email = (authUser && authUser.email) || body.email || undefined;
-    const uiMode = body.uiMode === 'hosted' ? 'hosted' : 'embedded_page';
+    // API Stripe atual: 'hosted' virou 'hosted_page' (o app ainda manda 'hosted' no checkout reserva)
+    const uiMode = body.uiMode === 'hosted' || body.uiMode === 'hosted_page' ? 'hosted_page' : 'embedded_page';
     const langCode = String(body.language || 'en').toLowerCase().split('-')[0];
     const ipCountry = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
     let currency = resolveCurrencyByCountry(ipCountry, langCode);
