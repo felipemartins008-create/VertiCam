@@ -116,6 +116,14 @@ module.exports = async (req, res) => {
         ads_consent: body.adsConsent === true ? '1' : '0',
       },
       subscription_data: { metadata: { plan_id: planId } },
+      // Visual do checkout com a marca (botão vermelho, ícone e fonte do app)
+      branding_settings: {
+        button_color: '#E61E2A',
+        border_style: 'rounded',
+        font_family: 'inter',
+        display_name: 'VertiCam',
+        icon: { type: 'url', url: 'https://verticam.vercel.app/icon-512.png' },
+      },
     };
 
     // Origem do visitante (UTMs/links curtos): fica na compra e na assinatura, para o painel
@@ -156,6 +164,12 @@ module.exports = async (req, res) => {
     if (created.status === 400 && badParam.startsWith('saved_payment_method_options')) {
       // Conta/versão da API sem esse recurso: segue sem listar cartões salvos
       delete form.saved_payment_method_options;
+      created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
+    }
+    if (created.status === 400 && /^branding_settings/.test(String((created.data && created.data.error && created.data.error.param) || ''))) {
+      // Visual é opcional: se a Stripe recusar, segue com o visual padrão
+      console.error('[create-checkout-session] branding recusado:', created.data.error.message);
+      delete form.branding_settings;
       created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
     }
     if (created.status >= 400 || !created.data) {

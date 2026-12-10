@@ -1028,7 +1028,7 @@ export const LandingScreen: React.FC = () => {
               <Text style={[styles.body, styles.scienceLead]}>{t.science.text}</Text>
             </View>
 
-            {/* 3 Cards de Contraste (380 · +7 anos · R$ 40 mil) */}
+            {/* 3 Cards de Contraste (380 · +7 anos · só a câmera) */}
             <View style={[styles.scienceBentoRow, !isDesktop && { flexDirection: 'column' }]}>
               {t.science.stats.map((st, idx) => (
                 <View

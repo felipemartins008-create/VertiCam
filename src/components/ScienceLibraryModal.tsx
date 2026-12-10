@@ -67,7 +67,7 @@ const UI_COPY: Record<
     badge: 'BASE CIENTÍFICA AUDITÁVEL · PUBMED',
     title: '380 Estudos Revisados por Pares',
     subtitle:
-      'Cada decisão do algoritmo do VertiCam é fundamentada em literatura científica real. Clique em qualquer artigo para abrir no PubMed.',
+      'Estudos revisados por pares sobre os temas que o VertiCam aplica. Clique em qualquer artigo para abrir no PubMed.',
     all: 'Todos',
     searchPlaceholder: 'Buscar por tema, revista, ano ou PMID…',
     loading: 'Carregando base científica…',
@@ -101,7 +101,7 @@ const UI_COPY: Record<
     badge: 'BASE SCIENTIFICA VERIFICABILE · PUBMED',
     title: '380 Studi Peer-Reviewed',
     subtitle:
-      'Ogni decisione dell’algoritmo VertiCam nasce dalla letteratura scientifica reale. Tocca qualsiasi studio per aprirlo su PubMed.',
+      'Studi peer-reviewed sui temi che VertiCam applica. Tocca qualsiasi studio per aprirlo su PubMed.',
     all: 'Tutti',
     searchPlaceholder: 'Cerca per tema, rivista, anno o PMID…',
     loading: 'Caricamento studi scientifici…',
@@ -135,7 +135,7 @@ const UI_COPY: Record<
     badge: 'VERIFIABLE SCIENCE LIBRARY · PUBMED',
     title: '380 Peer-Reviewed Studies',
     subtitle:
-      'Every decision inside VertiCam’s algorithm is grounded in real sports science literature. Click any paper to verify it directly on PubMed.',
+      'Peer-reviewed studies on the topics VertiCam applies. Click any paper to verify it directly on PubMed.',
     all: 'All',
     searchPlaceholder: 'Search by topic, journal, year, or PMID…',
     loading: 'Loading scientific library…',
