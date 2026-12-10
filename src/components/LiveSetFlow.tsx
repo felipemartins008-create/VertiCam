@@ -208,6 +208,10 @@ const fmtCm = (v: number, lang: string) => {
   return lang === 'en' ? s : s.replace('.', ',');
 };
 
+// Áudio compartilhado entre as séries: o iPhone só libera som depois de um toque,
+// então o 1º "Começar" desbloqueia e as séries seguintes já abrem gravando sozinhas.
+let sharedAudio: AudioContext | null = null;
+
 const RED = '#E61E2A';
 const GREEN = '#10B981';
 const CYAN = '#38BDF8';
@@ -252,7 +256,7 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   const lastTsRef = useRef(0);
   const deltasRef = useRef<number[]>([]);
   const lastFrameTRef = useRef(0);
-  const audioRef = useRef<AudioContext | null>(null);
+  const audioRef = useRef<AudioContext | null>(sharedAudio);
   const soundOnRef = useRef(true);
   soundOnRef.current = soundOn;
   const wakeLockRef = useRef<any>(null);
@@ -484,17 +488,18 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       } catch {}
       landmarkerRef.current = null;
       engineRef.current?.dispose();
-      try {
-        audioRef.current?.close?.();
-      } catch {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const startedRef = useRef(false);
   const handleStart = async () => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     try {
       const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
-      if (AC && !audioRef.current) audioRef.current = new AC();
+      if (AC && !sharedAudio) sharedAudio = new AC();
+      audioRef.current = sharedAudio;
       await audioRef.current?.resume?.();
     } catch {}
     try {
@@ -506,6 +511,16 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
     if (v && typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(onFrame);
     else requestAnimationFrame((ts) => onFrame(ts));
   };
+
+  // Séries seguintes: com o som já liberado, a câmera começa sozinha
+  useEffect(() => {
+    if (phase !== 'camera' || !sharedAudio || sharedAudio.state !== 'running') return;
+    const id = setTimeout(() => {
+      handleStart();
+    }, 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   const goReview = () => {
     stopCamera();

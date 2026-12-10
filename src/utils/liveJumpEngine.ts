@@ -372,8 +372,21 @@ export class LiveJumpEngine {
       const frac = Math.abs(d) > 1e-6 ? Math.max(0, Math.min(1, (thr - f0.lift) / d)) : 0.5;
       return f0.t + frac * (f1.t - f0.t);
     };
-    const rawTakeoffMs = cross(win[a - 1], win[a]);
-    const rawLandingMs = cross(win[g - 1], win[g]);
+    let rawTakeoffMs = cross(win[a - 1], win[a]);
+    let rawLandingMs = cross(win[g - 1], win[g]);
+
+    // Refinamento pela curva do voo: ajusta uma parábola à altura do pé no ar e usa os pontos onde
+    // ela cruza o chão (o limiar de ~2 cm atrasa a decolagem e adianta o pouso em alguns ms).
+    const roots = fitLiftRoots(win.slice(a, g));
+    if (roots) {
+      const frameMs = (win[g].t - win[a - 1].t) / Math.max(1, g - a + 1);
+      const okTk = roots.t0 <= rawTakeoffMs + 0.5 && roots.t0 >= rawTakeoffMs - 2 * frameMs;
+      const okLd = roots.t1 >= rawLandingMs - 0.5 && roots.t1 <= rawLandingMs + 2 * frameMs;
+      if (okTk && okLd) {
+        rawTakeoffMs = roots.t0;
+        rawLandingMs = roots.t1;
+      }
+    }
     const flight = (rawLandingMs - rawTakeoffMs) / 1000;
     if (!(flight >= 0.18 && flight <= 1.05)) return;
 
@@ -402,6 +415,42 @@ export class LiveJumpEngine {
       landingIdx: g - from,
     });
   }
+}
+
+/** Parábola (mínimos quadrados) da altura do pé no ar; devolve os dois cruzamentos com o chão (lift = 0). */
+function fitLiftRoots(air: { t: number; lift: number }[]): { t0: number; t1: number } | null {
+  const pts = air.filter((f) => f.lift > AIR_LIFT_THRESHOLD && f.lift < 0.9);
+  if (pts.length < 5) return null;
+  const tRef = pts[0].t;
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
+  for (const p of pts) {
+    const x = (p.t - tRef) / 1000;
+    const x2 = x * x;
+    s0 += 1; s1 += x; s2 += x2; s3 += x2 * x; s4 += x2 * x2;
+    y0 += p.lift; y1 += x * p.lift; y2 += x2 * p.lift;
+  }
+  // Resolve [s4 s3 s2; s3 s2 s1; s2 s1 s0]·[A B C] = [y2 y1 y0]
+  const det = (m: number[][]) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const M = [
+    [s4, s3, s2],
+    [s3, s2, s1],
+    [s2, s1, s0],
+  ];
+  const D = det(M);
+  if (Math.abs(D) < 1e-12) return null;
+  const rep = (col: number) => M.map((row, i) => row.map((v, j) => (j === col ? [y2, y1, y0][i] : v)));
+  const A = det(rep(0)) / D;
+  const B = det(rep(1)) / D;
+  const C = det(rep(2)) / D;
+  if (!(A < 0)) return null;
+  const disc = B * B - 4 * A * C;
+  if (disc <= 0) return null;
+  const r1 = (-B + Math.sqrt(disc)) / (2 * A);
+  const r2 = (-B - Math.sqrt(disc)) / (2 * A);
+  return { t0: tRef + Math.min(r1, r2) * 1000, t1: tRef + Math.max(r1, r2) * 1000 };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

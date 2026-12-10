@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
+  Platform,
 } from 'react-native';
 import Svg, { Rect, Line, Path } from 'react-native-svg';
 import {
@@ -32,6 +33,24 @@ import { RealJumpCamera } from '../components/RealJumpCamera';
 import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { LiveRep, LiveSetMeta } from '../components/LiveWorkoutCamera';
 import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
+import { LiveSetFlow } from '../components/LiveSetFlow';
+
+/**
+ * Treino ao vivo (câmera do app, sem enviar vídeo). Em validação: ligado fora do site oficial
+ * (endereços de teste) ou com ?live=1 (fica lembrado no aparelho; ?live=0 desliga).
+ */
+function isLiveTrainingEnabled(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  try {
+    const q = window.location.search || '';
+    if (/[?&]live=1/.test(q)) localStorage.setItem('vc_live_training', '1');
+    if (/[?&]live=0/.test(q)) localStorage.removeItem('vc_live_training');
+    if (localStorage.getItem('vc_live_training') === '1') return true;
+  } catch {}
+  const host = window.location.hostname || '';
+  const isProductionHost = host === 'verticam.vercel.app' || host === 'verticam.app' || host.endsWith('.verticam.app');
+  return !isProductionHost && host !== 'localhost' && host !== '127.0.0.1';
+}
 import {
   ExerciseCueList,
   ExerciseMediaHero,
@@ -260,6 +279,8 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
   // Trava: evita criar duas sessões de treino com toque duplo / confirmação repetida
   const isBuildingPlanRef = useRef<boolean>(false);
   const restChimePlayedRef = useRef<boolean>(false);
+  const [liveTrainingEnabled] = useState<boolean>(() => isLiveTrainingEnabled());
+  const [useVideoUpload, setUseVideoUpload] = useState<boolean>(false);
   const [pendingAdjustment, setPendingAdjustment] = useState<OplAdjustmentResult | null>(
     initialDraft?.pendingAdjustment ?? null
   );
@@ -513,6 +534,20 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
     }, 1000);
     return () => clearInterval(timer);
   }, [step, oplRestStartedAt, plan]);
+
+  // Treino ao vivo: quando o descanso acaba, a câmera da próxima série abre sozinha
+  // (só se não houver troca de carga a decidir — essa escolha é sempre do atleta).
+  useEffect(() => {
+    if (!liveTrainingEnabled || useVideoUpload) return;
+    if (step !== 'rest_adjust' || restRemainingSec > 0) return;
+    if (pendingAdjustment && pendingAdjustment.deltaKg !== 0) return;
+    if (restAfterSetRef.current == null) return;
+    const id = setTimeout(() => {
+      handleStartNextOplSet(false);
+    }, 600);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, restRemainingSec, pendingAdjustment, liveTrainingEnabled, useVideoUpload]);
 
   // Cronômetro regressivo de descanso do Bloco Complementar EUR
   useEffect(() => {
@@ -1960,8 +1995,45 @@ export const LoturcoWorkoutScreen: React.FC<LoturcoWorkoutScreenProps> = ({
       {/* ══════════════════════════════════════════════════════════════
           PASSO 3: SÉRIES OPL POR ENVIO DE VÍDEO 240 FPS (PASSO A PASSO APPLE)
       ══════════════════════════════════════════════════════════════ */}
-      {step === 'opl_sets' && plan?.blocks.oplMain && (
+      {step === 'opl_sets' && plan?.blocks.oplMain && liveTrainingEnabled && !useVideoUpload && (
+        <LiveSetFlow
+          key={`live-${currentSet}-${currentLoadKg}`}
+          currentSet={currentSet}
+          totalSets={plan.blocks.oplMain.sets}
+          exerciseName={plan.blocks.oplMain.name}
+          targetReps={plan.blocks.oplMain.reps}
+          prescribedLoadKg={currentLoadKg}
+          restSec={plan.blocks.oplMain.restSec}
+          restStartedAt={oplRestStartedAt}
+          onRestStarted={(ts) => {
+            restChimePlayedRef.current = false;
+            setOplRestStartedAt(ts);
+          }}
+          onSetCompleted={handleOplSetCompleted}
+          onUseVideoUpload={() => setUseVideoUpload(true)}
+          onExit={() => setUseVideoUpload(true)}
+        />
+      )}
+
+      {step === 'opl_sets' && plan?.blocks.oplMain && (!liveTrainingEnabled || useVideoUpload) && (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {liveTrainingEnabled ? (
+            <TouchableOpacity
+              style={[styles.backStepBtn, { marginBottom: 12 }]}
+              onPress={() => setUseVideoUpload(false)}
+              activeOpacity={0.75}
+            >
+              <Text style={[styles.backStepBtnText, { color: '#F43F4A', fontWeight: '800' }]}>
+                {language === 'pt'
+                  ? 'Voltar para a câmera ao vivo'
+                  : language === 'it'
+                  ? 'Torna alla fotocamera dal vivo'
+                  : language === 'es'
+                  ? 'Volver a la cámara en vivo'
+                  : 'Back to the live camera'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <VideoSetAnalyzer
             key={`${currentSet}-${currentLoadKg}`}
             currentSet={currentSet}
