@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import {
   Camera,
@@ -185,6 +186,8 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
   const [isAutoDetecting, setIsAutoDetecting] = useState<boolean>(false);
   const [videoFps, setVideoFps] = useState<number>(30);
   const [autoDetectMsg, setAutoDetectMsg] = useState<{ type: 'ok' | 'warn' | 'error'; text: string } | null>(null);
+  // Diagnóstico de tempo da análise: só aparece no laboratório de calibragem (?lab=1)
+  const [labDiagText, setLabDiagText] = useState<string | null>(null);
 
   const handleSkipAiToManual = () => {
     analysisCancelRef.current = true;
@@ -202,6 +205,7 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       setIsPlaying(false);
     }
     analysisCancelRef.current = false;
+    setLabDiagText(null);
     setIsAutoDetecting(true);
     setAnalysisProgress(0);
     setAutoDetectMsg(null);
@@ -231,6 +235,23 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
       setIsAutoDetecting(false);
     }
     if (analysisCancelRef.current || result.error === 'cancelled') return;
+    if (
+      result.diagnostics &&
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      /[?&]lab=1/.test(window.location.search || '')
+    ) {
+      const d = result.diagnostics;
+      const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+      const stageTxt = Object.entries(d.stages)
+        .map(([k, v]) => `${k} ${sec(v)}`)
+        .join(' · ');
+      setLabDiagText(
+        `⏱ Total ${sec(d.totalMs)} | ${stageTxt}\n` +
+          `Buscas ${d.seeks} (${sec(d.seekMs)}, ${d.seekTimeouts} estouraram 0,4s) · ` +
+          `IA de pose ${d.poseCalls}x (${sec(d.poseMs)}) · ${d.totalFrames} quadros @ ${d.fps}fps · ${d.videoW}x${d.videoH}`
+      );
+    }
     const { jumps, fps, detectedFactor, footFocus: detectedFocus, soleTracked, visionRefined, error } = result;
     if (fps) setVideoFps(fps);
     if (detectedFactor && detectedFactor > 1) {
@@ -1185,6 +1206,11 @@ export const RealJumpCamera: React.FC<RealJumpCameraProps> = ({
               ]}
             >
               {autoDetectMsg.text}
+            </Text>
+          )}
+          {labDiagText && (
+            <Text selectable style={{ color: '#94A3B8', fontSize: 11, marginBottom: 8, fontFamily: 'monospace' }}>
+              {labDiagText}
             </Text>
           )}
 

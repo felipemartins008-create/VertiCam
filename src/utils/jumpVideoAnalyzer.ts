@@ -51,6 +51,22 @@ export interface JumpAnalysisResult {
   visionRefined?: boolean;
   jumps: DetectedJump[];
   error?: 'model_load_failed' | 'video_error' | 'no_person' | 'cancelled' | null;
+  /** Tempos por etapa (ms) e contagem de buscas — só para diagnóstico no laboratório (?lab=1). */
+  diagnostics?: AnalysisDiagnostics;
+}
+
+export interface AnalysisDiagnostics {
+  totalMs: number;
+  stages: Record<string, number>;
+  seeks: number;
+  seekMs: number;
+  seekTimeouts: number;
+  poseCalls: number;
+  poseMs: number;
+  totalFrames: number;
+  fps: number;
+  videoW: number;
+  videoH: number;
 }
 
 export type RecordingSpeedMode = 'normal' | 'slow120' | 'slow240';
@@ -560,6 +576,16 @@ export async function analyzeJumpVideo(
   expectedJumps: number = 3,
   shouldCancel?: () => boolean
 ): Promise<JumpAnalysisResult> {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const stages: Record<string, number> = {};
+  let stageStart = t0;
+  const mark = (name: string) => {
+    const t = now();
+    stages[name] = Math.round((stages[name] || 0) + (t - stageStart));
+    stageStart = t;
+  };
+  const diag = { seeks: 0, seekMs: 0, seekTimeouts: 0, poseCalls: 0, poseMs: 0 };
   onProgress?.(2);
   let landmarker: any;
   try {
@@ -568,6 +594,7 @@ export async function analyzeJumpVideo(
     return { duration: 0, fps: knownFps || 30, jumps: [], error: 'model_load_failed' };
   }
   onProgress?.(6);
+  mark('modelo');
 
   const video = document.createElement('video');
   video.src = videoUrl;
@@ -615,7 +642,9 @@ export async function analyzeJumpVideo(
   }
 
   const duration = isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+  mark('carregar_video');
   const fps = knownFps || (await detectVideoFps(video));
+  mark('detectar_fps');
   const totalFrames = Math.max(1, Math.round(duration * fps));
   const factor = getSlowMoFactor(speedMode);
 
@@ -643,19 +672,36 @@ export async function analyzeJumpVideo(
         return;
       }
       let done = false;
-      const finish = () => {
+      const seekT0 = now();
+      diag.seeks++;
+      const finish = (timedOut = false) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         video.removeEventListener('seeked', onSeeked);
+        diag.seekMs += now() - seekT0;
+        if (timedOut) diag.seekTimeouts++;
         res();
       };
       const onSeeked = () => finish();
-      const timer = setTimeout(finish, 400);
+      const timer = setTimeout(() => finish(true), 400);
       video.addEventListener('seeked', onSeeked);
       video.currentTime = target;
     });
 
+  const buildDiagnostics = (): AnalysisDiagnostics => ({
+    totalMs: Math.round(now() - t0),
+    stages,
+    seeks: diag.seeks,
+    seekMs: Math.round(diag.seekMs),
+    seekTimeouts: diag.seekTimeouts,
+    poseCalls: diag.poseCalls,
+    poseMs: Math.round(diag.poseMs),
+    totalFrames,
+    fps,
+    videoW: vW,
+    videoH: vH,
+  });
   const poses: (FramePose | null)[] = new Array(totalFrames).fill(null);
   const attempted = new Uint8Array(totalFrames);
 
@@ -676,7 +722,10 @@ export async function analyzeJumpVideo(
       }
       // Timestamp estritamente crescente em nível de módulo para reutilizar o landmarker em cache
       globalVideoPoseTsMs += 33;
+      const poseT0 = now();
       const result = landmarker.detectForVideo(source, globalVideoPoseTsMs);
+      diag.poseCalls++;
+      diag.poseMs += now() - poseT0;
       const lm = result?.landmarks?.[0];
       if (lm && lm.length >= 33) {
         const footIdx = [29, 30, 31, 32];
@@ -722,10 +771,11 @@ export async function analyzeJumpVideo(
   }
 
   // Preenche eventuais frames se stride > 1 ou falhas pontuais por interpolação vizinha
+  mark('varredura');
   const validPoses = poses.filter((p): p is FramePose => p !== null);
   if (validPoses.length < 10) {
     cleanup();
-    return { duration, fps, jumps: [], error: 'no_person' };
+    return { duration, fps, jumps: [], error: 'no_person', diagnostics: buildDiagnostics() };
   }
 
   // Garante que todos os índices tenham um FramePose válido (repete o vizinho mais próximo se nulo)
@@ -1102,6 +1152,7 @@ export async function analyzeJumpVideo(
 
   // 5. Refinamento Subpixel por Rastreamento da Ponta da Sola (NCC em resolução nativa):
   // Mede o deslocamento vertical real de cada pé em relação ao repouso, imune a sombras e reflexos no piso.
+  mark('refino_bordas');
   const finalSelection = [...selectedPool]
     .slice(0, Math.max(1, expectedJumps))
     .sort((a, b) => a.takeoffTime - b.takeoffTime);
@@ -1307,6 +1358,11 @@ export async function analyzeJumpVideo(
           const y0 = yb - PO - PH;
           const x0 = Math.round(cx) - HW;
           if (y0 < 0 || x0 < 0 || x0 + pw > sw) return null;
+          // Carrega a janela inteira em ordem CRESCENTE antes de rastrear: voltar quadro a quadro
+          // obriga o celular a redecodificar desde o último quadro-chave a cada passo (muito lento
+          // em vídeo 240 fps do iPhone). Depois o rastreamento para trás só lê do cache.
+          const ordered = Array.from(new Set([...ks, kref])).sort((a, b) => a - b);
+          for (const k of ordered) await grab(k);
           const disp = new Map<number, number>();
           disp.set(kref, 0);
           const back = ks.filter((k) => k < kref).sort((a, b) => b - a);
@@ -1479,6 +1535,7 @@ export async function analyzeJumpVideo(
     }
   }
 
+  mark('rastreio_sola');
   const soleTracked = finalSelection.length > 0 && soleTrackedSet.size === finalSelection.length;
 
   // 6. Refinamento por IA de Visão Multimodal (usado como fallback apenas nos saltos não cobertos pelo rastreamento subpixel)
@@ -1667,6 +1724,7 @@ export async function analyzeJumpVideo(
     }
   }
 
+  mark('ia_servidor');
   const jumps: DetectedJump[] = finalSelection.map((j, i) => {
     // Altura final pela velocidade de decolagem (parábola do quadril), com o tempo de voo como reserva
     const tkK = Math.round(j.takeoffTime * fps);
@@ -1719,5 +1777,7 @@ export async function analyzeJumpVideo(
 
   if (onProgress) onProgress(100);
   cleanup();
-  return { duration, fps, detectedFactor, footFocus, soleTracked, visionRefined, jumps, error: null };
+  const diagnostics = buildDiagnostics();
+  if (typeof console !== 'undefined') console.info('[VertiCam] análise do vídeo', diagnostics);
+  return { duration, fps, detectedFactor, footFocus, soleTracked, visionRefined, jumps, error: null, diagnostics };
 }
