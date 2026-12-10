@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveRep, LiveSetMeta } from './LiveWorkoutCamera';
 import { useApp } from '../context/AppContext';
-import { calculateJumpHeightCm, createLivePoseLandmarker } from '../utils/jumpVideoAnalyzer';
+import { createLivePoseLandmarker, resolveJumpHeight } from '../utils/jumpVideoAnalyzer';
 import {
   AIR_LIFT_THRESHOLD,
   LiveJump,
@@ -568,7 +568,10 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       const { tk, ld } = jumpTimes(j);
       const flight = (ld - tk) / 1000;
       const valid = flight >= 0.15 && flight <= 1.0;
-      const h = valid ? calculateJumpHeightCm(flight) : 0;
+      // Velocidade de decolagem (ápice do quadril), o mesmo método da avaliação; tempo de voo como reserva
+      const h = valid
+        ? resolveJumpHeight(tk / 1000, ld / 1000, j.rawApexMs != null ? j.rawApexMs / 1000 : null, 1).heightCm
+        : 0;
       return { valid: valid && h > 0 && h <= 120, heightCm: h, flightMs: Math.round(flight * 1000) };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

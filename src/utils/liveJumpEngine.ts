@@ -25,6 +25,11 @@ export interface LiveJump {
   /** Decolagem/pouso interpolados (ms), ANTES de aplicar a calibragem do atleta. */
   rawTakeoffMs: number;
   rawLandingMs: number;
+  /**
+   * Ápice do quadril (ms) pela parábola do voo — base da altura pela VELOCIDADE DE DECOLAGEM,
+   * o mesmo método da avaliação oficial. null quando a curva não ficou confiável.
+   */
+  rawApexMs: number | null;
   /** Quadros recortados em volta do salto (do chão antes da decolagem ao chão depois do pouso). */
   frames: LiveJumpFrame[];
   /** Índice (em frames) do 1º quadro com os pés no ar. */
@@ -45,6 +50,8 @@ const CROP_H = 192;
 interface RingFrame {
   t: number;
   lift: number;
+  /** Altura do quadril acima da posição de pé (fração da perna); NaN sem corpo. */
+  hip: number;
   canvas: HTMLCanvasElement | null;
 }
 
@@ -141,7 +148,7 @@ export class LiveJumpEngine {
     this.pool = [];
   }
 
-  private pushFrame(t: number, lift: number, video: HTMLVideoElement | null) {
+  private pushFrame(t: number, lift: number, video: HTMLVideoElement | null, hip: number = NaN) {
     let canvas: HTMLCanvasElement | null = null;
     if (this.crop && video) {
       canvas = this.pool.pop() || makeCanvas();
@@ -154,7 +161,7 @@ export class LiveJumpEngine {
         }
       }
     }
-    this.ring.push({ t, lift, canvas });
+    this.ring.push({ t, lift, hip, canvas });
     this.seq++;
     while (this.ring.length > RING_CAPACITY) {
       const old = this.ring.shift();
@@ -281,7 +288,7 @@ export class LiveJumpEngine {
     const lowestLift = (baseFoot - lowestFootY) / baseLeg;
     const hipLift = (baseHip - hipY) / baseLeg;
 
-    this.pushFrame(t, lift, video);
+    this.pushFrame(t, lift, video, hipLift);
     const thisSeq = this.seq - 1;
 
     // Fecha a janela de um salto que acabou de pousar
@@ -390,6 +397,23 @@ export class LiveJumpEngine {
     const flight = (rawLandingMs - rawTakeoffMs) / 1000;
     if (!(flight >= 0.18 && flight <= 1.05)) return;
 
+    // Ápice do quadril: parábola dos quadros no ar (descarta as bordas, onde as pernas ainda empurram)
+    let rawApexMs: number | null = null;
+    {
+      const span = g - a;
+      const margin = Math.max(1, Math.round(span * 0.08));
+      const pts: { t: number; y: number }[] = [];
+      for (let i = a + margin; i <= g - 1 - margin; i++) {
+        if (isFinite(win[i].hip)) pts.push({ t: win[i].t, y: win[i].hip });
+      }
+      const fit = fitParabola(pts);
+      if (fit && fit.A < 0) {
+        const apex = fit.tRef - (fit.B / (2 * fit.A)) * 1000;
+        const ratio = (apex - rawTakeoffMs) / (rawLandingMs - rawTakeoffMs);
+        if (ratio >= 0.36 && ratio <= 0.58) rawApexMs = apex;
+      }
+    }
+
     // Janela de conferência: PRE_FRAMES antes da decolagem até POST_FRAMES depois do pouso
     const from = Math.max(0, a - PRE_FRAMES);
     const to = Math.min(win.length - 1, g + POST_FRAMES);
@@ -410,6 +434,7 @@ export class LiveJumpEngine {
       id: this.nextId++,
       rawTakeoffMs,
       rawLandingMs,
+      rawApexMs,
       frames,
       takeoffIdx: a - from,
       landingIdx: g - from,
@@ -417,9 +442,8 @@ export class LiveJumpEngine {
   }
 }
 
-/** Parábola (mínimos quadrados) da altura do pé no ar; devolve os dois cruzamentos com o chão (lift = 0). */
-function fitLiftRoots(air: { t: number; lift: number }[]): { t0: number; t1: number } | null {
-  const pts = air.filter((f) => f.lift > AIR_LIFT_THRESHOLD && f.lift < 0.9);
+/** Parábola (mínimos quadrados) y = A·x² + B·x + C, com x em segundos a partir do 1º ponto. */
+function fitParabola(pts: { t: number; y: number }[]): { A: number; B: number; C: number; tRef: number } | null {
   if (pts.length < 5) return null;
   const tRef = pts[0].t;
   let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
@@ -427,9 +451,8 @@ function fitLiftRoots(air: { t: number; lift: number }[]): { t0: number; t1: num
     const x = (p.t - tRef) / 1000;
     const x2 = x * x;
     s0 += 1; s1 += x; s2 += x2; s3 += x2 * x; s4 += x2 * x2;
-    y0 += p.lift; y1 += x * p.lift; y2 += x2 * p.lift;
+    y0 += p.y; y1 += x * p.y; y2 += x2 * p.y;
   }
-  // Resolve [s4 s3 s2; s3 s2 s1; s2 s1 s0]·[A B C] = [y2 y1 y0]
   const det = (m: number[][]) =>
     m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
     m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
@@ -442,9 +465,16 @@ function fitLiftRoots(air: { t: number; lift: number }[]): { t0: number; t1: num
   const D = det(M);
   if (Math.abs(D) < 1e-12) return null;
   const rep = (col: number) => M.map((row, i) => row.map((v, j) => (j === col ? [y2, y1, y0][i] : v)));
-  const A = det(rep(0)) / D;
-  const B = det(rep(1)) / D;
-  const C = det(rep(2)) / D;
+  return { A: det(rep(0)) / D, B: det(rep(1)) / D, C: det(rep(2)) / D, tRef };
+}
+
+/** Parábola da altura do pé no ar; devolve os dois cruzamentos com o chão (lift = 0). */
+function fitLiftRoots(air: { t: number; lift: number }[]): { t0: number; t1: number } | null {
+  const pts = air.filter((f) => f.lift > AIR_LIFT_THRESHOLD && f.lift < 0.9);
+  if (pts.length < 5) return null;
+  const fit = fitParabola(pts.map((p) => ({ t: p.t, y: p.lift })));
+  if (!fit) return null;
+  const { A, B, C, tRef } = fit;
   if (!(A < 0)) return null;
   const disc = B * B - 4 * A * C;
   if (disc <= 0) return null;
