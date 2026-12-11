@@ -81,6 +81,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Sair',
     sound: 'Som',
+    lowLightTitle: "Pouca luz — vá para um lugar mais iluminado",
+    lowLightBody: "A câmera caiu para {n} fps e a altura perde precisão. Com mais luz ela volta a 60.",
     camera: 'câmera',
     analysis: 'análise',
     stepHeader: "SALTO {n} DE {total} · {ev}",
@@ -147,6 +149,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Exit',
     sound: 'Sound',
+    lowLightTitle: "Low light — move somewhere brighter",
+    lowLightBody: "The camera dropped to {n} fps and heights lose accuracy. With more light it returns to 60.",
     camera: 'camera',
     analysis: 'analysis',
     stepHeader: "JUMP {n} OF {total} · {ev}",
@@ -213,6 +217,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Esci',
     sound: 'Audio',
+    lowLightTitle: "Poca luce — spostati in un posto più illuminato",
+    lowLightBody: "La fotocamera è scesa a {n} fps e l’altezza perde precisione. Con più luce torna a 60.",
     camera: 'camera',
     analysis: 'analisi',
     stepHeader: "SALTO {n} DI {total} · {ev}",
@@ -279,6 +285,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     fps: '{n} fps',
     exit: 'Salir',
     sound: 'Sonido',
+    lowLightTitle: "Poca luz — ve a un lugar más iluminado",
+    lowLightBody: "La cámara bajó a {n} fps y la altura pierde precisión. Con más luz vuelve a 60.",
     camera: 'cámara',
     analysis: 'análisis',
     stepHeader: "SALTO {n} DE {total} · {ev}",
@@ -401,6 +409,8 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
   // Quadros que a CÂMERA entrega (≠ quadros que a IA consegue analisar)
   const [camFps, setCamFps] = useState<number | null>(null);
   const presentedRef = useRef<{ n: number; t: number } | null>(null);
+  const [lowLight, setLowLight] = useState(false);
+  const lowReadingsRef = useRef(0);
   const poseCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -552,15 +562,6 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
       }
     }
     lastFrameTRef.current = tFrame;
-    // Ritmo real da câmera pelo contador de quadros apresentados (conta também os que a IA pulou)
-    if (meta && typeof meta.presentedFrames === 'number') {
-      const pr = presentedRef.current;
-      if (!pr) presentedRef.current = { n: meta.presentedFrames, t: now };
-      else if (now - pr.t >= 1000) {
-        setCamFps(Math.round(((meta.presentedFrames - pr.n) * 1000) / (now - pr.t)));
-        presentedRef.current = { n: meta.presentedFrames, t: now };
-      }
-    }
 
     let landmarks: any[] | null = null;
     try {
@@ -631,6 +632,34 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
         v.setAttribute('playsinline', 'true');
         v.srcObject = stream;
         await v.play().catch(() => {});
+        // Mede o ritmo REAL da câmera desde que ela abre (antes mesmo de Começar), contando os quadros
+        // apresentados — assim o aviso de pouca luz aparece enquanto a pessoa escolhe o lugar
+        const anyV = v as any;
+        if (typeof anyV.requestVideoFrameCallback === 'function') {
+          presentedRef.current = null;
+          const count = (now: number, meta: any) => {
+            if (streamRef.current !== stream) return;
+            if (meta && typeof meta.presentedFrames === 'number') {
+              const pr = presentedRef.current;
+              if (!pr) presentedRef.current = { n: meta.presentedFrames, t: now };
+              else if (now - pr.t >= 1000) {
+                const f = Math.round(((meta.presentedFrames - pr.n) * 1000) / (now - pr.t));
+                presentedRef.current = { n: meta.presentedFrames, t: now };
+                setCamFps(f);
+                // Pouca luz: 2 leituras seguidas abaixo de 55 fps liga o aviso; acima de 57 desliga
+                if (f < 55) {
+                  lowReadingsRef.current++;
+                  if (lowReadingsRef.current >= 2) setLowLight(true);
+                } else if (f >= 57) {
+                  lowReadingsRef.current = 0;
+                  setLowLight(false);
+                }
+              }
+            }
+            anyV.requestVideoFrameCallback(count);
+          };
+          anyV.requestVideoFrameCallback(count);
+        }
       }
     } catch {
       setCameraError(true);
@@ -1048,7 +1077,35 @@ export const LiveSetFlow: React.FC<LiveSetFlowProps> = ({
           })}
         </div>
 
-        {toast && !finished ? (
+        {lowLight && !finished && !cameraError ? (
+          <div
+            role="alert"
+            style={{
+              position: 'absolute',
+              left: 14,
+              right: 14,
+              top: 'calc(env(safe-area-inset-top, 0px) + 146px)',
+              padding: '12px 14px',
+              borderRadius: 16,
+              background: 'rgba(245,158,11,0.94)',
+              color: '#111114',
+              display: 'flex',
+              gap: 10,
+              alignItems: 'flex-start',
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111114" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', marginTop: 1 }}>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 15, fontWeight: 800 }}>{L('lowLightTitle')}</span>
+              <span style={{ fontSize: 13, lineHeight: 1.35, fontWeight: 600 }}>{L('lowLightBody', { n: camFps ?? 30 })}</span>
+            </div>
+          </div>
+        ) : null}
+
+        {toast && !finished && !lowLight ? (
           <div
             style={{
               position: 'absolute',
