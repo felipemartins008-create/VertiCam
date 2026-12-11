@@ -36,20 +36,19 @@ import { VideoSetAnalyzer } from '../components/VideoSetAnalyzer';
 import { LiveSetFlow, preloadLiveLandmarker } from '../components/LiveSetFlow';
 
 /**
- * Treino ao vivo (câmera do app, sem enviar vídeo). Em validação: ligado fora do site oficial
- * (endereços de teste) ou com ?live=1 (fica lembrado no aparelho; ?live=0 desliga).
+ * Treino ao vivo (câmera do app, sem enviar vídeo). Ligado para todos; ?live=0 desliga neste aparelho
+ * (volta ao envio de vídeo) e ?live=1 religa.
  */
 function isLiveTrainingEnabled(): boolean {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
   try {
     const q = window.location.search || '';
-    if (/[?&]live=1/.test(q)) localStorage.setItem('vc_live_training', '1');
-    if (/[?&]live=0/.test(q)) localStorage.removeItem('vc_live_training');
-    if (localStorage.getItem('vc_live_training') === '1') return true;
-  } catch {}
-  const host = window.location.hostname || '';
-  const isProductionHost = host === 'verticam.vercel.app' || host === 'verticam.app' || host.endsWith('.verticam.app');
-  return !isProductionHost && host !== 'localhost' && host !== '127.0.0.1';
+    if (/[?&]live=0/.test(q)) localStorage.setItem('vc_live_training', '0');
+    if (/[?&]live=1/.test(q)) localStorage.removeItem('vc_live_training');
+    return localStorage.getItem('vc_live_training') !== '0';
+  } catch {
+    return true;
+  }
 }
 import {
   ExerciseCueList,
