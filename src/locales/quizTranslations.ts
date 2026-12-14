@@ -894,7 +894,7 @@ export const QUIZ_TRANSLATIONS: Record<SupportedLanguage, QuizDictionary> = {
       feat4Bold: 'Attivazione istantanea:',
       feat4Text: 'accesso immediato all\'app post-checkout',
       guaranteeTitle: 'Garanzia 100% Soddisfatti o Rimborsati',
-      guaranteeText: 'Testa VertiCam Pro per 7 giorni. Se non registri un aumento concreto della tua elevazione, ti rimborsiamo l\'intero importo senza domande.',
+      guaranteeText: 'Hai 14 giorni per provare VertiCam Pro. Se non ti convince, per qualsiasi motivo, ti rimborsiamo l\'intero importo senza domande.',
       stripeAuditPrefix: 'Elaborazione certificata PCI-DSS Livello 1 via',
       mobileTrustGuarantee: '14gg Garanzia',
       mobileTrustStripe: 'Stripe Sicuro',
