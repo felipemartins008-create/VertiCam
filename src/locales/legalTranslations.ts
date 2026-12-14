@@ -208,7 +208,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Diritto di Recesso UE (14 Giorni)',
-            body: 'In conformità con la Direttiva Europea sui diritti dei consumatori (2011/83/UE) e il Codice del Consumo italiano, rispettiamo il diritto di recesso di 14 giorni e forniamo assistenza rapida per qualsiasi richiesta relativa agli addebiti.',
+            body: 'Hai 14 giorni dal primo pagamento per chiedere il rimborso del 100%, per qualsiasi motivo, come previsto anche dal diritto di recesso della Direttiva Europea sui diritti dei consumatori (2011/83/UE) e dal Codice del Consumo italiano. Basta scrivere a appverticam@gmail.com: rimborsiamo e annulliamo l’abbonamento.',
           },
           {
             title: '3. Come Richiedere Assistenza o Cancellazione',
@@ -301,7 +301,7 @@ export const LEGAL_TRANSLATIONS: Record<SupportedLanguage, LegalDictionary> = {
           },
           {
             title: '2. Consumer Withdrawal & Guarantee',
-            body: 'We honor applicable statutory cooling-off periods (including the 14-day EU consumer right of withdrawal) and resolve billing requests promptly.',
+            body: 'You have 7 days from your first payment to ask for a 100% refund, for any reason. If you live in the European Union, this period is 14 days (EU consumer right of withdrawal). Just email appverticam@gmail.com and we refund you and cancel the subscription.',
           },
           {
             title: '3. How to Request Cancellation or Refund',

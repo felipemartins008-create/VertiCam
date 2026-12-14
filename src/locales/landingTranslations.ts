@@ -262,7 +262,7 @@ const it: LandingCopy = {
     subtitle: 'L’app misura ogni salto con la fotocamera del telefono e regola il carico a ogni serie, così ti alleni sempre nella zona di massima potenza.',
     cta: 'Vedi i piani',
     secondary: 'Come funziona',
-    micro: 'Piani mensile, trimestrale o semestrale • Disdici quando vuoi • Garanzia di 7 giorni',
+    micro: 'Piani mensile, trimestrale o semestrale • Disdici quando vuoi • Garanzia di 14 giorni',
   },
   phone: {
     greeting: 'Buon allenamento,',
@@ -364,7 +364,7 @@ const it: LandingCopy = {
     secure: 'Pagamento sicuro con crittografia SSL',
   },
   guarantee: {
-    title: 'Garanzia di 7 giorni',
+    title: 'Garanzia di 14 giorni',
     text: 'Se non ti piace, per qualsiasi motivo, ti rimborsiamo il 100%.',
   },
   faq: {
@@ -374,7 +374,7 @@ const it: LandingCopy = {
       { q: 'Funziona per i principianti?', a: 'Sì. Ogni atleta parte dalla propria calibrazione iniziale, anche chi si allena già da anni.' },
       { q: 'Come fa il telefono a misurare il salto?', a: 'Registri in slow-motion con tutto il corpo inquadrato. L’IA rileva stacco e atterraggio e calcola l’altezza dal tempo di volo.' },
       { q: 'Devo scaricare un’app?', a: 'No. Funziona direttamente dal browser su iPhone e Android, e puoi aggiungere VertiCam alla schermata Home come un’app.' },
-      { q: 'Come funziona l’abbonamento?', a: 'Scegli il piano mensile, trimestrale o semestrale. Il rinnovo è automatico e puoi disdire quando vuoi, direttamente dal tuo account. Nei primi 7 giorni, se non ti convince, ti rimborsiamo il 100%.' },
+      { q: 'Come funziona l’abbonamento?', a: 'Scegli il piano mensile, trimestrale o semestrale. Il rinnovo è automatico e puoi disdire quando vuoi, direttamente dal tuo account. Nei primi 14 giorni, se non ti convince, ti rimborsiamo il 100%.' },
     ],
   },
   final: {

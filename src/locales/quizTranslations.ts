@@ -896,7 +896,7 @@ export const QUIZ_TRANSLATIONS: Record<SupportedLanguage, QuizDictionary> = {
       guaranteeTitle: 'Garanzia 100% Soddisfatti o Rimborsati',
       guaranteeText: 'Testa VertiCam Pro per 7 giorni. Se non registri un aumento concreto della tua elevazione, ti rimborsiamo l\'intero importo senza domande.',
       stripeAuditPrefix: 'Elaborazione certificata PCI-DSS Livello 1 via',
-      mobileTrustGuarantee: '7gg Garanzia',
+      mobileTrustGuarantee: '14gg Garanzia',
       mobileTrustStripe: 'Stripe Sicuro',
       paymentTitleDesktop: 'Pagamento Protetto',
       paymentTitleMobile: 'Metodo di Pagamento',

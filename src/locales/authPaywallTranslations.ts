@@ -305,7 +305,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       paymentMethodsLabel: 'METODI DI PAGAMENTO ACCETTATI',
       localPaymentMethod: 'Satispay',
       cardLabel: 'Carta',
-      guarantee: 'Garanzia 7 giorni • Disdici quando vuoi senza penali',
+      guarantee: 'Garanzia 14 giorni • Disdici quando vuoi senza penali',
       cta: 'ATTIVA VERTICAM PRO',
       terms: 'Pagamento sicuro tramite Stripe. Puoi annullare il rinnovo in qualsiasi momento.',
     },
