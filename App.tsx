@@ -132,7 +132,9 @@ const RootNavigator: React.FC = () => {
   const isDevSimulator = (() => {
     if (!isWeb || typeof window === 'undefined') return false;
     const host = window.location.hostname || '';
-    return host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.');
+    // Endereços de teste da Vercel deste projeto (protegidos por login/link da Vercel), nunca o oficial
+    const isPreviewHost = /^verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$/.test(host);
+    return host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || isPreviewHost;
   })();
   const isJumpLab = (() => {
     if (!isWeb || typeof window === 'undefined') return false;
