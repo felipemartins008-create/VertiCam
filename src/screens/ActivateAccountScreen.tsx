@@ -301,37 +301,11 @@ export const ActivateAccountScreen: React.FC = () => {
             <VertiCamLogo size="medium" />
           </View>
 
-          {/* Alternador Criar Conta / Entrar (apenas após pagamento aprovado) */}
-          {canSignup ? (
-            <View style={styles.modeToggleRow}>
-              <TouchableOpacity
-                style={[styles.modeTab, mode === 'signup' && styles.modeTabActive]}
-                onPress={() => {
-                  setMode('signup');
-                  setStep('credentials');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
-                  {copy.tabSignup}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
-                onPress={() => {
-                  setMode('login');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-                  {copy.tabLogin}
-                </Text>
-              </TouchableOpacity>
+          {/* Quem volta do pagamento: confirmação de que a compra deu certo (sem abas Criar/Entrar) */}
+          {canSignup && mode === 'signup' ? (
+            <View style={styles.infoBox}>
+              <Text style={styles.paidBannerTitle}>{copy.paidBannerTitle}</Text>
+              <Text style={styles.infoText}>{copy.paidBannerText}</Text>
             </View>
           ) : null}
 
@@ -416,6 +390,20 @@ export const ActivateAccountScreen: React.FC = () => {
                   </>
                 )}
               </TouchableOpacity>
+              {canSignup ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setMode('signup');
+                    setStep('credentials');
+                    setErrorMessage(null);
+                    setInfoMessage(null);
+                  }}
+                  activeOpacity={0.7}
+                  style={styles.switchModeLink}
+                >
+                  <Text style={styles.switchModeLinkText}>{copy.noAccountLink}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : (
             /* ═══════════════════ CRIAR CONTA (APENAS NOME, E-MAIL E SENHA) ═══════════════════ */
@@ -512,6 +500,17 @@ export const ActivateAccountScreen: React.FC = () => {
                     <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </>
                 )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setMode('login');
+                  setErrorMessage(null);
+                  setInfoMessage(null);
+                }}
+                activeOpacity={0.7}
+                style={styles.switchModeLink}
+              >
+                <Text style={styles.switchModeLinkText}>{copy.haveAccountLink}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -635,6 +634,23 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(16, 185, 129, 0.35)',
     borderRadius: 12,
     padding: 12,
+  },
+  paidBannerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#34D399',
+    marginBottom: 2,
+  },
+  switchModeLink: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    marginTop: 2,
+  },
+  switchModeLinkText: {
+    fontSize: 12.5,
+    color: '#A1A1AA',
+    textDecorationLine: 'underline',
   },
   infoText: {
     fontSize: 12,

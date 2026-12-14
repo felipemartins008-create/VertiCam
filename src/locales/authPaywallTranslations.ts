@@ -4,6 +4,10 @@ export interface AuthPaywallDictionary {
   activate: {
     tabSignup: string;
     tabLogin: string;
+    paidBannerTitle: string;
+    paidBannerText: string;
+    haveAccountLink: string;
+    noAccountLink: string;
     loginTitle: string;
     loginSubtitle: string;
     emailLabel: string;
@@ -97,6 +101,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Criar Conta',
       tabLogin: 'Entrar',
+      paidBannerTitle: 'Pagamento confirmado ✓',
+      paidBannerText: 'Agora crie seu acesso para começar.',
+      haveAccountLink: 'Já tem conta? Entrar',
+      noAccountLink: 'Ainda não tem conta? Criar conta',
       loginTitle: 'Acessar sua conta',
       loginSubtitle: 'Seus saltos, cargas OPL e evolução ficam sincronizados no seu perfil.',
       emailLabel: 'E-mail',
@@ -203,6 +211,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Crea Account',
       tabLogin: 'Accedi',
+      paidBannerTitle: 'Pagamento confermato ✓',
+      paidBannerText: 'Ora crea il tuo accesso per iniziare.',
+      haveAccountLink: 'Hai già un account? Accedi',
+      noAccountLink: 'Non hai un account? Creane uno',
       loginTitle: 'Accedi al tuo account',
       loginSubtitle: 'I tuoi salti, carichi OPL e progressi restano sincronizzati sul tuo profilo.',
       emailLabel: 'Email',
@@ -309,6 +321,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Create Account',
       tabLogin: 'Sign In',
+      paidBannerTitle: 'Payment confirmed ✓',
+      paidBannerText: 'Now create your access to get started.',
+      haveAccountLink: 'Already have an account? Sign in',
+      noAccountLink: 'No account yet? Create one',
       loginTitle: 'Sign in to VertiCam',
       loginSubtitle: 'Your jumps, OPL loads and progress stay synced to your athlete profile.',
       emailLabel: 'Email',
@@ -415,6 +431,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Crear Cuenta',
       tabLogin: 'Iniciar Sesión',
+      paidBannerTitle: 'Pago confirmado ✓',
+      paidBannerText: 'Ahora crea tu acceso para empezar.',
+      haveAccountLink: '¿Ya tienes cuenta? Inicia sesión',
+      noAccountLink: '¿Aún no tienes cuenta? Crear cuenta',
       loginTitle: 'Accede a tu cuenta',
       loginSubtitle: 'Tus saltos, cargas OPL y progreso se mantienen sincronizados en tu perfil.',
       emailLabel: 'Correo electrónico',
@@ -521,6 +541,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Créer un compte',
       tabLogin: 'Connexion',
+      paidBannerTitle: 'Paiement confirmé ✓',
+      paidBannerText: 'Créez maintenant votre accès pour commencer.',
+      haveAccountLink: 'Déjà un compte ? Connexion',
+      noAccountLink: 'Pas encore de compte ? Créer un compte',
       loginTitle: 'Accéder à votre compte',
       loginSubtitle: 'Vos sauts, charges OPL et progrès restent synchronisés sur votre profil.',
       emailLabel: 'E-mail',

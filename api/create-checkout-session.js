@@ -122,9 +122,12 @@ module.exports = async (req, res) => {
         border_style: 'rounded',
         font_family: 'inter',
         display_name: 'VertiCam',
-        icon: { type: 'url', url: 'https://verticam.vercel.app/icon-512.png' },
       },
     };
+    // A Stripe só aceita ícone na página própria dela (hosted); no pagamento dentro do app ela recusa.
+    if (uiMode === 'hosted_page') {
+      form.branding_settings.icon = { type: 'url', url: 'https://verticam.vercel.app/icon-512.png' };
+    }
 
     // Origem do visitante (UTMs/links curtos): fica na compra e na assinatura, para o painel
     // saber de onde veio cada venda e cada renovação, sem depender do pixel.
@@ -166,7 +169,13 @@ module.exports = async (req, res) => {
       delete form.saved_payment_method_options;
       created = await stripe('/v1/checkout/sessions', { method: 'POST', form });
     }
-    if (created.status === 400 && /^branding_settings/.test(String((created.data && created.data.error && created.data.error.param) || ''))) {
+    const brandingErr =
+      created.status === 400 &&
+      (/^branding_settings/.test(String((created.data && created.data.error && created.data.error.param) || '')) ||
+        /branding|`icon`|\bicon\b|button_color|font_family|border_style|display_name/i.test(
+          String((created.data && created.data.error && created.data.error.message) || '')
+        ));
+    if (brandingErr && form.branding_settings) {
       // Visual é opcional: se a Stripe recusar, segue com o visual padrão
       console.error('[create-checkout-session] branding recusado:', created.data.error.message);
       delete form.branding_settings;
