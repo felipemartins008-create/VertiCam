@@ -387,7 +387,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       ? TAB_ORDER[currentIdx + 1]
       : null;
 
-  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted;
+  // Se o vídeo não carregar (arquivo ausente ou erro de rede), não prende o usuário no botão travado.
+  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError;
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
