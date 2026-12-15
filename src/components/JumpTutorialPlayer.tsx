@@ -431,7 +431,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       diag('stall -> reset');
       resetAndReplay(el, startCt);
     }, 2000);
-    }, 1800);
     if (el.ended) el.currentTime = 0;
     let settled = false;
     setTimeout(() => {
