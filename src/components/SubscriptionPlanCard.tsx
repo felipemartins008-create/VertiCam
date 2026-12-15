@@ -174,11 +174,6 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
     status && status.refundAmount ? formatMoney(status.refundAmount, status.refundCurrency || status.currency, language) : '';
   const refundDeadlineText = formatDate(status?.refundDeadline, language);
 
-  const openRefundFromCard = () => {
-    setStep('refund_confirm');
-    setModalOpen(true);
-  };
-
   const handleRequestRefund = async () => {
     setBusy(true);
     const r = await SubscriptionService.requestRefund();
@@ -234,11 +229,6 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
         </TouchableOpacity>
       ) : null}
 
-      {isCanceling && status?.refundEligible ? (
-        <TouchableOpacity onPress={openRefundFromCard} disabled={busy} activeOpacity={0.7} style={styles.refundLinkWrap}>
-          <Text style={styles.refundLink}>{fmt(funnel.refundSmallLink, { date: refundDeadlineText })}</Text>
-        </TouchableOpacity>
-      ) : null}
 
       {isActivePaid ? (
         <TouchableOpacity style={styles.btn} onPress={openManageModal} disabled={busy} activeOpacity={0.85}>
@@ -255,7 +245,7 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
       ) : null}
 
       {!isComp && !isActivePaid ? (
-        <TouchableOpacity style={styles.btn} onPress={onManage} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.btn} onPress={isCanceling ? openManageModal : onManage} activeOpacity={0.85}>
           <CreditCard size={15} color="#FFFFFF" />
           <Text style={styles.btnText}>{manageLabel}</Text>
           <ExternalLink size={13} color="#71717A" />
@@ -276,8 +266,8 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
                     </TouchableOpacity>
                   </View>
 
-                  <Text style={styles.sectionLabel}>{funnel.switchPlanSection}</Text>
-                  {status
+                  {!isCanceling ? <Text style={styles.sectionLabel}>{funnel.switchPlanSection}</Text> : null}
+                  {status && !isCanceling
                     ? PLAN_ORDER.map((p) => {
                         const active = picked === p;
                         return (
@@ -303,6 +293,12 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
                       })
                     : null}
 
+                  {isCanceling ? (
+                    <Text style={styles.sheetNote}>
+                      {fmt(funnel.canceledDoneBody, { date: formatDate(status?.cancelAt || status?.currentPeriodEnd, language) })}
+                    </Text>
+                  ) : (
+                  <>
                   <Text style={styles.sheetNote}>
                     {fmt(copy.changePlanNote, { date: formatDate(status?.currentPeriodEnd, language) })}
                   </Text>
@@ -318,6 +314,8 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
                       {picked && picked === status?.plan && status?.scheduledPlan ? copy.keepCurrentPlan : copy.confirmChange}
                     </Text>
                   </TouchableOpacity>
+                  </>
+                  )}
 
                   <TouchableOpacity
                     style={styles.btn}
@@ -333,15 +331,21 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
                     <ExternalLink size={13} color="#71717A" />
                   </TouchableOpacity>
 
-                  {/* Botão pequeno/discreto de cancelamento no rodapé */}
-                  <TouchableOpacity
-                    style={styles.cancelSmallBtn}
-                    onPress={() => setStep('reason')}
-                    disabled={busy}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.cancelSmallText}>{funnel.cancelSmallLink}</Text>
-                  </TouchableOpacity>
+                  {/* Rodapé discreto: cancelar (assinatura ativa) ou pedir reembolso (já cancelou, dentro da garantia) */}
+                  {!isCanceling ? (
+                    <TouchableOpacity
+                      style={styles.cancelSmallBtn}
+                      onPress={() => setStep('reason')}
+                      disabled={busy}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.cancelSmallText}>{funnel.cancelSmallLink}</Text>
+                    </TouchableOpacity>
+                  ) : status?.refundEligible ? (
+                    <TouchableOpacity onPress={() => setStep('refund_confirm')} disabled={busy} activeOpacity={0.7} style={styles.refundLinkWrap}>
+                      <Text style={styles.refundLink}>{fmt(funnel.refundSmallLink, { date: refundDeadlineText })}</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </>
               ) : null}
 
