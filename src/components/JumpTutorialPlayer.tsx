@@ -242,10 +242,10 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       const line = `${t}s ${what} rs=${el ? el.readyState : '-'} ns=${el ? el.networkState : '-'} p=${el ? (el.paused ? 1 : 0) : '-'} m=${el ? (el.muted ? 1 : 0) : '-'} ct=${el ? Math.round(el.currentTime * 10) / 10 : '-'}`;
       diagLogRef.current.push(line);
       if (diagLogRef.current.length > 60) diagLogRef.current.shift();
-      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied/.test(what);
+      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied|stall|advance|session|meta/.test(what);
       if (important && typeof navigator !== 'undefined' && (navigator as any).sendBeacon) {
         const payload = JSON.stringify({
-          build: 'diag-2',
+          build: 'diag-3',
           standalone: (navigator as any).standalone === true || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches),
           ua: navigator.userAgent,
           src: videoSrc,
@@ -363,7 +363,31 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     const el = videoRef.current;
     if (!el) return;
     setPlayError(null);
+    // iPhone (web app da tela inicial): sessão de áudio de mídia, para o vídeo com som não travar
+    try {
+      const nav: any = navigator;
+      if (nav.audioSession) {
+        const before = nav.audioSession.type;
+        if (before !== 'playback') nav.audioSession.type = 'playback';
+        diag(`session ${before}->${nav.audioSession.type}`);
+      }
+    } catch {}
     diag('tap');
+    // Vigia: "tocando" mas o tempo não anda = travado. Tenta sem som e registra o resultado.
+    const startCt = el.currentTime;
+    setTimeout(() => {
+      if (el.paused) return;
+      if (el.currentTime > startCt + 0.3) {
+        diag('advance-ok');
+        return;
+      }
+      diag('stall-unmuted');
+      el.muted = true;
+      setIsMuted(true);
+      setTimeout(() => {
+        diag(el.currentTime > startCt + 0.3 ? 'stall-muted-advance' : 'stall-muted-still');
+      }, 1800);
+    }, 1800);
     if (el.ended) el.currentTime = 0;
     let settled = false;
     setTimeout(() => {
@@ -565,6 +589,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   setHasError(true);
                 }}
                 onLoadStart={() => diag('loadstart')}
+                onDurationChange={(e) => diag(`meta dur=${Math.round(e.currentTarget.duration)}`)}
                 onLoadedData={() => diag('loadeddata')}
                 onCanPlay={() => diag('canplay')}
                 onPlaying={() => diag('playing')}
