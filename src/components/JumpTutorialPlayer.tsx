@@ -193,18 +193,18 @@ function normalizeInitialTab(tab?: TutorialVideoKey | 'setup'): TutorialVideoKey
   return tab;
 }
 
-const STALL_COPY: Record<string, { title: string; body: string; how: string; skip: string; steps: string }> = {
-  pt: { title: "O vídeo travou", body: "O iPhone está com uma falha que trava vídeos nos apps da tela inicial. Para assistir, reinicie o celular e abra o VertiCam de novo.", how: "Como reiniciar", skip: "Continuar sem o vídeo", steps: "1. Segure o botão lateral e um dos botões de volume até aparecer o controle deslizante.\n2. Arraste para desligar.\n3. Espere 30 segundos e segure o botão lateral até aparecer a maçã.\n4. Abra o VertiCam pela tela inicial." },
-  it: { title: "Il video si è bloccato", body: "L’iPhone ha un problema che blocca i video nelle app della schermata Home. Per guardarlo, riavvia il telefono e riapri VertiCam.", how: "Come riavviare", skip: "Continua senza video", steps: "1. Tieni premuti il tasto laterale e uno dei tasti volume finché compare il cursore.\n2. Trascinalo per spegnere.\n3. Aspetta 30 secondi e tieni premuto il tasto laterale finché compare la mela.\n4. Apri VertiCam dalla schermata Home." },
-  en: { title: "The video froze", body: "iPhone has a bug that freezes videos in Home Screen apps. To watch it, restart your phone and open VertiCam again.", how: "How to restart", skip: "Continue without the video", steps: "1. Press and hold the side button and either volume button until the slider appears.\n2. Drag it to power off.\n3. Wait 30 seconds, then hold the side button until the Apple logo appears.\n4. Open VertiCam from your Home Screen." },
-  es: { title: "El video se trabó", body: "El iPhone tiene una falla que traba los videos en las apps de la pantalla de inicio. Para verlo, reinicia el teléfono y vuelve a abrir VertiCam.", how: "Cómo reiniciar", skip: "Continuar sin el video", steps: "1. Mantén pulsados el botón lateral y uno de volumen hasta que aparezca el control deslizante.\n2. Deslízalo para apagar.\n3. Espera 30 segundos y mantén pulsado el botón lateral hasta ver la manzana.\n4. Abre VertiCam desde la pantalla de inicio." },
-  fr: { title: "La vidéo est bloquée", body: "L’iPhone a un bug qui bloque les vidéos dans les apps de l’écran d’accueil. Pour la regarder, redémarrez le téléphone et rouvrez VertiCam.", how: "Comment redémarrer", skip: "Continuer sans la vidéo", steps: "1. Maintenez le bouton latéral et un bouton de volume jusqu’à l’apparition du curseur.\n2. Faites-le glisser pour éteindre.\n3. Attendez 30 secondes puis maintenez le bouton latéral jusqu’à la pomme.\n4. Ouvrez VertiCam depuis l’écran d’accueil." },
-  de: { title: "Das Video hängt", body: "Das iPhone hat einen Fehler, der Videos in Home-Bildschirm-Apps einfrieren lässt. Starte das Handy neu und öffne VertiCam erneut, um es anzusehen.", how: "So startest du neu", skip: "Ohne Video weiter", steps: "1. Halte die Seitentaste und eine Lautstärketaste gedrückt, bis der Schieberegler erscheint.\n2. Schiebe ihn zum Ausschalten.\n3. Warte 30 Sekunden und halte die Seitentaste, bis der Apfel erscheint.\n4. Öffne VertiCam über den Home-Bildschirm." },
-  pl: { title: "Wideo się zacięło", body: "iPhone ma błąd, który blokuje wideo w aplikacjach z ekranu początkowego. Aby je obejrzeć, uruchom telefon ponownie i otwórz VertiCam.", how: "Jak uruchomić ponownie", skip: "Kontynuuj bez wideo", steps: "1. Przytrzymaj przycisk boczny i jeden z przycisków głośności, aż pojawi się suwak.\n2. Przesuń go, aby wyłączyć.\n3. Odczekaj 30 sekund i przytrzymaj przycisk boczny, aż pojawi się jabłko.\n4. Otwórz VertiCam z ekranu początkowego." },
-  tr: { title: "Video takıldı", body: "iPhone’da ana ekran uygulamalarında videoları donduran bir hata var. İzlemek için telefonu yeniden başlatıp VertiCam’i tekrar aç.", how: "Nasıl yeniden başlatılır", skip: "Videosuz devam et", steps: "1. Kaydırıcı görünene kadar yan tuşa ve ses tuşlarından birine basılı tut.\n2. Kapatmak için kaydır.\n3. 30 saniye bekle, elma görünene kadar yan tuşa basılı tut.\n4. VertiCam’i ana ekrandan aç." },
-  ru: { title: "Видео зависло", body: "На iPhone есть ошибка, из‑за которой видео зависает в приложениях с экрана «Домой». Чтобы посмотреть, перезагрузите телефон и снова откройте VertiCam.", how: "Как перезагрузить", skip: "Продолжить без видео", steps: "1. Удерживайте боковую кнопку и одну из кнопок громкости, пока не появится ползунок.\n2. Сдвиньте его, чтобы выключить.\n3. Подождите 30 секунд и удерживайте боковую кнопку до появления логотипа Apple.\n4. Откройте VertiCam с экрана «Домой»." },
-  ja: { title: "動画が止まりました", body: "iPhone の不具合で、ホーム画面のアプリでは動画が止まることがあります。見るには iPhone を再起動して VertiCam を開き直してください。", how: "再起動の方法", skip: "動画なしで続ける", steps: "1. サイドボタンと音量ボタンのどちらかを、スライダが表示されるまで長押しします。\n2. スライダをドラッグして電源を切ります。\n3. 30秒待ってから、Appleロゴが表示されるまでサイドボタンを長押しします。\n4. ホーム画面から VertiCam を開きます。" },
-  ko: { title: "동영상이 멈췄습니다", body: "iPhone 홈 화면 앱에서 동영상이 멈추는 버그가 있습니다. 보려면 iPhone을 재시동한 뒤 VertiCam을 다시 여세요.", how: "재시동 방법", skip: "동영상 없이 계속", steps: "1. 슬라이더가 나타날 때까지 측면 버튼과 음량 버튼 중 하나를 길게 누릅니다.\n2. 밀어서 전원을 끕니다.\n3. 30초 기다린 뒤 Apple 로고가 나타날 때까지 측면 버튼을 길게 누릅니다.\n4. 홈 화면에서 VertiCam을 엽니다." },
+const STALL_COPY: Record<string, { title: string; body: string; how: string; steps: string }> = {
+  pt: { title: "O vídeo travou", body: "O iPhone está com uma falha que trava vídeos nos apps da tela inicial. Para assistir, reinicie o celular e abra o VertiCam de novo.", how: "Como reiniciar", steps: "1. Segure o botão lateral e um dos botões de volume até aparecer o controle deslizante.\n2. Arraste para desligar.\n3. Espere 30 segundos e segure o botão lateral até aparecer a maçã.\n4. Abra o VertiCam pela tela inicial." },
+  it: { title: "Il video si è bloccato", body: "L’iPhone ha un problema che blocca i video nelle app della schermata Home. Per guardarlo, riavvia il telefono e riapri VertiCam.", how: "Come riavviare", steps: "1. Tieni premuti il tasto laterale e uno dei tasti volume finché compare il cursore.\n2. Trascinalo per spegnere.\n3. Aspetta 30 secondi e tieni premuto il tasto laterale finché compare la mela.\n4. Apri VertiCam dalla schermata Home." },
+  en: { title: "The video froze", body: "iPhone has a bug that freezes videos in Home Screen apps. To watch it, restart your phone and open VertiCam again.", how: "How to restart", steps: "1. Press and hold the side button and either volume button until the slider appears.\n2. Drag it to power off.\n3. Wait 30 seconds, then hold the side button until the Apple logo appears.\n4. Open VertiCam from your Home Screen." },
+  es: { title: "El video se trabó", body: "El iPhone tiene una falla que traba los videos en las apps de la pantalla de inicio. Para verlo, reinicia el teléfono y vuelve a abrir VertiCam.", how: "Cómo reiniciar", steps: "1. Mantén pulsados el botón lateral y uno de volumen hasta que aparezca el control deslizante.\n2. Deslízalo para apagar.\n3. Espera 30 segundos y mantén pulsado el botón lateral hasta ver la manzana.\n4. Abre VertiCam desde la pantalla de inicio." },
+  fr: { title: "La vidéo est bloquée", body: "L’iPhone a un bug qui bloque les vidéos dans les apps de l’écran d’accueil. Pour la regarder, redémarrez le téléphone et rouvrez VertiCam.", how: "Comment redémarrer", steps: "1. Maintenez le bouton latéral et un bouton de volume jusqu’à l’apparition du curseur.\n2. Faites-le glisser pour éteindre.\n3. Attendez 30 secondes puis maintenez le bouton latéral jusqu’à la pomme.\n4. Ouvrez VertiCam depuis l’écran d’accueil." },
+  de: { title: "Das Video hängt", body: "Das iPhone hat einen Fehler, der Videos in Home-Bildschirm-Apps einfrieren lässt. Starte das Handy neu und öffne VertiCam erneut, um es anzusehen.", how: "So startest du neu", steps: "1. Halte die Seitentaste und eine Lautstärketaste gedrückt, bis der Schieberegler erscheint.\n2. Schiebe ihn zum Ausschalten.\n3. Warte 30 Sekunden und halte die Seitentaste, bis der Apfel erscheint.\n4. Öffne VertiCam über den Home-Bildschirm." },
+  pl: { title: "Wideo się zacięło", body: "iPhone ma błąd, który blokuje wideo w aplikacjach z ekranu początkowego. Aby je obejrzeć, uruchom telefon ponownie i otwórz VertiCam.", how: "Jak uruchomić ponownie", steps: "1. Przytrzymaj przycisk boczny i jeden z przycisków głośności, aż pojawi się suwak.\n2. Przesuń go, aby wyłączyć.\n3. Odczekaj 30 sekund i przytrzymaj przycisk boczny, aż pojawi się jabłko.\n4. Otwórz VertiCam z ekranu początkowego." },
+  tr: { title: "Video takıldı", body: "iPhone’da ana ekran uygulamalarında videoları donduran bir hata var. İzlemek için telefonu yeniden başlatıp VertiCam’i tekrar aç.", how: "Nasıl yeniden başlatılır", steps: "1. Kaydırıcı görünene kadar yan tuşa ve ses tuşlarından birine basılı tut.\n2. Kapatmak için kaydır.\n3. 30 saniye bekle, elma görünene kadar yan tuşa basılı tut.\n4. VertiCam’i ana ekrandan aç." },
+  ru: { title: "Видео зависло", body: "На iPhone есть ошибка, из‑за которой видео зависает в приложениях с экрана «Домой». Чтобы посмотреть, перезагрузите телефон и снова откройте VertiCam.", how: "Как перезагрузить", steps: "1. Удерживайте боковую кнопку и одну из кнопок громкости, пока не появится ползунок.\n2. Сдвиньте его, чтобы выключить.\n3. Подождите 30 секунд и удерживайте боковую кнопку до появления логотипа Apple.\n4. Откройте VertiCam с экрана «Домой»." },
+  ja: { title: "動画が止まりました", body: "iPhone の不具合で、ホーム画面のアプリでは動画が止まることがあります。見るには iPhone を再起動して VertiCam を開き直してください。", how: "再起動の方法", steps: "1. サイドボタンと音量ボタンのどちらかを、スライダが表示されるまで長押しします。\n2. スライダをドラッグして電源を切ります。\n3. 30秒待ってから、Appleロゴが表示されるまでサイドボタンを長押しします。\n4. ホーム画面から VertiCam を開きます。" },
+  ko: { title: "동영상이 멈췄습니다", body: "iPhone 홈 화면 앱에서 동영상이 멈추는 버그가 있습니다. 보려면 iPhone을 재시동한 뒤 VertiCam을 다시 여세요.", how: "재시동 방법", steps: "1. 슬라이더가 나타날 때까지 측면 버튼과 음량 버튼 중 하나를 길게 누릅니다.\n2. 밀어서 전원을 끕니다.\n3. 30초 기다린 뒤 Apple 로고가 나타날 때까지 측면 버튼을 길게 누릅니다.\n4. 홈 화면에서 VertiCam을 엽니다." },
 };
 
 export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
@@ -234,7 +234,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [hasError, setHasError] = useState<boolean>(false);
   const [playError, setPlayError] = useState<string | null>(null);
   const [isStalled, setIsStalled] = useState<boolean>(false);
-  const [stallBypassed, setStallBypassed] = useState<boolean>(false);
   const [showRestartHelp, setShowRestartHelp] = useState<boolean>(false);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   // ponto mais distante já assistido (para impedir pular o vídeo obrigatório)
@@ -438,7 +437,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       : null;
 
   // Se o vídeo não carregar (arquivo ausente ou erro de rede), não prende o usuário no botão travado.
-  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError && !stallBypassed;
+  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError;
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
@@ -874,24 +873,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                       {sc.how}
                     </button>
                   )}
-                  <button
-                    onClick={() => {
-                      setStallBypassed(true);
-                      setIsStalled(false);
-                      onCompletedRef.current?.();
-                    }}
-                    style={{
-                      padding: '8px 12px',
-                      background: 'none',
-                      border: 'none',
-                      color: '#A1A1AA',
-                      fontSize: '13px',
-                      textDecoration: 'underline',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {sc.skip}
-                  </button>
                 </div>
               );
             })()}
