@@ -27,6 +27,13 @@ export interface CancelFunnelCopy {
   confirmCancel: string;
   canceledDoneTitle: string;
   canceledDoneBody: string;
+  okBtn: string;
+  refundSmallLink: string;
+  refundConfirmTitle: string;
+  refundConfirmBody: string;
+  refundConfirmBtn: string;
+  refundDoneTitle: string;
+  refundDoneBody: string;
 }
 
 export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelCopy> = {
@@ -61,6 +68,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Quero cancelar mesmo',
     canceledDoneTitle: 'Assinatura cancelada',
     canceledDoneBody: 'A renovação automática foi cancelada. Você mantém o acesso até {date}.',
+    okBtn: "Ok, entendi",
+    refundSmallLink: "Pedir reembolso (garantia até {date})",
+    refundConfirmTitle: "Pedir reembolso",
+    refundConfirmBody: "Você recebe {amount} de volta no mesmo meio de pagamento (cartão ou Pix) e seu acesso ao VertiCam é encerrado agora.",
+    refundConfirmBtn: "Confirmar reembolso",
+    refundDoneTitle: "Reembolso feito",
+    refundDoneBody: "Devolvemos {amount}. No cartão, pode levar alguns dias para aparecer na fatura; no Pix, costuma cair em minutos. Seu acesso foi encerrado.",
   },
   en: {
     managePlanBtn: 'Manage plan',
@@ -93,6 +107,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Yes, cancel my subscription',
     canceledDoneTitle: 'Subscription canceled',
     canceledDoneBody: 'Auto-renewal has been turned off. You keep access until {date}.',
+    okBtn: "OK, got it",
+    refundSmallLink: "Request a refund (guarantee until {date})",
+    refundConfirmTitle: "Request a refund",
+    refundConfirmBody: "You’ll get {amount} back to the same payment method and your VertiCam access ends now.",
+    refundConfirmBtn: "Confirm refund",
+    refundDoneTitle: "Refund done",
+    refundDoneBody: "We refunded {amount}. It may take a few days to show on your card statement. Your access has ended.",
   },
   it: {
     managePlanBtn: 'Gestisci piano',
@@ -125,6 +146,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Sì, disdici comunque',
     canceledDoneTitle: 'Abbonamento disdetto',
     canceledDoneBody: 'Il rinnovo automatico è stato disattivato. Mantieni l’accesso fino al {date}.',
+    okBtn: "Ok, capito",
+    refundSmallLink: "Richiedi il rimborso (garanzia fino al {date})",
+    refundConfirmTitle: "Richiedi il rimborso",
+    refundConfirmBody: "Riceverai {amount} sullo stesso metodo di pagamento e il tuo accesso a VertiCam termina ora.",
+    refundConfirmBtn: "Conferma rimborso",
+    refundDoneTitle: "Rimborso effettuato",
+    refundDoneBody: "Abbiamo rimborsato {amount}. Potrebbero servire alcuni giorni perché compaia sull’estratto conto. Il tuo accesso è terminato.",
   },
   es: {
     managePlanBtn: 'Gestionar plan',
@@ -157,6 +185,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Sí, cancelar de todos modos',
     canceledDoneTitle: 'Suscripción cancelada',
     canceledDoneBody: 'Se desactivó la renovación automática. Mantienes acceso hasta el {date}.',
+    okBtn: "Ok, entendido",
+    refundSmallLink: "Pedir reembolso (garantía hasta el {date})",
+    refundConfirmTitle: "Pedir reembolso",
+    refundConfirmBody: "Recibirás {amount} en el mismo medio de pago y tu acceso a VertiCam termina ahora.",
+    refundConfirmBtn: "Confirmar reembolso",
+    refundDoneTitle: "Reembolso hecho",
+    refundDoneBody: "Te devolvimos {amount}. Puede tardar unos días en aparecer en tu tarjeta. Tu acceso terminó.",
   },
   fr: {
     managePlanBtn: 'Gérer l’abonnement',
@@ -189,6 +224,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Confirmer la résiliation',
     canceledDoneTitle: 'Abonnement résilié',
     canceledDoneBody: 'Le renouvellement automatique est désactivé. Accès maintenu jusqu’au {date}.',
+    okBtn: "OK, compris",
+    refundSmallLink: "Demander un remboursement (garantie jusqu’au {date})",
+    refundConfirmTitle: "Demander un remboursement",
+    refundConfirmBody: "Vous récupérez {amount} sur le même moyen de paiement et votre accès à VertiCam prend fin maintenant.",
+    refundConfirmBtn: "Confirmer le remboursement",
+    refundDoneTitle: "Remboursement effectué",
+    refundDoneBody: "Nous avons remboursé {amount}. Cela peut prendre quelques jours sur votre relevé. Votre accès a pris fin.",
   },
   de: {
     managePlanBtn: 'Abo verwalten',
@@ -221,6 +263,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Jetzt endgültig kündigen',
     canceledDoneTitle: 'Abo gekündigt',
     canceledDoneBody: 'Die automatische Verlängerung ist beendet. Zugriff bis {date}.',
+    okBtn: "OK, verstanden",
+    refundSmallLink: "Erstattung anfordern (Garantie bis {date})",
+    refundConfirmTitle: "Erstattung anfordern",
+    refundConfirmBody: "Du erhältst {amount} auf dieselbe Zahlungsart zurück und dein VertiCam-Zugang endet jetzt.",
+    refundConfirmBtn: "Erstattung bestätigen",
+    refundDoneTitle: "Erstattung erfolgt",
+    refundDoneBody: "Wir haben {amount} erstattet. Es kann ein paar Tage dauern, bis es auf deiner Abrechnung erscheint. Dein Zugang ist beendet.",
   },
   pl: {
     managePlanBtn: 'Zarządzaj planem',
@@ -253,6 +302,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Tak, anuluj mimo to',
     canceledDoneTitle: 'Subskrypcja anulowana',
     canceledDoneBody: 'Automatyczne odnawianie wyłączone. Dostęp aktywny do {date}.',
+    okBtn: "OK, rozumiem",
+    refundSmallLink: "Poproś o zwrot (gwarancja do {date})",
+    refundConfirmTitle: "Poproś o zwrot",
+    refundConfirmBody: "Otrzymasz {amount} tą samą metodą płatności, a dostęp do VertiCam kończy się teraz.",
+    refundConfirmBtn: "Potwierdź zwrot",
+    refundDoneTitle: "Zwrot wykonany",
+    refundDoneBody: "Zwróciliśmy {amount}. Na wyciągu może pojawić się po kilku dniach. Twój dostęp został zakończony.",
   },
   tr: {
     managePlanBtn: 'Planı yönet',
@@ -285,6 +341,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Yine de iptal et',
     canceledDoneTitle: 'Abonelik iptal edildi',
     canceledDoneBody: 'Otomatik yenileme kapatıldı. {date} tarihine kadar erişimin devam eder.',
+    okBtn: "Tamam, anladım",
+    refundSmallLink: "İade iste (garanti {date} tarihine kadar)",
+    refundConfirmTitle: "İade iste",
+    refundConfirmBody: "{amount} aynı ödeme yöntemine iade edilir ve VertiCam erişimin şimdi sona erer.",
+    refundConfirmBtn: "İadeyi onayla",
+    refundDoneTitle: "İade yapıldı",
+    refundDoneBody: "{amount} iade ettik. Kart ekstrende görünmesi birkaç gün sürebilir. Erişimin sona erdi.",
   },
   ru: {
     managePlanBtn: 'Управление планом',
@@ -317,6 +380,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: 'Всё равно отменить',
     canceledDoneTitle: 'Подписка отменена',
     canceledDoneBody: 'Автопродление отключено. Доступ сохранится до {date}.',
+    okBtn: "Понятно",
+    refundSmallLink: "Запросить возврат (гарантия до {date})",
+    refundConfirmTitle: "Запросить возврат",
+    refundConfirmBody: "Вы получите {amount} тем же способом оплаты, а доступ к VertiCam закончится сейчас.",
+    refundConfirmBtn: "Подтвердить возврат",
+    refundDoneTitle: "Возврат выполнен",
+    refundDoneBody: "Мы вернули {amount}. Зачисление на карту может занять несколько дней. Ваш доступ завершён.",
   },
   ja: {
     managePlanBtn: 'プランを管理',
@@ -349,6 +419,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: '本当に解約する',
     canceledDoneTitle: '解約が完了しました',
     canceledDoneBody: '自動更新を停止しました。{date}までご利用いただけます。',
+    okBtn: "OK",
+    refundSmallLink: "返金を申請（保証期限 {date}）",
+    refundConfirmTitle: "返金を申請",
+    refundConfirmBody: "{amount} が同じお支払い方法に返金され、VertiCam の利用は今すぐ終了します。",
+    refundConfirmBtn: "返金を確定",
+    refundDoneTitle: "返金しました",
+    refundDoneBody: "{amount} を返金しました。カード明細への反映には数日かかる場合があります。利用は終了しました。",
   },
   ko: {
     managePlanBtn: '플랜 관리',
@@ -381,6 +458,13 @@ export const CANCEL_FUNNEL_TRANSLATIONS: Record<SupportedLanguage, CancelFunnelC
     confirmCancel: '그래도 해지할게요',
     canceledDoneTitle: '구독이 해지되었어요',
     canceledDoneBody: '자동 갱신이 꺼졌습니다. {date}까지 이용할 수 있어요.',
+    okBtn: "확인",
+    refundSmallLink: "환불 요청 (보장 기간 {date}까지)",
+    refundConfirmTitle: "환불 요청",
+    refundConfirmBody: "{amount}이(가) 같은 결제 수단으로 환불되며 VertiCam 이용은 지금 종료됩니다.",
+    refundConfirmBtn: "환불 확정",
+    refundDoneTitle: "환불 완료",
+    refundDoneBody: "{amount}을(를) 환불했습니다. 카드 명세서에 반영되기까지 며칠 걸릴 수 있습니다. 이용이 종료되었습니다.",
   },
 };
 

@@ -14,6 +14,8 @@
 // POST { action: 'update_card' }             → URL do portal da Stripe direto na troca de cartão.
 // POST { action: 'apply_retention_discount', reason, note }
 //                                            → aplica cupom de 10% OFF na próxima renovação (uso único).
+// POST { action: 'request_refund' }           → garantia: reembolsa o 1º pagamento (7 dias; 14 em euro),
+//                                              uma vez por cliente, e encerra a assinatura na hora.
 // POST { action: 'cancel_subscription', reason, note }
 //                                            → cancela renovação ao fim do período pago registrando motivo.
 const {
@@ -93,6 +95,50 @@ function pricesFor(currency) {
   return { currency: cur, amounts: { ...CURRENCY_PRICING[cur] } };
 }
 
+// ── Garantia: reembolso pelo app ───────────────────────────────────────────────
+// 7 dias a partir do 1º pagamento (14 dias para quem paga em euro — direito de arrependimento da UE).
+// Só na 1ª assinatura do cliente e uma única vez (metadata guarantee_refund_used no cliente Stripe).
+const GUARANTEE_DAYS_DEFAULT = 7;
+const GUARANTEE_DAYS_BY_CURRENCY = { eur: 14 };
+
+async function guaranteeInfo(customer, subs, current) {
+  if (!customer || !current) return null;
+  if (customer.metadata && customer.metadata.guarantee_refund_used === '1') return null;
+  const older = subs.filter((s) => s.id !== current.id && (s.created || 0) < (current.created || 0));
+  if (older.length) return null;
+
+  const invs = await stripe(`/v1/invoices?subscription=${encodeURIComponent(current.id)}&status=paid&limit=100`);
+  const list = (invs.status === 200 && invs.data && invs.data.data) || [];
+  const first =
+    list.find((i) => i.billing_reason === 'subscription_create') ||
+    list.slice().sort((a, b) => (a.created || 0) - (b.created || 0))[0];
+  if (!first || !(first.amount_paid > 0)) return null;
+
+  const paidAt = (first.status_transitions && first.status_transitions.paid_at) || first.created;
+  const currency = String(first.currency || current.currency || '').toLowerCase();
+  const days = GUARANTEE_DAYS_BY_CURRENCY[currency] || GUARANTEE_DAYS_DEFAULT;
+  const deadline = paidAt + days * 86400;
+  if (Math.floor(Date.now() / 1000) > deadline) return null;
+
+  const ip = await stripe(`/v1/invoice_payments?invoice=${encodeURIComponent(first.id)}&limit=5`);
+  const pay = ((ip.status === 200 && ip.data && ip.data.data) || []).find(
+    (x) => x.status === 'paid' && x.payment && typeof x.payment.payment_intent === 'string'
+  );
+  if (!pay) return null;
+  const paymentIntent = pay.payment.payment_intent;
+  const pi = await stripe(`/v1/payment_intents/${encodeURIComponent(paymentIntent)}?expand[]=latest_charge`);
+  const charge = pi.status === 200 && pi.data && pi.data.latest_charge && typeof pi.data.latest_charge === 'object' ? pi.data.latest_charge : null;
+  if (charge && (charge.amount_refunded > 0 || charge.refunded)) return null;
+
+  return {
+    deadline: new Date(deadline * 1000).toISOString(),
+    amount: first.amount_paid,
+    currency,
+    paymentIntent,
+    days,
+  };
+}
+
 async function buildStatus(user, profile) {
   if (user.email && COMP_ACCESS_EMAILS.has(user.email) && user.emailConfirmed) {
     return { access: 'comp', status: 'active', plan: 'comp', card: null, hasCustomer: false, ...pricesFor(profile && profile.subscription_currency) };
@@ -145,7 +191,17 @@ async function buildStatus(user, profile) {
   }
   const canceling = Boolean(current.cancel_at_period_end || current.cancel_at);
   const scheduled = canceling ? null : await getScheduledChange(current);
+  let guarantee = null;
+  try {
+    guarantee = await guaranteeInfo(customer, subs, current);
+  } catch (err) {
+    console.error('[subscription] guarantee check failed:', err && err.message);
+  }
   return {
+    refundEligible: Boolean(guarantee),
+    refundDeadline: guarantee ? guarantee.deadline : null,
+    refundAmount: guarantee ? guarantee.amount : null,
+    refundCurrency: guarantee ? guarantee.currency : null,
     access: canceling ? 'canceling' : 'active',
     status: current.status,
     plan: planFromSubscription(current),
@@ -405,6 +461,43 @@ module.exports = async (req, res) => {
       });
       if (upd.status >= 400) return res.status(502).json({ error: stripeError(upd).code, message: stripeError(upd).message });
       return res.status(200).json(await buildStatus(user, await getProfileByUserId(user.id)));
+    }
+
+    if (action === 'request_refund') {
+      const customer = await resolveCustomer(profile);
+      if (!customer) return res.status(409).json({ error: 'not_active' });
+      const subs = await listSubscriptions(customer.id);
+      const current = pickCurrent(subs);
+      const info = await guaranteeInfo(customer, subs, current);
+      if (!info) return res.status(409).json({ error: 'not_eligible' });
+
+      const refund = await stripe('/v1/refunds', {
+        method: 'POST',
+        form: {
+          payment_intent: info.paymentIntent,
+          reason: 'requested_by_customer',
+          metadata: { guarantee: '1', user_id: user.id, subscription: current.id },
+        },
+        idempotencyKey: `guarantee-refund-${info.paymentIntent}`,
+      });
+      if (refund.status >= 400) {
+        console.error('[subscription] guarantee refund failed:', stripeError(refund));
+        return res.status(502).json({ error: stripeError(refund).code, message: stripeError(refund).message });
+      }
+      // Marca a garantia como usada (uma vez por cliente) e encerra a assinatura na hora
+      await stripe(`/v1/customers/${encodeURIComponent(customer.id)}`, {
+        method: 'POST',
+        form: { metadata: { guarantee_refund_used: '1' } },
+      });
+      const del = await stripe(`/v1/subscriptions/${encodeURIComponent(current.id)}`, {
+        method: 'DELETE',
+        form: { invoice_now: 'false', prorate: 'false' },
+      });
+      if (del.status >= 400 && !/canceled/i.test(String(stripeError(del).message))) {
+        console.error('[subscription] cancel after refund failed:', stripeError(del));
+      }
+      const nextStatus = await buildStatus(user, await getProfileByUserId(user.id));
+      return res.status(200).json({ ...nextStatus, refunded: true, refundedAmount: info.amount, refundedCurrency: info.currency });
     }
 
     return res.status(400).json({ error: 'unknown_action' });

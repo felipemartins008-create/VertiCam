@@ -553,6 +553,14 @@ export interface SubscriptionStatus {
   scheduledPlan?: SubscriptionPlanId | null;
   scheduledAt?: string | null;
   retentionDiscountUsed?: boolean;
+  /** Garantia: ainda dá para pedir reembolso pelo app (7 dias; 14 em euro; uma vez) */
+  refundEligible?: boolean;
+  refundDeadline?: string | null;
+  refundAmount?: number | null;
+  refundCurrency?: string | null;
+  refunded?: boolean;
+  refundedAmount?: number;
+  refundedCurrency?: string;
   discountApplied?: boolean;
   card: { brand: string; last4: string; expMonth: number; expYear: number } | null;
   hasCustomer: boolean;
@@ -643,6 +651,11 @@ export const SubscriptionService = {
   /** Cancela renovação automática ao fim do período pago, registrando motivo na Stripe. */
   async cancelSubscription(reason: string, note?: string): Promise<SubscriptionStatus | null> {
     return callSubscriptionApi({ action: 'cancel_subscription', reason, note });
+  },
+
+  /** Garantia: reembolsa o 1º pagamento e encerra a assinatura na hora. */
+  async requestRefund(): Promise<SubscriptionStatus | null> {
+    return callSubscriptionApi({ action: 'request_refund' });
   },
 
   /** URL do portal da Stripe direto na tela de trocar cartão. */

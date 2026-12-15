@@ -35,7 +35,7 @@ import { showAlert } from '../utils/showAlert';
 const PLAN_ORDER: SubscriptionPlanId[] = ['1_month', '3_months', '6_months'];
 const REASON_ORDER: CancelReasonId[] = ['too_expensive', 'no_time', 'no_results', 'injury', 'other'];
 
-type FunnelStep = 'manage' | 'reason' | 'offer' | 'last_chance';
+type FunnelStep = 'manage' | 'reason' | 'offer' | 'last_chance' | 'canceled' | 'refund_confirm' | 'refunded';
 
 interface Props {
   eyebrow: string;
@@ -51,7 +51,7 @@ function openUrl(url: string) {
 
 /** Cartão "Assinatura" do Perfil: plano atual, gerenciar plano (troca + funil de cancelamento) e reativação. */
 export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitle, manageLabel, onManage }) => {
-  const { language } = useApp();
+  const { language, reloadUserData } = useApp();
   const copy = getSubscriptionCopy(language);
   const funnel = getCancelFunnelCopy(language);
 
@@ -62,6 +62,7 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
   const [picked, setPicked] = useState<SubscriptionPlanId | null>(null);
   const [selectedReason, setSelectedReason] = useState<CancelReasonId | null>(null);
   const [cancelNote, setCancelNote] = useState('');
+  const [refundedText, setRefundedText] = useState('');
 
   const load = useCallback(async () => {
     const s = await SubscriptionService.getStatus();
@@ -98,8 +99,13 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
     setModalOpen(true);
   };
 
+  const finishRefundRef = React.useRef<() => void>(() => {});
   const closeModal = () => {
     if (busy) return;
+    if (step === 'refunded') {
+      finishRefundRef.current();
+      return;
+    }
     setModalOpen(false);
   };
 
@@ -157,13 +163,45 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
     setBusy(false);
     if (r && !r.error) {
       setStatus(r);
-      setModalOpen(false);
-      const when = formatDate(r.cancelAt || r.currentPeriodEnd, language);
-      showAlert(funnel.canceledDoneTitle, fmt(funnel.canceledDoneBody, { date: when }));
+      // Fica no modal: mostra que cancelou e, se ainda estiver na garantia, a opção pequena de reembolso
+      setStep('canceled');
     } else {
       showAlert(funnel.cancelSmallLink, copy.genericError);
     }
   };
+
+  const refundAmountText =
+    status && status.refundAmount ? formatMoney(status.refundAmount, status.refundCurrency || status.currency, language) : '';
+  const refundDeadlineText = formatDate(status?.refundDeadline, language);
+
+  const openRefundFromCard = () => {
+    setStep('refund_confirm');
+    setModalOpen(true);
+  };
+
+  const handleRequestRefund = async () => {
+    setBusy(true);
+    const r = await SubscriptionService.requestRefund();
+    setBusy(false);
+    if (r && !r.error && r.refunded) {
+      setStatus(r);
+      setRefundedText(
+        fmt(funnel.refundDoneBody, {
+          amount: formatMoney(r.refundedAmount || 0, r.refundedCurrency || r.currency, language),
+        })
+      );
+      setStep('refunded');
+    } else {
+      showAlert(funnel.refundConfirmTitle, copy.genericError);
+    }
+  };
+
+  const finishRefund = () => {
+    setModalOpen(false);
+    // Acesso foi encerrado no servidor: recarrega o app para ele mostrar a tela de assinatura
+    reloadUserData().catch(() => {});
+  };
+  finishRefundRef.current = finishRefund;
 
   return (
     <View style={styles.card}>
@@ -193,6 +231,12 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
         <TouchableOpacity style={styles.primaryBtn} onPress={handleReactivate} disabled={busy} activeOpacity={0.85}>
           {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <RotateCcw size={15} color="#FFFFFF" />}
           <Text style={styles.btnText}>{copy.reactivate}</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {isCanceling && status?.refundEligible ? (
+        <TouchableOpacity onPress={openRefundFromCard} disabled={busy} activeOpacity={0.7} style={styles.refundLinkWrap}>
+          <Text style={styles.refundLink}>{fmt(funnel.refundSmallLink, { date: refundDeadlineText })}</Text>
         </TouchableOpacity>
       ) : null}
 
@@ -445,6 +489,67 @@ export const SubscriptionPlanCard: React.FC<Props> = ({ eyebrow, fallbackSubtitl
                   </TouchableOpacity>
                 </>
               ) : null}
+
+              {/* ── CANCELADO: confirmação + (se na garantia) opção pequena de reembolso ── */}
+              {step === 'canceled' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <Text style={styles.sheetTitle}>{funnel.canceledDoneTitle}</Text>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.sheetNote}>
+                    {fmt(funnel.canceledDoneBody, { date: formatDate(status?.cancelAt || status?.currentPeriodEnd, language) })}
+                  </Text>
+                  <TouchableOpacity style={styles.primaryBtn} onPress={closeModal} activeOpacity={0.85}>
+                    <Text style={styles.btnText}>{funnel.okBtn}</Text>
+                  </TouchableOpacity>
+                  {status?.refundEligible ? (
+                    <TouchableOpacity onPress={() => setStep('refund_confirm')} activeOpacity={0.7} style={styles.refundLinkWrap}>
+                      <Text style={styles.refundLink}>{fmt(funnel.refundSmallLink, { date: refundDeadlineText })}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
+              ) : null}
+
+              {/* ── CONFIRMAR REEMBOLSO (garantia) ── */}
+              {step === 'refund_confirm' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <Text style={styles.sheetTitle}>{funnel.refundConfirmTitle}</Text>
+                    <TouchableOpacity onPress={closeModal} hitSlop={10}>
+                      <X size={18} color={Colors.textMuted} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.sheetNote}>{fmt(funnel.refundConfirmBody, { amount: refundAmountText })}</Text>
+                  <TouchableOpacity
+                    style={[styles.secondaryDangerBtn, busy && { opacity: 0.6 }]}
+                    onPress={handleRequestRefund}
+                    disabled={busy}
+                    activeOpacity={0.85}
+                  >
+                    {busy ? <ActivityIndicator size="small" color="#FCA5A5" /> : null}
+                    <Text style={styles.secondaryDangerText}>{funnel.refundConfirmBtn}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={closeModal} disabled={busy} activeOpacity={0.7} style={styles.refundLinkWrap}>
+                    <Text style={styles.refundLink}>{funnel.back}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+
+              {/* ── REEMBOLSO FEITO ── */}
+              {step === 'refunded' ? (
+                <>
+                  <View style={styles.sheetHeader}>
+                    <Text style={styles.sheetTitle}>{funnel.refundDoneTitle}</Text>
+                  </View>
+                  <Text style={styles.sheetNote}>{refundedText}</Text>
+                  <TouchableOpacity style={styles.primaryBtn} onPress={finishRefund} activeOpacity={0.85}>
+                    <Text style={styles.btnText}>{funnel.okBtn}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -607,6 +712,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   secondaryDangerText: { color: '#FCA5A5', fontSize: 13, fontWeight: '600' },
+  refundLinkWrap: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 8 },
+  refundLink: { color: '#A1A1AA', fontSize: 12.5, textDecorationLine: 'underline', textAlign: 'center' },
   offerBox: {
     backgroundColor: 'rgba(16, 185, 129, 0.08)',
     borderWidth: 1,
