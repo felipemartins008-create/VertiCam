@@ -165,6 +165,51 @@ async function updateSupabaseProfile({
   return { updated: false, reason: 'profile_not_found_yet' };
 }
 
+// Reembolso total = fim da assinatura na hora (sem esperar o fim do período e sem nova cobrança).
+// Descobre a assinatura daquela cobrança pela fatura; se não achar, só cancela quando o cliente
+// tiver exatamente uma assinatura ativa (nunca cancela "no escuro" mais de uma).
+async function cancelSubscriptionForRefundedCharge(charge) {
+  const customerId = typeof charge.customer === 'string' ? charge.customer : null;
+  const paymentIntentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : null;
+  if (!customerId) return { canceled: [], reason: 'no_customer' };
+
+  let subscriptionIds = [];
+  if (paymentIntentId) {
+    const ip = await stripe(
+      `/v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(paymentIntentId)}&limit=1&expand[]=data.invoice`
+    );
+    const inv = ip.status < 300 && ip.data && ip.data.data && ip.data.data[0] ? ip.data.data[0].invoice : null;
+    const subId =
+      inv && typeof inv === 'object' && inv.parent && inv.parent.subscription_details
+        ? inv.parent.subscription_details.subscription
+        : null;
+    if (typeof subId === 'string') subscriptionIds = [subId];
+  }
+  if (subscriptionIds.length === 0) {
+    const list = await stripe(`/v1/subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=10`);
+    const alive = ((list.data && list.data.data) || []).filter((s) =>
+      ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'].includes(s.status)
+    );
+    if (alive.length === 1) subscriptionIds = [alive[0].id];
+    else return { canceled: [], reason: alive.length ? 'ambiguous_subscriptions' : 'no_active_subscription' };
+  }
+
+  const canceled = [];
+  for (const subId of subscriptionIds) {
+    const r = await stripe(`/v1/subscriptions/${encodeURIComponent(subId)}`, {
+      method: 'DELETE',
+      form: { invoice_now: 'false', prorate: 'false' },
+      idempotencyKey: `refund-cancel-${charge.id}-${subId}`,
+    });
+    if (r.status < 300 || (r.data && r.data.error && /canceled/i.test(String(r.data.error.message || '')))) {
+      canceled.push(subId);
+    } else {
+      throw new Error(`cancel ${subId} failed: ${r.status} ${(r.data && r.data.error && r.data.error.message) || ''}`);
+    }
+  }
+  return { canceled };
+}
+
 const handler = async (req, res) => {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -357,6 +402,28 @@ const handler = async (req, res) => {
         currentPeriodEndIso,
         onlyIfSubscriptionId: stripeSubscriptionId,
       });
+    } else if (eventType === 'charge.refunded') {
+      // Só reembolso TOTAL cancela; reembolso parcial (ex.: desconto) não mexe na assinatura.
+      if (obj.refunded === true) {
+        const result = await cancelSubscriptionForRefundedCharge(obj);
+        if (result.canceled.length > 0) {
+          for (const subId of result.canceled) {
+            syncResult = await updateSupabaseProfile({
+              stripeCustomerId,
+              stripeSubscriptionId: subId,
+              isSubscribed: false,
+              subscriptionStatus: 'canceled',
+              onlyIfSubscriptionId: subId,
+            });
+          }
+          stripeSubscriptionId = result.canceled[0];
+        } else {
+          console.warn('[stripe-webhook] refund without subscription to cancel:', obj.id, result.reason);
+          syncResult = { skipped: true, reason: result.reason };
+        }
+      } else {
+        syncResult = { skipped: true, reason: 'partial_refund' };
+      }
     } else if (eventType === 'customer.subscription.deleted') {
       syncResult = await updateSupabaseProfile({
         userId,
