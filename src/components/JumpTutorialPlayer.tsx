@@ -245,7 +245,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       const important = /tap|reject|timeout|error|stalled|playing|abort|emptied|stall|advance|session|meta/.test(what);
       if (important && typeof navigator !== 'undefined' && (navigator as any).sendBeacon) {
         const payload = JSON.stringify({
-          build: 'diag-3',
+          build: 'diag-4',
           standalone: (navigator as any).standalone === true || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches),
           ua: navigator.userAgent,
           src: videoSrc,
@@ -259,7 +259,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const currentVideo: TutorialVideoKey = singleVideo ?? activeTab;
   const meta = TUTORIAL_META[selectedLang];
   const currentMeta = meta.tabs[currentVideo];
-  const videoSrc = `/tutorials/${currentVideo}-${selectedLang}.mp4`;
+  // ?v= força o iPhone a baixar de novo (o web app da tela inicial pode ter guardado uma cópia quebrada)
+  const videoSrc = `/tutorials/${currentVideo}-${selectedLang}.mp4?v=20261215`;
 
   useEffect(() => {
     setSelectedLang(resolveTutorialLang(language));
@@ -570,6 +571,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
               <video
                 key={videoSrc}
                 ref={videoRef}
+                src={videoSrc}
                 playsInline
                 loop={!requireComplete}
                 muted={isMuted}
@@ -577,6 +579,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 onClick={togglePlay}
                 onLoadedMetadata={(e) => {
                   const d = e.currentTarget.duration;
+                  diag(`meta-loaded dur=${Math.round(d)}`);
                   if (d && isFinite(d)) setDurationSec(d);
                 }}
                 onPlay={() => setIsPlaying(true)}
@@ -610,7 +613,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                <source src={videoSrc} type="video/mp4" />
                 {meta.unsupportedBrowser}
               </video>
             )}
