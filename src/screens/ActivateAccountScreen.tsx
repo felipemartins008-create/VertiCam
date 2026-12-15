@@ -89,6 +89,7 @@ export const ActivateAccountScreen: React.FC = () => {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
+  const [confirmEmail, setConfirmEmail] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
   // Dados Biométricos essenciais para o motor VertiCam (sempre começam vazios para o atleta preencher os reais)
@@ -187,6 +188,12 @@ export const ActivateAccountScreen: React.FC = () => {
     }
   };
 
+  // Só avisa depois que a pessoa digitou o e-mail inteiro de novo (ou já passou do tamanho dele)
+  const emailConfirmMismatch =
+    confirmEmail.trim().length > 0 &&
+    confirmEmail.trim().length >= email.trim().length &&
+    confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase();
+
   const handleSignupSubmit = async () => {
     setErrorMessage(null);
     setInfoMessage(null);
@@ -197,6 +204,10 @@ export const ActivateAccountScreen: React.FC = () => {
     }
     if (!email.trim() || !email.includes('@')) {
       setErrorMessage(copy.errors.invalidEmail);
+      return;
+    }
+    if (email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
+      setErrorMessage(copy.errors.emailsMismatch);
       return;
     }
     if (password.length < 6) {
@@ -443,6 +454,34 @@ export const ActivateAccountScreen: React.FC = () => {
                     autoCorrect={false}
                   />
                 </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{copy.confirmEmailLabel}</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    emailConfirmMismatch ? styles.inputWrapperError : null,
+                  ]}
+                >
+                  <Mail size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={confirmEmail}
+                    onChangeText={setConfirmEmail}
+                    placeholder={copy.confirmEmailPlaceholder}
+                    placeholderTextColor="#52525B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="off"
+                    importantForAutofill="no"
+                    {...({ onPaste: (e: any) => e?.preventDefault?.() } as any)}
+                  />
+                </View>
+                {emailConfirmMismatch ? (
+                  <Text style={styles.fieldErrorText}>{copy.errors.emailsMismatch}</Text>
+                ) : null}
               </View>
 
               <View style={styles.inputGroup}>
@@ -711,6 +750,15 @@ const styles = StyleSheet.create({
   },
   inputIcon: {
     marginRight: 9,
+  },
+  inputWrapperError: {
+    borderColor: 'rgba(244, 63, 74, 0.75)',
+  },
+  fieldErrorText: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#F87171',
   },
   input: {
     flex: 1,
