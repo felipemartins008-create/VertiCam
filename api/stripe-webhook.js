@@ -196,12 +196,19 @@ async function cancelSubscriptionForRefundedCharge(charge) {
 
   const canceled = [];
   for (const subId of subscriptionIds) {
+    // Já encerrada (ex.: reembolso pedido pelo app, que cancela antes do webhook chegar): nada a fazer.
+    const cur = await stripe(`/v1/subscriptions/${encodeURIComponent(subId)}`);
+    if (cur.status < 300 && cur.data && ['canceled', 'incomplete_expired'].includes(cur.data.status)) {
+      canceled.push(subId);
+      continue;
+    }
     const r = await stripe(`/v1/subscriptions/${encodeURIComponent(subId)}`, {
       method: 'DELETE',
       form: { invoice_now: 'false', prorate: 'false' },
       idempotencyKey: `refund-cancel-${charge.id}-${subId}`,
     });
-    if (r.status < 300 || (r.data && r.data.error && /canceled/i.test(String(r.data.error.message || '')))) {
+    const errMsg = String((r.data && r.data.error && r.data.error.message) || '');
+    if (r.status < 300 || /canceled/i.test(errMsg) || (r.status === 404 && /No such subscription/i.test(errMsg))) {
       canceled.push(subId);
     } else {
       throw new Error(`cancel ${subId} failed: ${r.status} ${(r.data && r.data.error && r.data.error.message) || ''}`);

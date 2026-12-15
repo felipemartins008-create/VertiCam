@@ -8,7 +8,7 @@ const DEFAULT_SITE_URL = 'https://verticam.vercel.app';
 
 const COPY = {
   pt: {
-    subject: 'Bem-vindo ao VertiCam Pro — Acesse seu app agora',
+    subject: 'VERTICAM | Bem-vindo ao VertiCam Pro — acesse seu app',
     eyebrow: 'ASSINATURA CONFIRMADA',
     title: 'Seu acesso ao VertiCam Pro está pronto',
     body: 'Obrigado por se juntar ao VertiCam! Toque no botão abaixo para ativar sua conta (ou fazer login) e começar sua primeira medição de salto pela câmera.',
@@ -19,7 +19,7 @@ const COPY = {
     footer: 'Qualquer dúvida, basta responder a este e-mail ou escrever para appverticam@gmail.com.',
   },
   it: {
-    subject: 'Benvenuto in VertiCam Pro — Accedi subito all’app',
+    subject: 'VERTICAM | Benvenuto in VertiCam Pro — accedi all’app',
     eyebrow: 'ABBONAMENTO CONFERMATO',
     title: 'Il tuo accesso a VertiCam Pro è pronto',
     body: 'Grazie per aver scelto VertiCam! Tocca il pulsante qui sotto per attivare il tuo account (o accedere) e iniziare subito la tua prima misurazione del salto con la fotocamera.',
@@ -30,7 +30,7 @@ const COPY = {
     footer: 'Per qualsiasi domanda, rispondi a questa email o scrivi a appverticam@gmail.com.',
   },
   en: {
-    subject: 'Welcome to VertiCam Pro — Access your app now',
+    subject: 'VERTICAM | Welcome to VertiCam Pro — open your app',
     eyebrow: 'SUBSCRIPTION CONFIRMED',
     title: 'Your VertiCam Pro access is ready',
     body: 'Thanks for joining VertiCam! Tap the button below to activate your account (or log in) and start measuring your vertical jump with your phone camera.',
