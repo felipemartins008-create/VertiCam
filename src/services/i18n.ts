@@ -185,7 +185,8 @@ export function getCameraAnalyzerCopy(
 export function fmt(template: string, params: Record<string, string | number>): string {
   let out = template;
   for (const [key, val] of Object.entries(params)) {
-    out = out.replace(new RegExp(`{{${key}}}`, 'g'), String(val));
+    // Accept both {{key}} (default) and {key} (subscription/cancel copy).
+    out = out.split(`{{${key}}}`).join(String(val)).split(`{${key}}`).join(String(val));
   }
   return out;
 }
