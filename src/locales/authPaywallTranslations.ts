@@ -4,6 +4,10 @@ export interface AuthPaywallDictionary {
   activate: {
     tabSignup: string;
     tabLogin: string;
+    paidBannerTitle: string;
+    paidBannerText: string;
+    haveAccountLink: string;
+    noAccountLink: string;
     loginTitle: string;
     loginSubtitle: string;
     emailLabel: string;
@@ -17,6 +21,8 @@ export interface AuthPaywallDictionary {
     createPasswordLabel: string;
     minCharsPlaceholder: string;
     confirmPasswordLabel: string;
+    confirmEmailLabel: string;
+    confirmEmailPlaceholder: string;
     repeatPasswordPlaceholder: string;
     continueBiometricsBtn: string;
     biometricsTitle: string;
@@ -53,6 +59,7 @@ export interface AuthPaywallDictionary {
       signInFailed: string;
       fullNameRequired: string;
       passwordsMismatch: string;
+      emailsMismatch: string;
       invalidWeight: string;
       invalidHeight: string;
       invalidLegLength: string;
@@ -97,6 +104,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Criar Conta',
       tabLogin: 'Entrar',
+      paidBannerTitle: 'Pagamento confirmado ✓',
+      paidBannerText: 'Agora crie seu acesso para começar.',
+      haveAccountLink: 'Já tem conta? Entrar',
+      noAccountLink: 'Ainda não tem conta? Criar conta',
       loginTitle: 'Acessar sua conta',
       loginSubtitle: 'Seus saltos, cargas OPL e evolução ficam sincronizados no seu perfil.',
       emailLabel: 'E-mail',
@@ -110,6 +121,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Criar Senha',
       minCharsPlaceholder: 'Mínimo 6 caracteres',
       confirmPasswordLabel: 'Confirmar Senha',
+      confirmEmailLabel: 'Confirmar E-mail',
+      confirmEmailPlaceholder: 'Digite o e-mail de novo',
       repeatPasswordPlaceholder: 'Repita a senha',
       continueBiometricsBtn: 'CONTINUAR: BIOMETRIA',
       biometricsTitle: 'Seus dados biométricos',
@@ -146,6 +159,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Erro ao entrar. Tente novamente.',
         fullNameRequired: 'Digite seu nome completo.',
         passwordsMismatch: 'As senhas não conferem. Verifique e tente novamente.',
+        emailsMismatch: 'Os e-mails não são iguais. Confira se digitou certo — é por ele que você entra e recupera a senha.',
         invalidWeight: 'Informe um peso válido entre 40 e 160 kg.',
         invalidHeight: 'Informe uma altura válida entre 140 e 230 cm.',
         invalidLegLength: 'Informe um comprimento de perna válido entre 60 e 130 cm.',
@@ -203,6 +217,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Crea Account',
       tabLogin: 'Accedi',
+      paidBannerTitle: 'Pagamento confermato ✓',
+      paidBannerText: 'Ora crea il tuo accesso per iniziare.',
+      haveAccountLink: 'Hai già un account? Accedi',
+      noAccountLink: 'Non hai un account? Creane uno',
       loginTitle: 'Accedi al tuo account',
       loginSubtitle: 'I tuoi salti, carichi OPL e progressi restano sincronizzati sul tuo profilo.',
       emailLabel: 'Email',
@@ -216,6 +234,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Crea Password',
       minCharsPlaceholder: 'Minimo 6 caratteri',
       confirmPasswordLabel: 'Conferma Password',
+      confirmEmailLabel: 'Conferma E-mail',
+      confirmEmailPlaceholder: 'Riscrivi l’e-mail',
       repeatPasswordPlaceholder: 'Ripeti la password',
       continueBiometricsBtn: 'CONTINUA: BIOMETRIA',
       biometricsTitle: 'I tuoi dati biometrici',
@@ -252,6 +272,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Errore di accesso. Riprova.',
         fullNameRequired: 'Inserisci il tuo nome completo.',
         passwordsMismatch: 'Le password non coincidono. Riprova.',
+        emailsMismatch: 'Le e-mail non coincidono. Controlla di averla scritta bene: ti serve per accedere e recuperare la password.',
         invalidWeight: 'Inserisci un peso valido tra 40 e 160 kg.',
         invalidHeight: 'Inserisci un’altezza valida tra 140 e 230 cm.',
         invalidLegLength: 'Inserisci una lunghezza gamba valida tra 60 e 130 cm.',
@@ -293,7 +314,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       paymentMethodsLabel: 'METODI DI PAGAMENTO ACCETTATI',
       localPaymentMethod: 'Satispay',
       cardLabel: 'Carta',
-      guarantee: 'Garanzia 7 giorni • Disdici quando vuoi senza penali',
+      guarantee: 'Garanzia 14 giorni • Disdici quando vuoi senza penali',
       cta: 'ATTIVA VERTICAM PRO',
       terms: 'Pagamento sicuro tramite Stripe. Puoi annullare il rinnovo in qualsiasi momento.',
     },
@@ -309,6 +330,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Create Account',
       tabLogin: 'Sign In',
+      paidBannerTitle: 'Payment confirmed ✓',
+      paidBannerText: 'Now create your access to get started.',
+      haveAccountLink: 'Already have an account? Sign in',
+      noAccountLink: 'No account yet? Create one',
       loginTitle: 'Sign in to VertiCam',
       loginSubtitle: 'Your jumps, OPL loads and progress stay synced to your athlete profile.',
       emailLabel: 'Email',
@@ -322,6 +347,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Create Password',
       minCharsPlaceholder: 'Min 6 characters',
       confirmPasswordLabel: 'Confirm Password',
+      confirmEmailLabel: 'Confirm Email',
+      confirmEmailPlaceholder: 'Type your email again',
       repeatPasswordPlaceholder: 'Re-enter password',
       continueBiometricsBtn: 'CONTINUE: BIOMETRICS',
       biometricsTitle: 'Biometric profile',
@@ -358,6 +385,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Sign-in failed. Try again.',
         fullNameRequired: 'Enter your full name.',
         passwordsMismatch: 'Passwords do not match.',
+        emailsMismatch: 'The emails don’t match. Check the spelling — you’ll use it to sign in and reset your password.',
         invalidWeight: 'Enter a valid weight (40–160 kg).',
         invalidHeight: 'Enter a valid height (140–230 cm).',
         invalidLegLength: 'Enter a valid leg length (60–130 cm).',
@@ -415,6 +443,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Crear Cuenta',
       tabLogin: 'Iniciar Sesión',
+      paidBannerTitle: 'Pago confirmado ✓',
+      paidBannerText: 'Ahora crea tu acceso para empezar.',
+      haveAccountLink: '¿Ya tienes cuenta? Inicia sesión',
+      noAccountLink: '¿Aún no tienes cuenta? Crear cuenta',
       loginTitle: 'Accede a tu cuenta',
       loginSubtitle: 'Tus saltos, cargas OPL y progreso se mantienen sincronizados en tu perfil.',
       emailLabel: 'Correo electrónico',
@@ -428,6 +460,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Crear Contraseña',
       minCharsPlaceholder: 'Mínimo 6 caracteres',
       confirmPasswordLabel: 'Confirmar Contraseña',
+      confirmEmailLabel: 'Confirmar Correo',
+      confirmEmailPlaceholder: 'Escribe tu correo de nuevo',
       repeatPasswordPlaceholder: 'Repite la contraseña',
       continueBiometricsBtn: 'CONTINUAR: BIOMETRÍA',
       biometricsTitle: 'Tus datos biométricos',
@@ -464,6 +498,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Error al iniciar sesión. Inténtalo de nuevo.',
         fullNameRequired: 'Introduce tu nombre completo.',
         passwordsMismatch: 'Las contraseñas no coinciden.',
+        emailsMismatch: 'Los correos no coinciden. Revisa que esté bien escrito: lo usarás para entrar y recuperar la contraseña.',
         invalidWeight: 'Introduce un peso válido entre 40 y 160 kg.',
         invalidHeight: 'Introduce una altura válida entre 140 y 230 cm.',
         invalidLegLength: 'Introduce una longitud de pierna válida entre 60 y 130 cm.',
@@ -521,6 +556,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Créer un compte',
       tabLogin: 'Connexion',
+      paidBannerTitle: 'Paiement confirmé ✓',
+      paidBannerText: 'Créez maintenant votre accès pour commencer.',
+      haveAccountLink: 'Déjà un compte ? Connexion',
+      noAccountLink: 'Pas encore de compte ? Créer un compte',
       loginTitle: 'Accéder à votre compte',
       loginSubtitle: 'Vos sauts, charges OPL et progrès restent synchronisés sur votre profil.',
       emailLabel: 'E-mail',
@@ -534,6 +573,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Créer un mot de passe',
       minCharsPlaceholder: '6 caractères minimum',
       confirmPasswordLabel: 'Confirmer le mot de passe',
+      confirmEmailLabel: 'Confirmer l’e-mail',
+      confirmEmailPlaceholder: 'Saisissez à nouveau votre e-mail',
       repeatPasswordPlaceholder: 'Répétez le mot de passe',
       continueBiometricsBtn: 'CONTINUER : BIOMÉTRIE',
       biometricsTitle: 'Vos données biométriques',
@@ -570,6 +611,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Échec de connexion. Réessayez.',
         fullNameRequired: 'Saisissez votre nom complet.',
         passwordsMismatch: 'Les mots de passe ne correspondent pas.',
+        emailsMismatch: 'Les e-mails ne correspondent pas. Vérifiez l’orthographe : il sert à vous connecter et à récupérer votre mot de passe.',
         invalidWeight: 'Indiquez un poids valide entre 40 et 160 kg.',
         invalidHeight: 'Indiquez une taille valide entre 140 et 230 cm.',
         invalidLegLength: 'Indiquez une longueur de jambe valide entre 60 et 130 cm.',
@@ -627,6 +669,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Konto erstellen',
       tabLogin: 'Anmelden',
+      paidBannerTitle: 'Zahlung bestätigt ✓',
+      paidBannerText: 'Erstelle jetzt deinen Zugang, um loszulegen.',
+      haveAccountLink: 'Schon ein Konto? Anmelden',
+      noAccountLink: 'Noch kein Konto? Konto erstellen',
       loginTitle: 'Bei VertiCam anmelden',
       loginSubtitle: 'Deine Sprünge, OPL-Lasten und Fortschritte bleiben in deinem Profil synchronisiert.',
       emailLabel: 'E-Mail',
@@ -640,6 +686,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Passwort erstellen',
       minCharsPlaceholder: 'Mind. 6 Zeichen',
       confirmPasswordLabel: 'Passwort bestätigen',
+      confirmEmailLabel: 'E-Mail bestätigen',
+      confirmEmailPlaceholder: 'E-Mail erneut eingeben',
       repeatPasswordPlaceholder: 'Passwort wiederholen',
       continueBiometricsBtn: 'WEITER: BIOMETRIE',
       biometricsTitle: 'Deine biometrischen Daten',
@@ -676,6 +724,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Anmeldung fehlgeschlagen. Bitte erneut versuchen.',
         fullNameRequired: 'Bitte gib deinen vollständigen Namen ein.',
         passwordsMismatch: 'Die Passwörter stimmen nicht überein.',
+        emailsMismatch: 'Die E-Mail-Adressen stimmen nicht überein. Bitte prüfe die Schreibweise – du brauchst sie zum Anmelden und Zurücksetzen des Passworts.',
         invalidWeight: 'Gib ein gültiges Gewicht zwischen 40 und 160 kg ein.',
         invalidHeight: 'Gib eine gültige Größe zwischen 140 und 230 cm ein.',
         invalidLegLength: 'Gib eine gültige Beinlänge zwischen 60 und 130 cm ein.',
@@ -733,6 +782,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Utwórz konto',
       tabLogin: 'Zaloguj się',
+      paidBannerTitle: 'Płatność potwierdzona ✓',
+      paidBannerText: 'Teraz utwórz swój dostęp, aby zacząć.',
+      haveAccountLink: 'Masz już konto? Zaloguj się',
+      noAccountLink: 'Nie masz konta? Utwórz konto',
       loginTitle: 'Zaloguj się do VertiCam',
       loginSubtitle: 'Twoje skoki, obciążenia OPL i postępy są zawsze zsynchronizowane z profilem.',
       emailLabel: 'E-mail',
@@ -746,6 +799,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Utwórz hasło',
       minCharsPlaceholder: 'Minimum 6 znaków',
       confirmPasswordLabel: 'Potwierdź hasło',
+      confirmEmailLabel: 'Potwierdź e-mail',
+      confirmEmailPlaceholder: 'Wpisz e-mail ponownie',
       repeatPasswordPlaceholder: 'Powtórz hasło',
       continueBiometricsBtn: 'DALEJ: BIOMETRIA',
       biometricsTitle: 'Twoje dane biometryczne',
@@ -782,6 +837,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Błąd logowania. Spróbuj ponownie.',
         fullNameRequired: 'Podaj swoje imię i nazwisko.',
         passwordsMismatch: 'Hasła nie są identyczne.',
+        emailsMismatch: 'Adresy e-mail nie są identyczne. Sprawdź pisownię – posłuży do logowania i odzyskania hasła.',
         invalidWeight: 'Podaj prawidłową wagę (40–160 kg).',
         invalidHeight: 'Podaj prawidłowy wzrost (140–230 cm).',
         invalidLegLength: 'Podaj prawidłową długość nogi (60–130 cm).',
@@ -839,6 +895,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Hesap Oluştur',
       tabLogin: 'Giriş Yap',
+      paidBannerTitle: 'Ödeme onaylandı ✓',
+      paidBannerText: 'Başlamak için şimdi erişimini oluştur.',
+      haveAccountLink: 'Zaten hesabın var mı? Giriş yap',
+      noAccountLink: 'Hesabın yok mu? Hesap oluştur',
       loginTitle: 'VertiCam hesabına giriş yap',
       loginSubtitle: 'Sıçramaların, OPL yüklerin ve gelişimin profilinde senkronize kalır.',
       emailLabel: 'E-posta',
@@ -852,6 +912,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Şifre Oluştur',
       minCharsPlaceholder: 'En az 6 karakter',
       confirmPasswordLabel: 'Şifreyi Onayla',
+      confirmEmailLabel: 'E-postayı Onayla',
+      confirmEmailPlaceholder: 'E-postanı tekrar yaz',
       repeatPasswordPlaceholder: 'Şifreyi tekrar gir',
       continueBiometricsBtn: 'DEVAM: BİYOMETRİ',
       biometricsTitle: 'Biyometrik verilerin',
@@ -888,6 +950,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Giriş başarısız. Tekrar dene.',
         fullNameRequired: 'Adını ve soyadını gir.',
         passwordsMismatch: 'Şifreler eşleşmiyor.',
+        emailsMismatch: 'E-postalar eşleşmiyor. Doğru yazdığını kontrol et; giriş ve şifre sıfırlama için kullanılacak.',
         invalidWeight: '40 ile 160 kg arasında geçerli bir kilo gir.',
         invalidHeight: '140 ile 230 cm arasında geçerli bir boy gir.',
         invalidLegLength: '60 ile 130 cm arasında geçerli bir bacak uzunluğu gir.',
@@ -945,6 +1008,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'Создать аккаунт',
       tabLogin: 'Войти',
+      paidBannerTitle: 'Оплата подтверждена ✓',
+      paidBannerText: 'Теперь создайте доступ, чтобы начать.',
+      haveAccountLink: 'Уже есть аккаунт? Войти',
+      noAccountLink: 'Ещё нет аккаунта? Создать',
       loginTitle: 'Вход в VertiCam',
       loginSubtitle: 'Ваши прыжки, нагрузки OPL и прогресс синхронизируются с профилем.',
       emailLabel: 'Эл. почта',
@@ -958,6 +1025,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'Создать пароль',
       minCharsPlaceholder: 'Минимум 6 символов',
       confirmPasswordLabel: 'Подтвердите пароль',
+      confirmEmailLabel: 'Подтвердите e-mail',
+      confirmEmailPlaceholder: 'Введите e-mail ещё раз',
       repeatPasswordPlaceholder: 'Повторите пароль',
       continueBiometricsBtn: 'ДАЛЕЕ: БИОМЕТРИЯ',
       biometricsTitle: 'Биометрические данные',
@@ -994,6 +1063,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'Ошибка входа. Попробуйте снова.',
         fullNameRequired: 'Введите имя и фамилию.',
         passwordsMismatch: 'Пароли не совпадают.',
+        emailsMismatch: 'Адреса e-mail не совпадают. Проверьте написание — он нужен для входа и восстановления пароля.',
         invalidWeight: 'Укажите корректный вес (40–160 кг).',
         invalidHeight: 'Укажите корректный рост (140–230 см).',
         invalidLegLength: 'Укажите корректную длину ноги (60–130 см).',
@@ -1051,6 +1121,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: 'アカウント作成',
       tabLogin: 'ログイン',
+      paidBannerTitle: 'お支払いが確認されました ✓',
+      paidBannerText: 'アカウントを作成して始めましょう。',
+      haveAccountLink: 'アカウントをお持ちですか?ログイン',
+      noAccountLink: 'アカウントがない場合は作成',
       loginTitle: 'VertiCamにログイン',
       loginSubtitle: 'ジャンプ記録、OPL負荷、成長データがプロフィールに同期されます。',
       emailLabel: 'メールアドレス',
@@ -1064,6 +1138,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: 'パスワード作成',
       minCharsPlaceholder: '6文字以上',
       confirmPasswordLabel: 'パスワード確認',
+      confirmEmailLabel: 'メールアドレス確認',
+      confirmEmailPlaceholder: 'もう一度メールアドレスを入力',
       repeatPasswordPlaceholder: 'もう一度入力',
       continueBiometricsBtn: '次へ：体格データ',
       biometricsTitle: '体格・バイオメトリクス',
@@ -1100,6 +1176,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: 'ログインに失敗しました。もう一度お試しください。',
         fullNameRequired: '氏名を入力してください。',
         passwordsMismatch: 'パスワードが一致しません。',
+        emailsMismatch: 'メールアドレスが一致しません。ログインとパスワード再設定に使うので、正しく入力されているか確認してください。',
         invalidWeight: '体重は40〜160 kgの範囲で入力してください。',
         invalidHeight: '身長は140〜230 cmの範囲で入力してください。',
         invalidLegLength: '脚長は60〜130 cmの範囲で入力してください。',
@@ -1157,6 +1234,10 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
     activate: {
       tabSignup: '계정 만들기',
       tabLogin: '로그인',
+      paidBannerTitle: '결제가 확인되었습니다 ✓',
+      paidBannerText: '이제 계정을 만들어 시작하세요.',
+      haveAccountLink: '이미 계정이 있나요? 로그인',
+      noAccountLink: '계정이 없나요? 계정 만들기',
       loginTitle: 'VertiCam 로그인',
       loginSubtitle: '점프 기록, OPL 부하, 성장 데이터가 프로필에 안전하게 동기화됩니다.',
       emailLabel: '이메일',
@@ -1170,6 +1251,8 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
       createPasswordLabel: '비밀번호 설정',
       minCharsPlaceholder: '최소 6자 이상',
       confirmPasswordLabel: '비밀번호 확인',
+      confirmEmailLabel: '이메일 확인',
+      confirmEmailPlaceholder: '이메일을 다시 입력하세요',
       repeatPasswordPlaceholder: '비밀번호 재입력',
       continueBiometricsBtn: '다음: 신체 데이터',
       biometricsTitle: '신체 바이오메트릭 데이터',
@@ -1206,6 +1289,7 @@ export const AUTH_PAYWALL_TRANSLATIONS: Record<SupportedLanguage, AuthPaywallDic
         signInFailed: '로그인에 실패했습니다. 다시 시도하세요.',
         fullNameRequired: '이름을 입력하세요.',
         passwordsMismatch: '비밀번호가 일치하지 않습니다.',
+        emailsMismatch: '이메일이 일치하지 않습니다. 로그인과 비밀번호 재설정에 사용되니 철자를 확인하세요.',
         invalidWeight: '40~160 kg 사이의 유효한 체중을 입력하세요.',
         invalidHeight: '140~230 cm 사이의 유효한 신장을 입력하세요.',
         invalidLegLength: '60~130 cm 사이의 유효한 다리 길이를 입력하세요.',

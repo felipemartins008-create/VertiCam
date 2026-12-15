@@ -23,7 +23,7 @@ import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import { getFlowsCopy } from '../services/i18n';
 
-export type TutorialVideoKey = 'warmup' | 'cmj' | 'marking' | 'sj' | 'opl';
+export type TutorialVideoKey = 'intro' | 'warmup' | 'cmj' | 'marking' | 'sj' | 'opl';
 export type TutorialLang = 'pt' | 'it' | 'en';
 
 interface JumpTutorialPlayerProps {
@@ -35,6 +35,12 @@ interface JumpTutorialPlayerProps {
   showLanguageSelector?: boolean;
   hideHeader?: boolean;
   compact?: boolean;
+  /** Chamado uma vez quando o vídeo é assistido até o fim (≥ 96%). */
+  onCompleted?: () => void;
+  /** Esconde o botão principal até o vídeo terminar (em vez de mostrá-lo travado). */
+  hideCtaUntilComplete?: boolean;
+  /** Impede avançar a barra além do ponto já assistido enquanto o vídeo não foi concluído. */
+  preventSkip?: boolean;
 }
 
 const LANG_OPTIONS: { code: TutorialLang; label: string }[] = [
@@ -56,6 +62,11 @@ const TUTORIAL_META: Record<
 > = {
   pt: {
     tabs: {
+      intro: {
+        short: 'Conheça o app',
+        badge: 'APRESENTAÇÃO · COMO O VERTICAM FUNCIONA',
+        desc: 'Câmera, carga ótima, avaliações, controle de carga e treinos',
+      },
       warmup: {
         short: '1. Aquecimento',
         badge: 'PASSO 1 · AQUECIMENTO',
@@ -90,6 +101,11 @@ const TUTORIAL_META: Record<
   },
   it: {
     tabs: {
+      intro: {
+        short: "Scopri l'app",
+        badge: 'PRESENTAZIONE · COME FUNZIONA VERTICAM',
+        desc: 'Fotocamera, carico ottimale, valutazioni, controllo del carico e allenamenti',
+      },
       warmup: {
         short: '1. Riscaldamento',
         badge: 'FASE 1 · RISCALDAMENTO',
@@ -124,6 +140,11 @@ const TUTORIAL_META: Record<
   },
   en: {
     tabs: {
+      intro: {
+        short: 'Meet the app',
+        badge: 'WALKTHROUGH · HOW VERTICAM WORKS',
+        desc: 'Camera, optimal load, assessments, load control and workouts',
+      },
       warmup: {
         short: '1. Warm-up',
         badge: 'STEP 1 · WARM-UP',
@@ -180,6 +201,9 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   requireComplete = false,
   showLanguageSelector = true,
   compact = false,
+  onCompleted,
+  hideCtaUntilComplete = false,
+  preventSkip = false,
 }) => {
   const { language } = useApp();
   const copy = getFlowsCopy(language).onboarding;
@@ -195,6 +219,13 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
+  // ponto mais distante já assistido (para impedir pular o vídeo obrigatório)
+  const maxWatchedSecRef = useRef<number>(0);
+  const onCompletedRef = useRef(onCompleted);
+  onCompletedRef.current = onCompleted;
+  useEffect(() => {
+    if (hasCompleted) onCompletedRef.current?.();
+  }, [hasCompleted]);
   const [watchProgress, setWatchProgress] = useState<number>(0);
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
   const [durationSec, setDurationSec] = useState<number>(0);
@@ -219,6 +250,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   // Reseta o bloqueio apenas quando muda o vídeo (trocar de idioma mantém o progresso se já concluiu)
   useEffect(() => {
     setHasCompleted(false);
+    maxWatchedSecRef.current = 0;
     setWatchProgress(0);
     setCurrentTimeSec(0);
     setDurationSec(0);
@@ -279,6 +311,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     if (!el || !el.duration || !isFinite(el.duration)) return;
 
     setCurrentTimeSec(el.currentTime);
+    if (el.currentTime > maxWatchedSecRef.current) maxWatchedSecRef.current = el.currentTime;
     if (durationSec !== el.duration) setDurationSec(el.duration);
 
     const pct = Math.min(100, Math.round((el.currentTime / el.duration) * 100));
@@ -292,7 +325,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const handleSeek = (nextSec: number) => {
     const el = videoRef.current;
     if (!el || !el.duration || !isFinite(el.duration)) return;
-    const clamped = Math.max(0, Math.min(el.duration, nextSec));
+    const limit = preventSkip && requireComplete && !hasCompleted ? maxWatchedSecRef.current + 0.5 : el.duration;
+    const clamped = Math.max(0, Math.min(el.duration, limit, nextSec));
     el.currentTime = clamped;
     setCurrentTimeSec(clamped);
     const pct = Math.min(100, Math.round((clamped / el.duration) * 100));
@@ -353,7 +387,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       ? TAB_ORDER[currentIdx + 1]
       : null;
 
-  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted;
+  // Se o vídeo não carregar (arquivo ausente ou erro de rede), não prende o usuário no botão travado.
+  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError;
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
@@ -754,7 +789,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       </View>
 
       {/* ── BOTÃO PRINCIPAL PARA AVANÇAR ── */}
-      {onReadyToRecord && (
+      {onReadyToRecord && !(hideCtaUntilComplete && isCtaLocked) && (
         <TouchableOpacity
           style={[styles.readyBtn, isCtaLocked && styles.readyBtnLocked]}
           onPress={() => {

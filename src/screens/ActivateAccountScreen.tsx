@@ -89,6 +89,7 @@ export const ActivateAccountScreen: React.FC = () => {
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
+  const [confirmEmail, setConfirmEmail] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
 
   // Dados Biométricos essenciais para o motor VertiCam (sempre começam vazios para o atleta preencher os reais)
@@ -187,6 +188,12 @@ export const ActivateAccountScreen: React.FC = () => {
     }
   };
 
+  // Só avisa depois que a pessoa digitou o e-mail inteiro de novo (ou já passou do tamanho dele)
+  const emailConfirmMismatch =
+    confirmEmail.trim().length > 0 &&
+    confirmEmail.trim().length >= email.trim().length &&
+    confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase();
+
   const handleSignupSubmit = async () => {
     setErrorMessage(null);
     setInfoMessage(null);
@@ -197,6 +204,10 @@ export const ActivateAccountScreen: React.FC = () => {
     }
     if (!email.trim() || !email.includes('@')) {
       setErrorMessage(copy.errors.invalidEmail);
+      return;
+    }
+    if (email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
+      setErrorMessage(copy.errors.emailsMismatch);
       return;
     }
     if (password.length < 6) {
@@ -301,37 +312,11 @@ export const ActivateAccountScreen: React.FC = () => {
             <VertiCamLogo size="medium" />
           </View>
 
-          {/* Alternador Criar Conta / Entrar (apenas após pagamento aprovado) */}
-          {canSignup ? (
-            <View style={styles.modeToggleRow}>
-              <TouchableOpacity
-                style={[styles.modeTab, mode === 'signup' && styles.modeTabActive]}
-                onPress={() => {
-                  setMode('signup');
-                  setStep('credentials');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.modeTabText, mode === 'signup' && styles.modeTabTextActive]}>
-                  {copy.tabSignup}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modeTab, mode === 'login' && styles.modeTabActive]}
-                onPress={() => {
-                  setMode('login');
-                  setErrorMessage(null);
-                  setInfoMessage(null);
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.modeTabText, mode === 'login' && styles.modeTabTextActive]}>
-                  {copy.tabLogin}
-                </Text>
-              </TouchableOpacity>
+          {/* Quem volta do pagamento: confirmação de que a compra deu certo (sem abas Criar/Entrar) */}
+          {canSignup && mode === 'signup' ? (
+            <View style={styles.infoBox}>
+              <Text style={styles.paidBannerTitle}>{copy.paidBannerTitle}</Text>
+              <Text style={styles.infoText}>{copy.paidBannerText}</Text>
             </View>
           ) : null}
 
@@ -416,6 +401,20 @@ export const ActivateAccountScreen: React.FC = () => {
                   </>
                 )}
               </TouchableOpacity>
+              {canSignup ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setMode('signup');
+                    setStep('credentials');
+                    setErrorMessage(null);
+                    setInfoMessage(null);
+                  }}
+                  activeOpacity={0.7}
+                  style={styles.switchModeLink}
+                >
+                  <Text style={styles.switchModeLinkText}>{copy.noAccountLink}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : (
             /* ═══════════════════ CRIAR CONTA (APENAS NOME, E-MAIL E SENHA) ═══════════════════ */
@@ -455,6 +454,34 @@ export const ActivateAccountScreen: React.FC = () => {
                     autoCorrect={false}
                   />
                 </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{copy.confirmEmailLabel}</Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    emailConfirmMismatch ? styles.inputWrapperError : null,
+                  ]}
+                >
+                  <Mail size={16} color="#71717A" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.input}
+                    value={confirmEmail}
+                    onChangeText={setConfirmEmail}
+                    placeholder={copy.confirmEmailPlaceholder}
+                    placeholderTextColor="#52525B"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="off"
+                    importantForAutofill="no"
+                    {...({ onPaste: (e: any) => e?.preventDefault?.() } as any)}
+                  />
+                </View>
+                {emailConfirmMismatch ? (
+                  <Text style={styles.fieldErrorText}>{copy.errors.emailsMismatch}</Text>
+                ) : null}
               </View>
 
               <View style={styles.inputGroup}>
@@ -512,6 +539,17 @@ export const ActivateAccountScreen: React.FC = () => {
                     <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.5} />
                   </>
                 )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setMode('login');
+                  setErrorMessage(null);
+                  setInfoMessage(null);
+                }}
+                activeOpacity={0.7}
+                style={styles.switchModeLink}
+              >
+                <Text style={styles.switchModeLinkText}>{copy.haveAccountLink}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -636,6 +674,23 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
   },
+  paidBannerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#34D399',
+    marginBottom: 2,
+  },
+  switchModeLink: {
+    alignSelf: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    marginTop: 2,
+  },
+  switchModeLinkText: {
+    fontSize: 12.5,
+    color: '#A1A1AA',
+    textDecorationLine: 'underline',
+  },
   infoText: {
     fontSize: 12,
     color: '#6EE7B7',
@@ -695,6 +750,15 @@ const styles = StyleSheet.create({
   },
   inputIcon: {
     marginRight: 9,
+  },
+  inputWrapperError: {
+    borderColor: 'rgba(244, 63, 74, 0.75)',
+  },
+  fieldErrorText: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#F87171',
   },
   input: {
     flex: 1,

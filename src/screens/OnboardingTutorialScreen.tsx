@@ -30,6 +30,7 @@ import { JumpTutorialPlayer } from '../components/JumpTutorialPlayer';
 import { fmt, getAppCopy, getFlowsCopy } from '../services/i18n';
 import { loadOnboardingStep, saveOnboardingStep } from '../utils/sessionDraftStorage';
 
+const INTRO_WATCHED_KEY = 'vc_intro_app_video_watched';
 const DAY_CYCLE = [1, 2, 3, 4, 5, 6, 0]; // Seg, Ter, Qua, Qui, Sex, Sáb, Dom
 const getCycleIndex = (dayId: number) => DAY_CYCLE.indexOf(dayId);
 
@@ -58,11 +59,40 @@ export const OnboardingTutorialScreen: React.FC = () => {
   // Se Peso e Altura já foram salvos no cadastro (ActivateAccountScreen), pula o passo 1 repetido
   // e cai direto na escolha dos dias de treino (Passo 1 de 5 -> Passo 2 de 5 Aquecimento).
   const hasSavedBiometrics = Boolean(userProfile.weightKg > 0 && userProfile.heightCm > 0);
+  // Quem já escolheu os dias e ainda não enviou a avaliação inicial volta sempre para o
+  // vídeo de apresentação do app (Passo 3), com o botão para a avaliação inicial.
+  const hasChosenDays = Boolean(userProfile.workoutDays && userProfile.workoutDays.length > 0);
+  const isEvaluatedAtStart = Boolean(
+    userProfile.hasCompletedInitialEvaluation || officialEvaluations.length > 0 || jumpHistory.length > 0
+  );
   const [step, setStep] = useState<1 | 2 | 3>(() => {
     const saved = loadOnboardingStep();
     if (saved) return hasSavedBiometrics && saved === 1 ? 2 : saved;
+    if (hasSavedBiometrics && hasChosenDays && !isEvaluatedAtStart) return 3;
     return hasSavedBiometrics ? 2 : 1;
   });
+
+  // Passo 3 tem duas fases: o vídeo de apresentação do app (obrigatório) e, depois do botão
+  // "Ir para a avaliação inicial", o vídeo de aquecimento da avaliação. Ao voltar para esta tela,
+  // começa sempre pelo vídeo de apresentação.
+  const [prepPhase, setPrepPhase] = useState<'intro' | 'warmup'>('intro');
+  const [introWatched, setIntroWatched] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(INTRO_WATCHED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const scrollRef = useRef<ScrollView | null>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step, prepPhase]);
+  const markIntroWatched = () => {
+    setIntroWatched(true);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(INTRO_WATCHED_KEY, '1');
+    } catch {}
+  };
 
   useEffect(() => {
     if (hasSavedBiometrics && step === 1) {
@@ -199,6 +229,7 @@ export const OnboardingTutorialScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
         showsVerticalScrollIndicator={false}
       >
@@ -207,7 +238,13 @@ export const OnboardingTutorialScreen: React.FC = () => {
           <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             {step > (hasSavedBiometrics ? 2 : 1) ? (
               <TouchableOpacity
-                onPress={() => setStep((step - 1) as 1 | 2)}
+                onPress={() => {
+                  if (step === 3 && prepPhase === 'warmup') {
+                    setPrepPhase('intro');
+                    return;
+                  }
+                  setStep((step - 1) as 1 | 2);
+                }}
                 style={{
                   width: 38,
                   height: 38,
@@ -497,7 +534,55 @@ export const OnboardingTutorialScreen: React.FC = () => {
         {/* ══════════════════════════════════════════════════════════════
             PASSO 3: EXPLICAÇÃO DIDÁTICA DA AVALIAÇÃO INICIAL
         ══════════════════════════════════════════════════════════════ */}
-        {step === 3 && (
+        {step === 3 && prepPhase === 'intro' && (
+          <View style={{ width: '100%', gap: 14 }}>
+            <View style={styles.tutorialHeroTitleBox}>
+              <View style={styles.tutorialHeroPill}>
+                <View style={styles.tutorialHeroPillDot} />
+                <Text style={styles.tutorialHeroPillText}>
+                  {language === 'pt'
+                    ? 'VÍDEO OBRIGATÓRIO'
+                    : language === 'it'
+                    ? 'VIDEO OBBLIGATORIO'
+                    : 'REQUIRED VIDEO'}
+                </Text>
+              </View>
+              <Text style={styles.tutorialHeroTitle}>
+                {language === 'pt' ? 'Conheça o ' : language === 'it' ? 'Scopri ' : 'Meet '}
+                <Text style={styles.tutorialHeroTitleRed}>
+                  {language === 'pt'
+                    ? 'VertiCam por dentro'
+                    : language === 'it'
+                    ? 'VertiCam da dentro'
+                    : 'VertiCam inside out'}
+                </Text>
+              </Text>
+              <View style={styles.tutorialHeroUnderline} />
+            </View>
+
+            {/* Apresentação do app: obrigatória; o botão para a avaliação inicial aparece no fim do vídeo
+                (e já fica liberado para quem assistiu inteiro uma vez neste aparelho). */}
+            <JumpTutorialPlayer
+              singleVideo="intro"
+              requireComplete={!introWatched}
+              preventSkip
+              hideCtaUntilComplete
+              showLanguageSelector
+              hideHeader
+              onCompleted={markIntroWatched}
+              ctaLabel={
+                language === 'pt'
+                  ? 'IR PARA A AVALIAÇÃO INICIAL'
+                  : language === 'it'
+                  ? 'VAI ALLA VALUTAZIONE INIZIALE'
+                  : 'GO TO THE INITIAL ASSESSMENT'
+              }
+              onReadyToRecord={() => setPrepPhase('warmup')}
+            />
+          </View>
+        )}
+
+        {step === 3 && prepPhase === 'warmup' && (
           <View style={{ width: '100%', gap: 14 }}>
             {/* TÍTULO BONITO E CHAMATIVO */}
             <View style={styles.tutorialHeroTitleBox}>
