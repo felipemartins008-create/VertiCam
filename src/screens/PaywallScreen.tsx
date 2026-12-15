@@ -189,13 +189,6 @@ export const PaywallScreen: React.FC = () => {
           >
             {legalCopy.footerLinks.terms}
           </Text>
-          <Text style={{ fontSize: 11, color: '#52525B' }}>•</Text>
-          <Text
-            style={{ fontSize: 11, color: '#A1A1AA', textDecorationLine: 'underline' }}
-            onPress={() => setLegalModalTab('refund')}
-          >
-            {legalCopy.footerLinks.refund}
-          </Text>
         </View>
       </View>
 

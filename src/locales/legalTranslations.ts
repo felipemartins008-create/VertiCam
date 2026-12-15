@@ -866,9 +866,34 @@ function withProcessorsSection(dict: LegalDictionary, language: SupportedLanguag
   };
 }
 
+const TERMS_CANCEL_SECTION: Record<string, LegalSection> = {
+  pt: { title: "Cancelamento e Reembolso", body: "Você pode cancelar a renovação a qualquer momento pelo próprio app, em Perfil → Gerenciar plano, sem multa. O acesso continua até o fim do período já pago. Garantia: nos primeiros 7 dias após o primeiro pagamento (14 dias na União Europeia), devolvemos 100% do valor, por qualquer motivo — basta pedir pelo e-mail appverticam@gmail.com com o e-mail usado na compra." },
+  it: { title: "Disdetta e Rimborso", body: "Puoi disdire il rinnovo in qualsiasi momento direttamente nell’app, in Profilo → Gestisci piano, senza penali. L’accesso resta attivo fino alla fine del periodo già pagato. Garanzia: entro 14 giorni dal primo pagamento ti rimborsiamo il 100%, per qualsiasi motivo (diritto di recesso UE) — basta scrivere a appverticam@gmail.com indicando l’e-mail usata per l’acquisto." },
+  en: { title: "Cancellation and Refunds", body: "You can cancel renewal at any time in the app, under Profile → Manage plan, with no fees. Access continues until the end of the period already paid. Guarantee: within 7 days of your first payment (14 days in the European Union), we refund 100%, for any reason — just email appverticam@gmail.com with the email used at checkout." },
+  es: { title: "Cancelación y Reembolso", body: "Puedes cancelar la renovación en cualquier momento desde la app, en Perfil → Gestionar plan, sin penalización. El acceso sigue activo hasta el final del periodo ya pagado. Garantía: dentro de los 7 días posteriores al primer pago (14 días en la Unión Europea) te devolvemos el 100%, por cualquier motivo; solo escribe a appverticam@gmail.com con el correo usado en la compra." },
+  fr: { title: "Résiliation et Remboursement", body: "Vous pouvez résilier le renouvellement à tout moment dans l’app, dans Profil → Gérer l’abonnement, sans frais. L’accès reste actif jusqu’à la fin de la période déjà payée. Garantie : dans les 14 jours suivant le premier paiement (droit de rétractation UE), nous remboursons 100 %, pour toute raison — écrivez à appverticam@gmail.com avec l’e-mail utilisé lors de l’achat." },
+  de: { title: "Kündigung und Erstattung", body: "Du kannst die Verlängerung jederzeit in der App unter Profil → Abo verwalten kündigen, ohne Gebühren. Der Zugang bleibt bis zum Ende des bereits bezahlten Zeitraums aktiv. Garantie: Innerhalb von 14 Tagen nach der ersten Zahlung (EU-Widerrufsrecht) erstatten wir 100 %, aus jedem Grund – schreib an appverticam@gmail.com mit der beim Kauf verwendeten E-Mail." },
+  pl: { title: "Rezygnacja i Zwrot", body: "Możesz w każdej chwili zrezygnować z odnowienia w aplikacji, w Profil → Zarządzaj planem, bez opłat. Dostęp trwa do końca opłaconego okresu. Gwarancja: w ciągu 14 dni od pierwszej płatności (prawo odstąpienia w UE) zwracamy 100%, z dowolnego powodu — napisz na appverticam@gmail.com, podając e-mail użyty przy zakupie." },
+  tr: { title: "İptal ve İade", body: "Yenilemeyi istediğin zaman uygulamada Profil → Planı yönet bölümünden ücretsiz iptal edebilirsin. Erişim, ödenmiş dönemin sonuna kadar devam eder. Garanti: ilk ödemeden sonraki 7 gün içinde (Avrupa Birliği’nde 14 gün) herhangi bir nedenle %100 iade ederiz — satın alımda kullandığın e-posta ile appverticam@gmail.com adresine yaz." },
+  ru: { title: "Отмена и возврат", body: "Отменить продление можно в любой момент в приложении: Профиль → Управление планом, без штрафов. Доступ сохраняется до конца уже оплаченного периода. Гарантия: в течение 7 дней после первого платежа (14 дней в Евросоюзе) мы вернём 100% по любой причине — напишите на appverticam@gmail.com, указав e-mail, использованный при покупке." },
+  ja: { title: "解約と返金", body: "自動更新はアプリの「プロフィール → プランを管理」からいつでも無料で解約できます。支払い済みの期間が終わるまで利用できます。保証：初回のお支払いから7日以内（EUでは14日以内）であれば、理由を問わず全額返金します。購入時のメールアドレスを添えて appverticam@gmail.com までご連絡ください。" },
+  ko: { title: "해지 및 환불", body: "앱의 프로필 → 플랜 관리에서 언제든지 위약금 없이 자동 갱신을 해지할 수 있습니다. 이미 결제한 기간이 끝날 때까지 이용할 수 있습니다. 보장: 첫 결제 후 7일 이내(EU는 14일 이내)라면 이유와 관계없이 100% 환불해 드립니다. 구매 시 사용한 이메일과 함께 appverticam@gmail.com으로 문의해 주세요." },
+};
+
+// Cancelamento e reembolso ficam nos Termos (a aba própria saiu). Cancelar é pelo app; reembolso, por e-mail.
+function withTermsCancelSection(dict: LegalDictionary, language: SupportedLanguage): LegalDictionary {
+  const extra = TERMS_CANCEL_SECTION[language] || TERMS_CANCEL_SECTION.en;
+  const merged = [...dict.docs.terms.sections, extra].map((sec, idx) => ({
+    ...sec,
+    title: `${idx + 1}. ${sec.title.replace(/^\d+\.\s*/, '')}`,
+  }));
+  return { ...dict, docs: { ...dict.docs, terms: { ...dict.docs.terms, sections: merged } } };
+}
+
 export function getLegalCopy(language: SupportedLanguage): LegalDictionary {
   const dict = LEGAL_TRANSLATIONS[language] || LEGAL_TRANSLATIONS.en;
-  return withProcessorsSection(dict, LEGAL_TRANSLATIONS[language] ? language : 'en');
+  const lang = LEGAL_TRANSLATIONS[language] ? language : 'en';
+  return withTermsCancelSection(withProcessorsSection(dict, lang), lang);
 }
 
 export function detectLegalDocFromUrl(): LegalDocTab | null {

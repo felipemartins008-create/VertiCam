@@ -10,7 +10,7 @@ import {
   Linking,
   Platform,
 } from 'react-native';
-import { ShieldCheck, FileText, RotateCcw, X, ArrowLeft, Mail } from 'lucide-react-native';
+import { ShieldCheck, FileText, X, ArrowLeft, Mail } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
 import {
@@ -32,10 +32,12 @@ export const LegalDocumentView: React.FC<LegalDocumentViewProps> = ({
 }) => {
   const { language } = useApp();
   const copy = getLegalCopy(language);
-  const [activeTab, setActiveTab] = useState<LegalDocTab>(initialTab);
+  // A aba "Cancelamento" saiu: links antigos para ela (/refund) abrem os Termos, que agora trazem o cancelamento.
+  const normalizeTab = (t: LegalDocTab): LegalDocTab => (t === 'refund' ? 'terms' : t);
+  const [activeTab, setActiveTab] = useState<LegalDocTab>(normalizeTab(initialTab));
 
   useEffect(() => {
-    setActiveTab(initialTab);
+    setActiveTab(normalizeTab(initialTab));
   }, [initialTab]);
 
   const doc = copy.docs[activeTab];
@@ -112,24 +114,6 @@ export const LegalDocumentView: React.FC<LegalDocumentViewProps> = ({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'refund' && styles.tabBtnActive]}
-            onPress={() => handleSelectTab('refund')}
-            activeOpacity={0.8}
-          >
-            <RotateCcw
-              size={14}
-              color={activeTab === 'refund' ? '#FFFFFF' : '#A1A1AA'}
-            />
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === 'refund' && styles.tabTextActive,
-              ]}
-            >
-              {copy.tabs.refund}
-            </Text>
-          </TouchableOpacity>
         </View>
 
         {/* Document Content */}

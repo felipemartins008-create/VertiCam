@@ -1238,9 +1238,6 @@ export const LandingScreen: React.FC = () => {
               <Text style={styles.footerLink} onPress={() => openLink('/privacy')}>
                 {t.footer.privacy}
               </Text>
-              <Text style={styles.footerLink} onPress={() => openLink('/refund')}>
-                {t.footer.refund}
-              </Text>
             </View>
           </View>
           <View style={[styles.inner, styles.footerBottom]}>

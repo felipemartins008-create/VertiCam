@@ -474,13 +474,6 @@ export const ProfileScreen: React.FC = () => {
             >
               <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.terms}</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.stripePortalBtn, { flex: 1, minWidth: 120, marginTop: 0 }]}
-              onPress={() => setLegalModalTab('refund')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.stripePortalBtnText}>{legalCopy.tabs.refund}</Text>
-            </TouchableOpacity>
           </View>
 
           {/* Consentimentos (podem ser alterados a qualquer momento) */}
