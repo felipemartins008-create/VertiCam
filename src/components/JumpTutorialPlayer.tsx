@@ -233,6 +233,29 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  // ── Diagnóstico temporário (web app do iPhone): manda a sequência de eventos do vídeo ao servidor
+  const diagLogRef = useRef<string[]>([]);
+  const diag = (what: string) => {
+    try {
+      const el = videoRef.current;
+      const t = Math.round((typeof performance !== 'undefined' ? performance.now() : 0) / 100) / 10;
+      const line = `${t}s ${what} rs=${el ? el.readyState : '-'} ns=${el ? el.networkState : '-'} p=${el ? (el.paused ? 1 : 0) : '-'} m=${el ? (el.muted ? 1 : 0) : '-'} ct=${el ? Math.round(el.currentTime * 10) / 10 : '-'}`;
+      diagLogRef.current.push(line);
+      if (diagLogRef.current.length > 60) diagLogRef.current.shift();
+      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied/.test(what);
+      if (important && typeof navigator !== 'undefined' && (navigator as any).sendBeacon) {
+        const payload = JSON.stringify({
+          build: 'diag-2',
+          standalone: (navigator as any).standalone === true || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches),
+          ua: navigator.userAgent,
+          src: videoSrc,
+          log: diagLogRef.current.slice(-25),
+        });
+        (navigator as any).sendBeacon('/api/diag', new Blob([payload], { type: 'text/plain' }));
+      }
+    } catch {}
+  };
+
   const currentVideo: TutorialVideoKey = singleVideo ?? activeTab;
   const meta = TUTORIAL_META[selectedLang];
   const currentMeta = meta.tabs[currentVideo];
@@ -274,11 +297,14 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     let cancelled = false;
     el.muted = isMuted;
     el.currentTime = 0;
+    diag('autoplay-start');
     el.play()
       .then(() => {
+        diag('autoplay-ok');
         if (!cancelled) setIsPlaying(true);
       })
-      .catch(() => {
+      .catch((e: any) => {
+        diag(`autoplay-reject ${(e && e.name) || ''}`);
         if (cancelled) return;
         // Se o navegador bloquear autoplay com som na 1ª tela sem gesto prévio, inicia mudo ou espera clique
         if (!el.muted) {
@@ -358,14 +384,28 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     const el = videoRef.current;
     if (!el) return;
     setPlayError(null);
+    diag('tap');
     if (el.ended) el.currentTime = 0;
+    let settled = false;
+    setTimeout(() => {
+      if (!settled && el.paused) {
+        diag('timeout4s');
+        setPlayError(`TIMEOUT rs=${el.readyState} ns=${el.networkState}`);
+      }
+    }, 4000);
     const p = el.play();
     if (!p || typeof p.then !== 'function') {
       setIsPlaying(true);
       return;
     }
-    p.then(() => setIsPlaying(true)).catch((err1: any) => {
+    p.then(() => {
+      settled = true;
+      diag('play-ok');
+      setIsPlaying(true);
+    }).catch((err1: any) => {
+      settled = true;
       const name1 = (err1 && err1.name) || 'Error';
+      diag(`reject1 ${name1} ${(err1 && err1.message) || ''}`);
       // 2ª tentativa: recarrega a fonte e toca (com som; se recusar com som, tenta mudo)
       try {
         el.load();
@@ -378,6 +418,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
           el.play()
             .then(() => setIsPlaying(true))
             .catch((err3: any) => {
+              diag(`reject3 ${(err3 && err3.name) || ''} ${(err3 && err3.message) || ''}`);
               setIsPlaying(false);
               setPlayError(`${name1}${err3 && err3.name && err3.name !== name1 ? ' / ' + err3.name : ''}`);
               try {
@@ -389,6 +430,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   };
 
   const togglePlay = () => {
+    diag(`toggle-tap isPlayingState=${isPlaying ? 1 : 0}`);
     if (videoRef.current) {
       if (videoRef.current.paused || videoRef.current.ended) {
         playFromGesture();
@@ -538,7 +580,20 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
-                onError={() => setHasError(true)}
+                onError={(e) => {
+                  const me = e.currentTarget.error;
+                  diag(`error code=${me ? me.code : '?'} msg=${me ? me.message : ''}`);
+                  setHasError(true);
+                }}
+                onLoadStart={() => diag('loadstart')}
+                onLoadedData={() => diag('loadeddata')}
+                onCanPlay={() => diag('canplay')}
+                onPlaying={() => diag('playing')}
+                onWaiting={() => diag('waiting')}
+                onStalled={() => diag('stalled')}
+                onSuspend={() => diag('suspend')}
+                onAbort={() => diag('abort')}
+                onEmptied={() => diag('emptied')}
                 style={{
                   width: '100%',
                   height: 'auto',
