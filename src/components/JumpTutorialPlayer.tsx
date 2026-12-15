@@ -193,6 +193,20 @@ function normalizeInitialTab(tab?: TutorialVideoKey | 'setup'): TutorialVideoKey
   return tab;
 }
 
+const STALL_COPY: Record<string, { title: string; body: string; how: string; skip: string; steps: string }> = {
+  pt: { title: "O vídeo travou", body: "O iPhone está com uma falha que trava vídeos nos apps da tela inicial. Para assistir, reinicie o celular e abra o VertiCam de novo.", how: "Como reiniciar", skip: "Continuar sem o vídeo", steps: "1. Segure o botão lateral e um dos botões de volume até aparecer o controle deslizante.\n2. Arraste para desligar.\n3. Espere 30 segundos e segure o botão lateral até aparecer a maçã.\n4. Abra o VertiCam pela tela inicial." },
+  it: { title: "Il video si è bloccato", body: "L’iPhone ha un problema che blocca i video nelle app della schermata Home. Per guardarlo, riavvia il telefono e riapri VertiCam.", how: "Come riavviare", skip: "Continua senza video", steps: "1. Tieni premuti il tasto laterale e uno dei tasti volume finché compare il cursore.\n2. Trascinalo per spegnere.\n3. Aspetta 30 secondi e tieni premuto il tasto laterale finché compare la mela.\n4. Apri VertiCam dalla schermata Home." },
+  en: { title: "The video froze", body: "iPhone has a bug that freezes videos in Home Screen apps. To watch it, restart your phone and open VertiCam again.", how: "How to restart", skip: "Continue without the video", steps: "1. Press and hold the side button and either volume button until the slider appears.\n2. Drag it to power off.\n3. Wait 30 seconds, then hold the side button until the Apple logo appears.\n4. Open VertiCam from your Home Screen." },
+  es: { title: "El video se trabó", body: "El iPhone tiene una falla que traba los videos en las apps de la pantalla de inicio. Para verlo, reinicia el teléfono y vuelve a abrir VertiCam.", how: "Cómo reiniciar", skip: "Continuar sin el video", steps: "1. Mantén pulsados el botón lateral y uno de volumen hasta que aparezca el control deslizante.\n2. Deslízalo para apagar.\n3. Espera 30 segundos y mantén pulsado el botón lateral hasta ver la manzana.\n4. Abre VertiCam desde la pantalla de inicio." },
+  fr: { title: "La vidéo est bloquée", body: "L’iPhone a un bug qui bloque les vidéos dans les apps de l’écran d’accueil. Pour la regarder, redémarrez le téléphone et rouvrez VertiCam.", how: "Comment redémarrer", skip: "Continuer sans la vidéo", steps: "1. Maintenez le bouton latéral et un bouton de volume jusqu’à l’apparition du curseur.\n2. Faites-le glisser pour éteindre.\n3. Attendez 30 secondes puis maintenez le bouton latéral jusqu’à la pomme.\n4. Ouvrez VertiCam depuis l’écran d’accueil." },
+  de: { title: "Das Video hängt", body: "Das iPhone hat einen Fehler, der Videos in Home-Bildschirm-Apps einfrieren lässt. Starte das Handy neu und öffne VertiCam erneut, um es anzusehen.", how: "So startest du neu", skip: "Ohne Video weiter", steps: "1. Halte die Seitentaste und eine Lautstärketaste gedrückt, bis der Schieberegler erscheint.\n2. Schiebe ihn zum Ausschalten.\n3. Warte 30 Sekunden und halte die Seitentaste, bis der Apfel erscheint.\n4. Öffne VertiCam über den Home-Bildschirm." },
+  pl: { title: "Wideo się zacięło", body: "iPhone ma błąd, który blokuje wideo w aplikacjach z ekranu początkowego. Aby je obejrzeć, uruchom telefon ponownie i otwórz VertiCam.", how: "Jak uruchomić ponownie", skip: "Kontynuuj bez wideo", steps: "1. Przytrzymaj przycisk boczny i jeden z przycisków głośności, aż pojawi się suwak.\n2. Przesuń go, aby wyłączyć.\n3. Odczekaj 30 sekund i przytrzymaj przycisk boczny, aż pojawi się jabłko.\n4. Otwórz VertiCam z ekranu początkowego." },
+  tr: { title: "Video takıldı", body: "iPhone’da ana ekran uygulamalarında videoları donduran bir hata var. İzlemek için telefonu yeniden başlatıp VertiCam’i tekrar aç.", how: "Nasıl yeniden başlatılır", skip: "Videosuz devam et", steps: "1. Kaydırıcı görünene kadar yan tuşa ve ses tuşlarından birine basılı tut.\n2. Kapatmak için kaydır.\n3. 30 saniye bekle, elma görünene kadar yan tuşa basılı tut.\n4. VertiCam’i ana ekrandan aç." },
+  ru: { title: "Видео зависло", body: "На iPhone есть ошибка, из‑за которой видео зависает в приложениях с экрана «Домой». Чтобы посмотреть, перезагрузите телефон и снова откройте VertiCam.", how: "Как перезагрузить", skip: "Продолжить без видео", steps: "1. Удерживайте боковую кнопку и одну из кнопок громкости, пока не появится ползунок.\n2. Сдвиньте его, чтобы выключить.\n3. Подождите 30 секунд и удерживайте боковую кнопку до появления логотипа Apple.\n4. Откройте VertiCam с экрана «Домой»." },
+  ja: { title: "動画が止まりました", body: "iPhone の不具合で、ホーム画面のアプリでは動画が止まることがあります。見るには iPhone を再起動して VertiCam を開き直してください。", how: "再起動の方法", skip: "動画なしで続ける", steps: "1. サイドボタンと音量ボタンのどちらかを、スライダが表示されるまで長押しします。\n2. スライダをドラッグして電源を切ります。\n3. 30秒待ってから、Appleロゴが表示されるまでサイドボタンを長押しします。\n4. ホーム画面から VertiCam を開きます。" },
+  ko: { title: "동영상이 멈췄습니다", body: "iPhone 홈 화면 앱에서 동영상이 멈추는 버그가 있습니다. 보려면 iPhone을 재시동한 뒤 VertiCam을 다시 여세요.", how: "재시동 방법", skip: "동영상 없이 계속", steps: "1. 슬라이더가 나타날 때까지 측면 버튼과 음량 버튼 중 하나를 길게 누릅니다.\n2. 밀어서 전원을 끕니다.\n3. 30초 기다린 뒤 Apple 로고가 나타날 때까지 측면 버튼을 길게 누릅니다.\n4. 홈 화면에서 VertiCam을 엽니다." },
+};
+
 export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   initialTab,
   singleVideo,
@@ -219,6 +233,9 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [playError, setPlayError] = useState<string | null>(null);
+  const [isStalled, setIsStalled] = useState<boolean>(false);
+  const [stallBypassed, setStallBypassed] = useState<boolean>(false);
+  const [showRestartHelp, setShowRestartHelp] = useState<boolean>(false);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   // ponto mais distante já assistido (para impedir pular o vídeo obrigatório)
   const maxWatchedSecRef = useRef<number>(0);
@@ -233,28 +250,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // ── Diagnóstico temporário (web app do iPhone): manda a sequência de eventos do vídeo ao servidor
-  const diagLogRef = useRef<string[]>([]);
-  const diag = (what: string) => {
-    try {
-      const el = videoRef.current;
-      const t = Math.round((typeof performance !== 'undefined' ? performance.now() : 0) / 100) / 10;
-      const line = `${t}s ${what} rs=${el ? el.readyState : '-'} ns=${el ? el.networkState : '-'} p=${el ? (el.paused ? 1 : 0) : '-'} m=${el ? (el.muted ? 1 : 0) : '-'} ct=${el ? Math.round(el.currentTime * 10) / 10 : '-'}`;
-      diagLogRef.current.push(line);
-      if (diagLogRef.current.length > 60) diagLogRef.current.shift();
-      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied|stall|advance|session|meta|reset|fullscreen|ended/.test(what);
-      if (important && typeof navigator !== 'undefined' && (navigator as any).sendBeacon) {
-        const payload = JSON.stringify({
-          build: 'diag-6',
-          standalone: (navigator as any).standalone === true || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches),
-          ua: navigator.userAgent,
-          src: videoSrc,
-          log: diagLogRef.current.slice(-25),
-        });
-        (navigator as any).sendBeacon('/api/diag', new Blob([payload], { type: 'text/plain' }));
-      }
-    } catch {}
-  };
 
   const currentVideo: TutorialVideoKey = singleVideo ?? activeTab;
   const meta = TUTORIAL_META[selectedLang];
@@ -276,6 +271,8 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   useEffect(() => {
     setHasCompleted(false);
     maxWatchedSecRef.current = 0;
+    setIsStalled(false);
+    setShowRestartHelp(false);
     setWatchProgress(0);
     setCurrentTimeSec(0);
     setDurationSec(0);
@@ -300,7 +297,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     // (No web app do iPhone, a tentativa automática deixava o vídeo preso e o toque não destravava.)
     el.muted = isMuted;
     setIsPlaying(false);
-    diag('ready-no-autoplay');
 
     // Cleanup obrigatório: ao desmontar ou trocar de vídeo, interrompe áudio imediatamente
     return () => {
@@ -311,18 +307,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
         el.currentTime = 0;
       } catch {}
     };
-  }, [videoSrc]);
-
-  // Saída do player nativo em tela cheia (iPhone): registra e sincroniza o estado
-  useEffect(() => {
-    const el = videoRef.current as any;
-    if (!el || typeof el.addEventListener !== 'function') return;
-    const onEnd = () => {
-      diag(`fullscreen-exit ended=${el.ended ? 1 : 0}`);
-      setIsPlaying(!el.paused);
-    };
-    el.addEventListener('webkitendfullscreen', onEnd);
-    return () => el.removeEventListener('webkitendfullscreen', onEnd);
   }, [videoSrc]);
 
   const handleTimeUpdate = () => {
@@ -372,63 +356,37 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   // Play iniciado pelo toque. No iPhone (principalmente no web app da tela inicial) o play() pode
   // ser recusado; antes ficava travado sem resposta. Agora tenta de novo recarregando o vídeo e,
   // se ainda falhar, mostra o motivo na tela.
+  // Web app da tela inicial no iPhone (iOS 26): falha conhecida do sistema deixa o vídeo
+  // "tocando" parado no 1º quadro depois que o app é reaberto. Só reiniciar o celular destrava.
+  const isIOSStandalone = () =>
+    typeof navigator !== 'undefined' &&
+    /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    ((navigator as any).standalone === true ||
+      (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+
   const playFromGesture = () => {
     const el = videoRef.current;
     if (!el) return;
     setPlayError(null);
-    // iPhone (web app da tela inicial): sessão de áudio de mídia, para o vídeo com som não travar
-    try {
-      const nav: any = navigator;
-      if (nav.audioSession) {
-        const before = nav.audioSession.type;
-        if (before !== 'playback') nav.audioSession.type = 'playback';
-        diag(`session ${before}->${nav.audioSession.type}`);
-      }
-    } catch {}
-    diag('tap');
-    // Web app da tela inicial no iPhone: o player da página trava no 1º quadro (falha do iOS).
-    // Abre direto no player nativo em tela cheia, dentro do mesmo toque (o iOS exige o gesto).
-    const isIOSStandalone =
-      typeof navigator !== 'undefined' &&
-      (((navigator as any).standalone === true) ||
-        (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) &&
-      /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const anyEl = el as any;
-    if (isIOSStandalone && typeof anyEl.webkitEnterFullscreen === 'function') {
-      try {
-        anyEl.webkitEnterFullscreen();
-        diag('fullscreen-enter');
-      } catch (e: any) {
-        diag(`fullscreen-fail ${(e && e.name) || ''} ${(e && e.message) || ''}`);
-      }
-    }
-    const startCt = el.currentTime;
-    setTimeout(() => {
-      if (el.paused) return;
-      diag(el.currentTime > startCt + 0.3 ? 'advance-ok' : 'stall-after-2s');
-    }, 2000);
     if (el.ended) el.currentTime = 0;
-    let settled = false;
-    setTimeout(() => {
-      if (!settled && el.paused) {
-        diag('timeout4s');
-        setPlayError(`TIMEOUT rs=${el.readyState} ns=${el.networkState}`);
-      }
-    }, 4000);
+    const startCt = el.currentTime;
+    // Vigia: se o tempo não andar em 2,5 s com o vídeo "tocando", mostra o aviso de reiniciar
+    if (isIOSStandalone()) {
+      setTimeout(() => {
+        if (!el.paused && el.currentTime <= startCt + 0.2) {
+          el.pause();
+          setIsPlaying(false);
+          setIsStalled(true);
+        }
+      }, 2500);
+    }
     const p = el.play();
     if (!p || typeof p.then !== 'function') {
       setIsPlaying(true);
       return;
     }
-    p.then(() => {
-      settled = true;
-      diag('play-ok');
-      setIsPlaying(true);
-    }).catch((err1: any) => {
-      settled = true;
-      const name1 = (err1 && err1.name) || 'Error';
-      diag(`reject1 ${name1} ${(err1 && err1.message) || ''}`);
-      // 2ª tentativa: recarrega a fonte e toca (com som; se recusar com som, tenta mudo)
+    p.then(() => setIsPlaying(true)).catch(() => {
+      // 2ª tentativa: recarrega a fonte e toca (se recusar com som, tenta mudo)
       try {
         el.load();
       } catch {}
@@ -439,20 +397,15 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
           setIsMuted(true);
           el.play()
             .then(() => setIsPlaying(true))
-            .catch((err3: any) => {
-              diag(`reject3 ${(err3 && err3.name) || ''} ${(err3 && err3.message) || ''}`);
+            .catch((err: any) => {
               setIsPlaying(false);
-              setPlayError(`${name1}${err3 && err3.name && err3.name !== name1 ? ' / ' + err3.name : ''}`);
-              try {
-                console.warn('[tutorial] play() recusado:', name1, err3 && err3.name, err3 && err3.message);
-              } catch {}
+              setPlayError((err && err.name) || 'Error');
             });
         });
     });
   };
 
   const togglePlay = () => {
-    diag(`toggle-tap isPlayingState=${isPlaying ? 1 : 0}`);
     if (videoRef.current) {
       if (videoRef.current.paused || videoRef.current.ended) {
         playFromGesture();
@@ -485,7 +438,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       : null;
 
   // Se o vídeo não carregar (arquivo ausente ou erro de rede), não prende o usuário no botão travado.
-  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError;
+  const isCtaLocked = requireComplete && Platform.OS === 'web' && !hasCompleted && !hasError && !stallBypassed;
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
@@ -597,28 +550,13 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 onClick={togglePlay}
                 onLoadedMetadata={(e) => {
                   const d = e.currentTarget.duration;
-                  diag(`meta-loaded dur=${Math.round(d)}`);
                   if (d && isFinite(d)) setDurationSec(d);
                 }}
                 onPlay={() => setIsPlaying(true)}
                 onPause={() => setIsPlaying(false)}
                 onTimeUpdate={handleTimeUpdate}
                 onEnded={handleEnded}
-                onError={(e) => {
-                  const me = e.currentTarget.error;
-                  diag(`error code=${me ? me.code : '?'} msg=${me ? me.message : ''}`);
-                  setHasError(true);
-                }}
-                onLoadStart={() => diag('loadstart')}
-                onDurationChange={(e) => diag(`meta dur=${Math.round(e.currentTarget.duration)}`)}
-                onLoadedData={() => diag('loadeddata')}
-                onCanPlay={() => diag('canplay')}
-                onPlaying={() => diag('playing')}
-                onWaiting={() => diag('waiting')}
-                onStalled={() => diag('stalled')}
-                onSuspend={() => diag('suspend')}
-                onAbort={() => diag('abort')}
-                onEmptied={() => diag('emptied')}
+                onError={() => setHasError(true)}
                 style={{
                   width: '100%',
                   height: 'auto',
@@ -833,7 +771,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
             )}
 
             {/* Overlay Play Central quando pausado */}
-            {!isPlaying && !hasError && (
+            {!isPlaying && !hasError && !isStalled && (
               <div
                 onClick={togglePlay}
                 style={{
@@ -883,6 +821,80 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                   : 'The video did not start. Tap again. Code: ') + playError}
               </div>
             )}
+            {isStalled && !hasError && (() => {
+              const sc = STALL_COPY[language] || STALL_COPY.en;
+              return (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: '20px',
+                    background: 'rgba(10, 10, 11, 0.9)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '22px',
+                    gap: '12px',
+                    textAlign: 'center',
+                    zIndex: 12,
+                  }}
+                >
+                  <div style={{ color: '#FFFFFF', fontSize: '17px', fontWeight: 800 }}>{sc.title}</div>
+                  <div style={{ color: '#D4D4D8', fontSize: '14px', lineHeight: '20px' }}>{sc.body}</div>
+                  {showRestartHelp ? (
+                    <div
+                      style={{
+                        color: '#E4E4E7',
+                        fontSize: '13px',
+                        lineHeight: '19px',
+                        textAlign: 'left',
+                        whiteSpace: 'pre-line',
+                        background: 'rgba(255,255,255,0.06)',
+                        borderRadius: '12px',
+                        padding: '12px',
+                      }}
+                    >
+                      {sc.steps}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setShowRestartHelp(true)}
+                      style={{
+                        padding: '10px 16px',
+                        borderRadius: '10px',
+                        backgroundColor: '#E61E2A',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        fontWeight: 800,
+                        fontSize: '14px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {sc.how}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setStallBypassed(true);
+                      setIsStalled(false);
+                      onCompletedRef.current?.();
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      background: 'none',
+                      border: 'none',
+                      color: '#A1A1AA',
+                      fontSize: '13px',
+                      textDecoration: 'underline',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {sc.skip}
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         ) : (
           <View style={styles.mobilePlaceholder}>
