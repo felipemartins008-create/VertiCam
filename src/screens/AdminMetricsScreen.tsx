@@ -166,7 +166,7 @@ export const AdminMetricsScreen: React.FC = () => {
   const [group, setGroup] = useState<Group>('channel');
   const [kind, setKind] = useState<Kind>('all');
   // Só a landing page está no ar (o quiz saiu do tráfego).
-  const funnel: FunnelFilter = 'lp';
+  const funnel = 'lp' as FunnelFilter;
   const [data, setData] = useState<Metrics | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'login' | 'forbidden' | 'error'>('loading');
   const [copied, setCopied] = useState<string | null>(null);
