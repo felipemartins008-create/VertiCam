@@ -215,7 +215,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [activeTab, setActiveTab] = useState<TutorialVideoKey>(
     singleVideo ?? normalizeInitialTab(initialTab)
   );
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
   const [playError, setPlayError] = useState<string | null>(null);
@@ -295,32 +295,11 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     }
 
     let cancelled = false;
+    // Sem play automático: o vídeo começa parado e só toca quando a pessoa toca no play.
+    // (No web app do iPhone, a tentativa automática deixava o vídeo preso e o toque não destravava.)
     el.muted = isMuted;
-    el.currentTime = 0;
-    diag('autoplay-start');
-    el.play()
-      .then(() => {
-        diag('autoplay-ok');
-        if (!cancelled) setIsPlaying(true);
-      })
-      .catch((e: any) => {
-        diag(`autoplay-reject ${(e && e.name) || ''}`);
-        if (cancelled) return;
-        // Se o navegador bloquear autoplay com som na 1ª tela sem gesto prévio, inicia mudo ou espera clique
-        if (!el.muted) {
-          el.muted = true;
-          setIsMuted(true);
-          el.play()
-            .then(() => {
-              if (!cancelled) setIsPlaying(true);
-            })
-            .catch(() => {
-              if (!cancelled) setIsPlaying(false);
-            });
-        } else {
-          setIsPlaying(false);
-        }
-      });
+    setIsPlaying(false);
+    diag('ready-no-autoplay');
 
     // Cleanup obrigatório: ao desmontar ou trocar de vídeo, interrompe áudio imediatamente
     return () => {
