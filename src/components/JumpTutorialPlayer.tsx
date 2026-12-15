@@ -542,6 +542,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 key={videoSrc}
                 ref={videoRef}
                 src={videoSrc}
+                poster={`/tutorials/posters/${currentVideo}-${selectedLang}.jpg`}
                 playsInline
                 loop={!requireComplete}
                 muted={isMuted}
