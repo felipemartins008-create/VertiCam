@@ -218,6 +218,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [hasError, setHasError] = useState<boolean>(false);
+  const [playError, setPlayError] = useState<string | null>(null);
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   // ponto mais distante já assistido (para impedir pular o vídeo obrigatório)
   const maxWatchedSecRef = useRef<number>(0);
@@ -350,14 +351,47 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
     setIsPlaying(false);
   };
 
+  // Play iniciado pelo toque. No iPhone (principalmente no web app da tela inicial) o play() pode
+  // ser recusado; antes ficava travado sem resposta. Agora tenta de novo recarregando o vídeo e,
+  // se ainda falhar, mostra o motivo na tela.
+  const playFromGesture = () => {
+    const el = videoRef.current;
+    if (!el) return;
+    setPlayError(null);
+    if (el.ended) el.currentTime = 0;
+    const p = el.play();
+    if (!p || typeof p.then !== 'function') {
+      setIsPlaying(true);
+      return;
+    }
+    p.then(() => setIsPlaying(true)).catch((err1: any) => {
+      const name1 = (err1 && err1.name) || 'Error';
+      // 2ª tentativa: recarrega a fonte e toca (com som; se recusar com som, tenta mudo)
+      try {
+        el.load();
+      } catch {}
+      el.play()
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          el.muted = true;
+          setIsMuted(true);
+          el.play()
+            .then(() => setIsPlaying(true))
+            .catch((err3: any) => {
+              setIsPlaying(false);
+              setPlayError(`${name1}${err3 && err3.name && err3.name !== name1 ? ' / ' + err3.name : ''}`);
+              try {
+                console.warn('[tutorial] play() recusado:', name1, err3 && err3.name, err3 && err3.message);
+              } catch {}
+            });
+        });
+    });
+  };
+
   const togglePlay = () => {
     if (videoRef.current) {
       if (videoRef.current.paused || videoRef.current.ended) {
-        if (videoRef.current.ended) {
-          videoRef.current.currentTime = 0;
-        }
-        videoRef.current.play();
-        setIsPlaying(true);
+        playFromGesture();
       } else {
         videoRef.current.pause();
         setIsPlaying(false);
@@ -376,8 +410,7 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const restartVideo = () => {
     if (videoRef.current) {
       videoRef.current.currentTime = 0;
-      videoRef.current.play();
-      setIsPlaying(true);
+      playFromGesture();
     }
   };
 
@@ -744,6 +777,31 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF">
                   <path d="M8 5v14l11-7z" />
                 </svg>
+              </div>
+            )}
+            {playError && !isPlaying && !hasError && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  right: '12px',
+                  top: 'calc(50% + 44px)',
+                  padding: '8px 10px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(10, 10, 11, 0.82)',
+                  color: '#FCA5A5',
+                  fontSize: '12px',
+                  lineHeight: '16px',
+                  textAlign: 'center',
+                  zIndex: 11,
+                  pointerEvents: 'none',
+                }}
+              >
+                {(language === 'it'
+                  ? 'Il video non è partito. Tocca di nuovo. Codice: '
+                  : language === 'pt'
+                  ? 'O vídeo não iniciou. Toque de novo. Código: '
+                  : 'The video did not start. Tap again. Code: ') + playError}
               </div>
             )}
           </div>
