@@ -222,7 +222,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   const [hasCompleted, setHasCompleted] = useState<boolean>(false);
   // ponto mais distante já assistido (para impedir pular o vídeo obrigatório)
   const maxWatchedSecRef = useRef<number>(0);
-  const resetAttemptsRef = useRef<number>(0);
   const onCompletedRef = useRef(onCompleted);
   onCompletedRef.current = onCompleted;
   useEffect(() => {
@@ -243,10 +242,10 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       const line = `${t}s ${what} rs=${el ? el.readyState : '-'} ns=${el ? el.networkState : '-'} p=${el ? (el.paused ? 1 : 0) : '-'} m=${el ? (el.muted ? 1 : 0) : '-'} ct=${el ? Math.round(el.currentTime * 10) / 10 : '-'}`;
       diagLogRef.current.push(line);
       if (diagLogRef.current.length > 60) diagLogRef.current.shift();
-      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied|stall|advance|session|meta|reset/.test(what);
+      const important = /tap|reject|timeout|error|stalled|playing|abort|emptied|stall|advance|session|meta|reset|fullscreen|ended/.test(what);
       if (important && typeof navigator !== 'undefined' && (navigator as any).sendBeacon) {
         const payload = JSON.stringify({
-          build: 'diag-5',
+          build: 'diag-6',
           standalone: (navigator as any).standalone === true || (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches),
           ua: navigator.userAgent,
           src: videoSrc,
@@ -277,7 +276,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   useEffect(() => {
     setHasCompleted(false);
     maxWatchedSecRef.current = 0;
-    resetAttemptsRef.current = 0;
     setWatchProgress(0);
     setCurrentTimeSec(0);
     setDurationSec(0);
@@ -313,6 +311,18 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
         el.currentTime = 0;
       } catch {}
     };
+  }, [videoSrc]);
+
+  // Saída do player nativo em tela cheia (iPhone): registra e sincroniza o estado
+  useEffect(() => {
+    const el = videoRef.current as any;
+    if (!el || typeof el.addEventListener !== 'function') return;
+    const onEnd = () => {
+      diag(`fullscreen-exit ended=${el.ended ? 1 : 0}`);
+      setIsPlaying(!el.paused);
+    };
+    el.addEventListener('webkitendfullscreen', onEnd);
+    return () => el.removeEventListener('webkitendfullscreen', onEnd);
   }, [videoSrc]);
 
   const handleTimeUpdate = () => {
@@ -362,49 +372,6 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
   // Play iniciado pelo toque. No iPhone (principalmente no web app da tela inicial) o play() pode
   // ser recusado; antes ficava travado sem resposta. Agora tenta de novo recarregando o vídeo e,
   // se ainda falhar, mostra o motivo na tela.
-  const resetAndReplay = (el: HTMLVideoElement, resumeAt: number) => {
-    if (resetAttemptsRef.current >= 2) {
-      diag('reset-giveup');
-      return;
-    }
-    resetAttemptsRef.current += 1;
-    try {
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
-      el.src = `${videoSrc}&r=${Date.now()}`;
-      el.load();
-      const onMeta = () => {
-        el.removeEventListener('loadedmetadata', onMeta);
-        try {
-          if (resumeAt > 0) el.currentTime = resumeAt;
-        } catch {}
-      };
-      el.addEventListener('loadedmetadata', onMeta);
-      const before = el.currentTime;
-      el.play()
-        .then(() => {
-          diag(`reset${resetAttemptsRef.current}-play-ok`);
-          setIsPlaying(true);
-          setTimeout(() => {
-            if (el.paused) return;
-            if (el.currentTime > before + 0.3) {
-              diag(`reset${resetAttemptsRef.current}-advance`);
-            } else {
-              diag(`reset${resetAttemptsRef.current}-still`);
-              resetAndReplay(el, resumeAt);
-            }
-          }, 2500);
-        })
-        .catch((e: any) => {
-          diag(`reset${resetAttemptsRef.current}-reject ${(e && e.name) || ''}`);
-          setIsPlaying(false);
-        });
-    } catch (e: any) {
-      diag(`reset-exception ${(e && e.message) || ''}`);
-    }
-  };
-
   const playFromGesture = () => {
     const el = videoRef.current;
     if (!el) return;
@@ -419,17 +386,26 @@ export const JumpTutorialPlayer: React.FC<JumpTutorialPlayerProps> = ({
       }
     } catch {}
     diag('tap');
-    // Vigia: "tocando" mas o tempo não anda = travado (falha do iOS nos web apps da tela inicial).
-    // Recarrega o vídeo do zero (apaga a fonte, coloca de novo) e toca outra vez.
+    // Web app da tela inicial no iPhone: o player da página trava no 1º quadro (falha do iOS).
+    // Abre direto no player nativo em tela cheia, dentro do mesmo toque (o iOS exige o gesto).
+    const isIOSStandalone =
+      typeof navigator !== 'undefined' &&
+      (((navigator as any).standalone === true) ||
+        (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) &&
+      /iPhone|iPad|iPod/.test(navigator.userAgent);
+    const anyEl = el as any;
+    if (isIOSStandalone && typeof anyEl.webkitEnterFullscreen === 'function') {
+      try {
+        anyEl.webkitEnterFullscreen();
+        diag('fullscreen-enter');
+      } catch (e: any) {
+        diag(`fullscreen-fail ${(e && e.name) || ''} ${(e && e.message) || ''}`);
+      }
+    }
     const startCt = el.currentTime;
     setTimeout(() => {
       if (el.paused) return;
-      if (el.currentTime > startCt + 0.3) {
-        diag('advance-ok');
-        return;
-      }
-      diag('stall -> reset');
-      resetAndReplay(el, startCt);
+      diag(el.currentTime > startCt + 0.3 ? 'advance-ok' : 'stall-after-2s');
     }, 2000);
     if (el.ended) el.currentTime = 0;
     let settled = false;
