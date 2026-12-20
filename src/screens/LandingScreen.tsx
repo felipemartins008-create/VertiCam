@@ -463,6 +463,7 @@ const VSL_BY_LANG: Partial<
       cta: string;
       soundHint: string;
       pausedLabel: string;
+      unlockAtSec: number;
     }
   >
 > = {
@@ -478,6 +479,7 @@ const VSL_BY_LANG: Partial<
     cta: 'CLIQUE PARA OUVIR',
     soundHint: 'Verifique se o som está ligado',
     pausedLabel: 'TOQUE PARA CONTINUAR',
+    unlockAtSec: 343, // 5m43s — início exato do pitch de preço ("Por isso, hoje você ativa o VertiCam...")
   },
   it: {
     src: `${VSL_CDN_BASE}/it.mp4`,
@@ -491,15 +493,35 @@ const VSL_BY_LANG: Partial<
     cta: 'TOCCA PER ASCOLTARE',
     soundHint: "Assicurati che l'audio sia attivo",
     pausedLabel: 'TOCCA PER CONTINUARE',
+    unlockAtSec: 367, // 6m07s — início exato do pitch de preço ("Per questo oggi attivi VertiCam...")
   },
 };
 
-const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number; compact?: boolean }> = ({ lang, width, compact }) => {
+const trackVslPixel = (eventName: string, lang: LandingLanguage) => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const fbq = (window as any).fbq;
+    if (typeof fbq === 'function') fbq('trackCustom', eventName, { lang, page: window.location.pathname });
+  } catch {}
+};
+
+const HeroVslPlayer: React.FC<{
+  lang: LandingLanguage;
+  width: number;
+  compact?: boolean;
+  onPitchUnlock?: () => void;
+}> = ({ lang, width, compact, onPitchUnlock }) => {
   const cfg = VSL_BY_LANG[lang];
   const videoRef = useRef<any>(null);
   const [activated, setActivated] = useState(false);
   const [paused, setPaused] = useState(false);
   const [smartPct, setSmartPct] = useState(0);
+  const milestonesRef = useRef<{ m25: boolean; m50: boolean; m75: boolean; pitch: boolean }>({
+    m25: false,
+    m50: false,
+    m75: false,
+    pitch: false,
+  });
 
   // Injeta animação de pulso estilo VTurb no Web
   useEffect(() => {
@@ -532,9 +554,9 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number; compact?: 
     }
   }, [lang]);
 
-  // Smart autoplay loop nos primeiros 8s (gancho) + barra inteligente após ativar som
+  // Smart autoplay loop nos primeiros 8s (gancho) + barra inteligente + métricas + unlock no pitch
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || !cfg) return;
     const v = videoRef.current as HTMLVideoElement | null;
     if (!v) return;
     const onTime = () => {
@@ -542,13 +564,21 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number; compact?: 
         if (v.currentTime >= 8.5) v.currentTime = 0;
       } else if (v.duration && v.duration > 0) {
         const raw = Math.min(1, Math.max(0, v.currentTime / v.duration));
-        // Curva estilo VTurb: avança um pouco mais rápido no início e desacelera suavemente
         setSmartPct(Math.pow(raw, 0.72) * 100);
+        const ms = milestonesRef.current;
+        if (!ms.m25 && raw >= 0.25) { ms.m25 = true; trackVslPixel('VSL_25', lang); }
+        if (!ms.m50 && raw >= 0.5) { ms.m50 = true; trackVslPixel('VSL_50', lang); }
+        if (!ms.m75 && raw >= 0.75) { ms.m75 = true; trackVslPixel('VSL_75', lang); }
+        if (!ms.pitch && v.currentTime >= cfg.unlockAtSec) {
+          ms.pitch = true;
+          trackVslPixel('VSL_PitchUnlock', lang);
+          onPitchUnlock?.();
+        }
       }
     };
     v.addEventListener('timeupdate', onTime);
     return () => v.removeEventListener('timeupdate', onTime);
-  }, [activated, lang]);
+  }, [activated, lang, cfg, onPitchUnlock]);
 
   if (!cfg) return null;
 
@@ -558,6 +588,7 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number; compact?: 
   const handleActivate = () => {
     setActivated(true);
     setPaused(false);
+    trackVslPixel('VSL_Play', lang);
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && Platform.OS === 'web') {
       try {
@@ -1033,6 +1064,44 @@ export const LandingScreen: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('3_months');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [scienceOpen, setScienceOpen] = useState(false);
+
+  // Funil VSL fechado (/vsl, /vsl-br, /vsl-pt, /vsl-it): esconde toda a LP até o narrador falar o preço
+  const [isVslGateRoute] = useState<boolean>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+    return /^\/vsl(-pt|-br|-it)?\/?$/i.test(window.location.pathname);
+  });
+
+  const [vslUnlocked, setVslUnlocked] = useState<boolean>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return true;
+    const isGate = /^\/vsl(-pt|-br|-it)?\/?$/i.test(window.location.pathname);
+    if (!isGate) return true;
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('unlock') === '1') return true;
+      return window.localStorage.getItem('vc_vsl_unlocked') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  // Auto-seleciona idioma em /vsl-it ou /vsl-br / /vsl-pt
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (p === '/vsl-it' && lang !== 'it') setLanguage('it');
+    else if ((p === '/vsl-br' || p === '/vsl-pt') && lang !== 'pt') setLanguage('pt');
+  }, []);
+
+  const handlePitchUnlock = () => {
+    setVslUnlocked(true);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('vc_vsl_unlocked', '1');
+      } catch {}
+    }
+  };
+
+  const vslLocked = isVslGateRoute && !vslUnlocked;
   const [scienceModuleId, setScienceModuleId] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [langOpen, setLangOpen] = useState(false);
@@ -1119,9 +1188,10 @@ export const LandingScreen: React.FC = () => {
       <ScrollView ref={scrollRef} style={styles.root} onScroll={onScroll} scrollEventThrottle={64} stickyHeaderIndices={[0]}>
         {/* Topo fixo */}
         <View style={styles.nav}>
-          <View style={styles.navInner}>
+          <View style={[styles.navInner, vslLocked && { justifyContent: 'center' }]}>
             <VertiCamLogo size="medium" />
-            <View style={styles.navRight}>
+            {!vslLocked ? (
+              <View style={styles.navRight}>
               {isDesktop ? (
                 <>
                   <Text style={styles.navLink} onPress={() => scrollTo(howY.current)}>
@@ -1163,20 +1233,25 @@ export const LandingScreen: React.FC = () => {
                 <Text style={styles.loginText}>{t.nav.login}</Text>
               </TouchableOpacity>
             </View>
+            ) : null}
           </View>
         </View>
 
         {/* Hero */}
         {(() => {
-          const vslCfg = VSL_BY_LANG[lang];
-          const mobileVslMode = Boolean(vslCfg) && !isDesktop;
-          const vslTitleSize = mobileVslMode ? Math.min(21, Math.max(17, Math.floor((width - 36) / 16.5))) : titleSize;
+          const vslCfg = VSL_BY_LANG[lang] || (vslLocked ? VSL_BY_LANG.pt : undefined);
+          const mobileVslMode = Boolean(vslCfg) && (!isDesktop || vslLocked);
+          const vslTitleSize = isDesktop && vslLocked
+            ? 34
+            : mobileVslMode
+              ? Math.min(21, Math.max(17, Math.floor((width - 36) / 16.5)))
+              : titleSize;
 
           if (mobileVslMode && vslCfg) {
-            // Mobile VSL-first: 1ª dobra limpa com Micro-tag + Headline enxuta + Vídeo VTurb (botões abaixo do vídeo)
+            // Mobile VSL-first (e também /vsl fechado em qualquer tela): Micro-tag + Headline + Vídeo VTurb
             return (
               <View
-                style={[styles.hero, { paddingTop: 16, paddingBottom: 34 }]}
+                style={[styles.hero, { paddingTop: vslLocked ? 22 : 16, paddingBottom: vslLocked ? 64 : 34 }]}
                 onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
               >
                 <HeroCurves />
@@ -1220,26 +1295,33 @@ export const LandingScreen: React.FC = () => {
                     </Text>
                   </View>
 
-                  <HeroVslPlayer lang={lang} width={phoneWidth} compact />
+                  <HeroVslPlayer
+                    lang={VSL_BY_LANG[lang] ? lang : 'pt'}
+                    width={isDesktop ? 340 : phoneWidth}
+                    compact={!isDesktop}
+                    onPitchUnlock={handlePitchUnlock}
+                  />
 
-                  <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
-                    <Text style={[styles.heroSubtitle, { textAlign: 'center', fontSize: 15, lineHeight: 22 }]}>
-                      {vslCfg.subtitle}
-                    </Text>
-                    <View style={[styles.heroButtons, { flexDirection: 'column' }]}>
-                      <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full />
-                      <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full />
+                  {!vslLocked ? (
+                    <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
+                      <Text style={[styles.heroSubtitle, { textAlign: 'center', fontSize: 15, lineHeight: 22 }]}>
+                        {vslCfg.subtitle}
+                      </Text>
+                      <View style={[styles.heroButtons, { flexDirection: 'column' }]}>
+                        <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full />
+                        <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full />
+                      </View>
+                      <Text style={[styles.heroMicro, { textAlign: 'center' }]}>{t.hero.micro}</Text>
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => openScienceModal(null)}
+                        style={[styles.heroScienceLinkRow, { alignSelf: 'center' }]}
+                      >
+                        <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
+                        <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
+                      </TouchableOpacity>
                     </View>
-                    <Text style={[styles.heroMicro, { textAlign: 'center' }]}>{t.hero.micro}</Text>
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      onPress={() => openScienceModal(null)}
-                      style={[styles.heroScienceLinkRow, { alignSelf: 'center' }]}
-                    >
-                      <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
-                      <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
-                    </TouchableOpacity>
-                  </View>
+                  ) : null}
                 </View>
               </View>
             );
@@ -1316,7 +1398,9 @@ export const LandingScreen: React.FC = () => {
           );
         })()}
 
-        {/* Recursos */}
+        {/* Recursos — ocultos em /vsl até o narrador falar o preço */}
+        {!vslLocked ? (
+          <>
         <View style={styles.section}>
           <View style={styles.inner}>
             <H2>{t.features.title}</H2>
@@ -1672,10 +1756,12 @@ export const LandingScreen: React.FC = () => {
             </Text>
           </View>
         </View>
+          </>
+        ) : null}
       </ScrollView>
 
       {/* Botão fixo no celular */}
-      {showSticky ? (
+      {showSticky && !vslLocked ? (
         <View style={styles.sticky}>
           <View style={{ flex: 1 }}>
             <Text style={styles.stickyPrice}>

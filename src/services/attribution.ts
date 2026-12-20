@@ -195,7 +195,7 @@ export function resolveEntryFunnel(): FunnelName {
     captureAttribution();
     const url = new URL(window.location.href);
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    if (path === '/lp') {
+    if (path === '/lp' || path === '/vsl' || path === '/vsl-pt' || path === '/vsl-br' || path === '/vsl-it') {
       currentFunnel = 'lp';
       return currentFunnel;
     }
