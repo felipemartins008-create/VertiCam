@@ -1249,7 +1249,7 @@ export const LandingScreen: React.FC = () => {
             <View style={styles.hero} onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
               <HeroCurves />
               <View style={[styles.inner, isDesktop && styles.heroRow]}>
-                <View style={[styles.heroText, isDesktop && { flex: 1 }]}>
+                <View style={[styles.heroText, isDesktop && { flex: 1, minWidth: 0 }]}>
                   {vslCfg ? (
                     <View
                       style={{
@@ -1267,11 +1267,20 @@ export const LandingScreen: React.FC = () => {
                       </Text>
                     </View>
                   ) : null}
-                  <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
+                  <Text
+                    style={[
+                      styles.heroTitle,
+                      {
+                        fontSize: vslCfg ? Math.min(40, titleSize) : titleSize,
+                        lineHeight: Math.round((vslCfg ? Math.min(40, titleSize) : titleSize) * 1.16),
+                      },
+                    ]}
+                  >
                     {vslCfg ? (
                       <>
-                        {vslCfg.headlineA} <Text style={styles.highlight}>{` ${vslCfg.headlineHighlight} `}</Text>{' '}
-                        {vslCfg.headlineB}
+                        {`${vslCfg.headlineA}\n`}
+                        <Text style={styles.highlight}>{` ${vslCfg.headlineHighlight} `}</Text>
+                        {`\n${vslCfg.headlineB}`}
                       </>
                     ) : (
                       <>
@@ -1767,7 +1776,6 @@ const styles = StyleSheet.create({
   highlight: {
     backgroundColor: RED,
     color: '#FFFFFF',
-    ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as any) : null),
   },
   heroSubtitle: { color: Colors.textSecondary, fontSize: 17, lineHeight: 26, maxWidth: 520, fontFamily: Fonts.body },
   heroButtons: { flexDirection: 'row', gap: 12, marginTop: 4 },
