@@ -536,6 +536,7 @@ function sendVslTrack(
     const qs = new URLSearchParams(window.location.search);
     const src = qs.get('utm_source') || (document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : 'direct');
     const payload = JSON.stringify({
+      vsl: 1,
       e: event,
       v: vid,
       s: sid,
@@ -547,9 +548,9 @@ function sendVslTrack(
       src,
     });
     if (navigator.sendBeacon) {
-      navigator.sendBeacon('/api/vsl-track', new Blob([payload], { type: 'application/json' }));
+      navigator.sendBeacon('/api/e', new Blob([payload], { type: 'application/json' }));
     } else {
-      fetch('/api/vsl-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+      fetch('/api/e', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
     }
   } catch {}
 }

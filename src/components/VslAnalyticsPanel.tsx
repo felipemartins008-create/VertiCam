@@ -125,8 +125,8 @@ export const VslAnalyticsPanel: React.FC = () => {
         setLoading(false);
         return;
       }
-      const qs = new URLSearchParams({ range, lang, page });
-      const res = await fetch(`/api/vsl-analytics?${qs.toString()}`, {
+      const qs = new URLSearchParams({ mode: 'vsl', range, lang, page });
+      const res = await fetch(`/api/admin-metrics?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json().catch(() => ({}));

@@ -51,8 +51,29 @@ module.exports = async (req, res) => {
   if (!ADMIN_USER_IDS.has(String(user.id).toLowerCase())) return res.status(403).json({ error: 'forbidden' });
 
   const query = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
-  const group = GROUPS.has(String(query.group)) ? String(query.group) : 'channel';
   const { from, to } = resolveRange(query);
+
+  // Modo VSL Analytics (?mode=vsl) consolidado aqui para respeitar limite de 12 funções da Vercel
+  if (String(query.mode) === 'vsl') {
+    const lang = ['pt', 'it', 'en'].includes(String(query.lang)) ? String(query.lang) : null;
+    const page = ['vsl', 'lp'].includes(String(query.page)) ? String(query.page) : null;
+    try {
+      const r = await httpsJson(`${SUPABASE_URL}/rest/v1/rpc/vsl_analytics`, {
+        method: 'POST',
+        headers: supabaseAdminHeaders(),
+        body: { p_from: from.toISOString(), p_to: to.toISOString(), p_lang: lang, p_page: page },
+      });
+      if (r.status !== 200) {
+        return res.status(502).json({ error: 'vsl_migration_pending', detail: r.data });
+      }
+      return res.status(200).json({ from: from.toISOString(), to: to.toISOString(), ...r.data });
+    } catch (err) {
+      console.error('[admin-metrics/vsl] error', err && err.message);
+      return res.status(500).json({ error: 'vsl_analytics_error' });
+    }
+  }
+
+  const group = GROUPS.has(String(query.group)) ? String(query.group) : 'channel';
   const funnel = query.funnel === 'quiz' || query.funnel === 'lp' ? query.funnel : null;
 
   try {

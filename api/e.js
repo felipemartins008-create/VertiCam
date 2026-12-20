@@ -3,7 +3,20 @@
 const { sanitizeTouch, sanitizeFirst, isVisitorId, normalizeFunnel, supabaseInsert, key, str } = require('./_lib/attribution');
 
 const EVENTS = new Set(['visit', 'quiz_start', 'offer_view', 'checkout_start']);
-const ALLOWED_HOST_RE = /^verticam\.vercel\.app$|^verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$|^(.+\.)?verticam\.app$/i;
+const VSL_EVENTS = new Set(['view', 'play', 'progress', 'pitch', 'cta_click']);
+const ALLOWED_HOST_RE = /^verticam\.vercel\.app$|^verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$|^(.+\.)?verticam\.app$|^localhost$|^127\.0\.0\.1$/i;
+
+function detectBrowser(ua) {
+  const s = String(ua || '').toLowerCase();
+  if (s.includes('instagram')) return 'Instagram';
+  if (s.includes('tiktok') || s.includes('bytedance') || s.includes('musical_ly')) return 'TikTok';
+  if (s.includes('fban') || s.includes('fbav')) return 'Facebook';
+  if (s.includes('edg/')) return 'Edge';
+  if (s.includes('crios') || (s.includes('chrome') && !s.includes('edg'))) return 'Chrome';
+  if (s.includes('safari') && !s.includes('chrome')) return 'Safari';
+  if (s.includes('firefox')) return 'Firefox';
+  return 'Outro';
+}
 
 function hostOf(url) {
   try {
@@ -56,7 +69,36 @@ module.exports = async (req, res) => {
   } catch {
     return res.status(400).end();
   }
-  if (!body || !EVENTS.has(body.e) || !isVisitorId(body.v)) return res.status(400).end();
+  if (!body) return res.status(400).end();
+
+  // Telemetria da VSL (estilo VTurb) consolidada aqui para manter <= 12 funções na Vercel
+  if (body.vsl === 1) {
+    if (!VSL_EVENTS.has(body.e)) return res.status(400).end();
+    const vid = str(body.v, 80);
+    const sid = str(body.s, 80);
+    if (!vid || !sid) return res.status(400).end();
+    try {
+      const r = await supabaseInsert('vsl_events', {
+        visitor_id: vid,
+        session_id: sid,
+        event: body.e,
+        lang: ['pt', 'it', 'en'].includes(String(body.l)) ? String(body.l) : 'pt',
+        page: str(body.p, 40) || '/vsl',
+        sec: Math.max(0, Math.min(3600, Math.floor(Number(body.sec) || 0))),
+        duration: Math.max(30, Math.min(3600, Math.floor(Number(body.dur) || 377))),
+        device: body.d === 'desktop' ? 'Desktop' : 'Mobile',
+        browser: detectBrowser(req.headers['user-agent']),
+        country: (str(req.headers['x-vercel-ip-country'], 2) || 'XX').toUpperCase(),
+        source: (str(body.src, 40) || 'direct').toLowerCase(),
+      });
+      if (!r.ok) console.error('[e/vsl] insert failed', r.status);
+    } catch (err) {
+      console.error('[e/vsl] error', err && err.message);
+    }
+    return res.status(204).end();
+  }
+
+  if (!EVENTS.has(body.e) || !isVisitorId(body.v)) return res.status(400).end();
 
   const touch = sanitizeTouch(body.a);
   const row = {
