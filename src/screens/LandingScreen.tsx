@@ -26,6 +26,7 @@ import {
   Lock,
   ShieldCheck,
   TrendingUp,
+  Volume2,
   X,
   Zap,
 } from 'lucide-react-native';
@@ -440,6 +441,161 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
             ) : null}
           </View>
         </View>
+      </View>
+    </View>
+  );
+};
+
+// ── Player VSL no Hero (PT e IT hospedados no Supabase Storage CDN) ─────────
+const VSL_CDN_BASE = 'https://beqonvotausteldwvhyz.supabase.co/storage/v1/object/public/vsl';
+const VSL_BY_LANG: Partial<Record<LandingLanguage, { src: string; poster: string; badge: string; cta: string; sub: string }>> = {
+  pt: {
+    src: `${VSL_CDN_BASE}/pt.mp4`,
+    poster: `${VSL_CDN_BASE}/pt-poster.jpg`,
+    badge: 'VÍDEO EXPLICATIVO · 6 MIN',
+    cta: 'TOQUE PARA ATIVAR O SOM',
+    sub: 'Veja como a câmera mede e calibra seu salto',
+  },
+  it: {
+    src: `${VSL_CDN_BASE}/it.mp4`,
+    poster: `${VSL_CDN_BASE}/it-poster.jpg`,
+    badge: 'VIDEO SPIEGAZIONE · 6 MIN',
+    cta: "TOCCA PER ATTIVARE L'AUDIO",
+    sub: 'Scopri come la fotocamera calibra il tuo salto',
+  },
+};
+
+const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number }> = ({ lang, width }) => {
+  const cfg = VSL_BY_LANG[lang];
+  const videoRef = useRef<any>(null);
+  const [activated, setActivated] = useState(false);
+
+  useEffect(() => {
+    setActivated(false);
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (v && Platform.OS === 'web') {
+      try {
+        v.muted = true;
+        v.loop = true;
+        v.currentTime = 0;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {}
+    }
+  }, [lang]);
+
+  if (!cfg) return null;
+
+  const playerW = Math.min(Math.max(width, 280), 340);
+  const playerH = Math.round((playerW * 16) / 9);
+
+  const handleActivate = () => {
+    setActivated(true);
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (v && Platform.OS === 'web') {
+      try {
+        v.currentTime = 0;
+        v.muted = false;
+        v.loop = false;
+        const p = v.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {}
+    }
+  };
+
+  return (
+    <View style={{ alignItems: 'center', width: playerW }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 7,
+          paddingHorizontal: 12,
+          paddingVertical: 5,
+          borderRadius: 999,
+          backgroundColor: 'rgba(230, 30, 42, 0.14)',
+          borderWidth: 1,
+          borderColor: 'rgba(230, 30, 42, 0.45)',
+          marginBottom: 10,
+        }}
+      >
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: RED }} />
+        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.9, fontFamily: Fonts.body }}>
+          {cfg.badge}
+        </Text>
+      </View>
+
+      <View
+        style={{
+          width: playerW,
+          height: playerH,
+          borderRadius: 24,
+          overflow: 'hidden',
+          backgroundColor: '#07070A',
+          borderWidth: 2,
+          borderColor: activated ? 'rgba(255,255,255,0.18)' : 'rgba(230, 30, 42, 0.72)',
+          ...(Platform.OS === 'web'
+            ? ({ boxShadow: '0 24px 64px rgba(0,0,0,0.65), 0 0 36px rgba(230,30,42,0.22)' } as any)
+            : null),
+        }}
+      >
+        {Platform.OS === 'web' ? (
+          <video
+            key={cfg.src}
+            ref={videoRef}
+            src={cfg.src}
+            poster={cfg.poster}
+            autoPlay
+            muted={!activated}
+            loop={!activated}
+            playsInline
+            controls={activated}
+            preload="metadata"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', backgroundColor: '#07070A' }}
+          />
+        ) : (
+          <Image source={{ uri: cfg.poster }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        )}
+
+        {!activated ? (
+          <TouchableOpacity
+            activeOpacity={0.92}
+            onPress={handleActivate}
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                justifyContent: 'center',
+                alignItems: 'center',
+                backgroundColor: 'rgba(7, 7, 10, 0.28)',
+                paddingHorizontal: 18,
+              },
+            ]}
+          >
+            <View
+              style={{
+                backgroundColor: 'rgba(230, 30, 42, 0.95)',
+                paddingHorizontal: 20,
+                paddingVertical: 15,
+                borderRadius: 18,
+                alignItems: 'center',
+                gap: 6,
+                borderWidth: 1.5,
+                borderColor: 'rgba(255,255,255,0.35)',
+                ...(Platform.OS === 'web'
+                  ? ({ boxShadow: '0 12px 32px rgba(230,30,42,0.55)' } as any)
+                  : null),
+              }}
+            >
+              <Volume2 size={28} color="#FFFFFF" strokeWidth={2.4} />
+              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900', letterSpacing: 0.6, textAlign: 'center', fontFamily: Fonts.body }}>
+                {cfg.cta}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: '600', textAlign: 'center', fontFamily: Fonts.body }}>
+                {cfg.sub}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -885,7 +1041,11 @@ export const LandingScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
             <View style={[styles.phoneWrap, isDesktop && { flex: 0.8, marginTop: 0 }]}>
-              <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
+              {VSL_BY_LANG[lang] ? (
+                <HeroVslPlayer lang={lang} width={phoneWidth} />
+              ) : (
+                <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
+              )}
             </View>
           </View>
         </View>
