@@ -1170,18 +1170,18 @@ export const LandingScreen: React.FC = () => {
         {(() => {
           const vslCfg = VSL_BY_LANG[lang];
           const mobileVslMode = Boolean(vslCfg) && !isDesktop;
-          const vslTitleSize = mobileVslMode ? 24 : titleSize;
+          const vslTitleSize = mobileVslMode ? Math.min(21, Math.max(17, Math.floor((width - 36) / 16.5))) : titleSize;
 
           if (mobileVslMode && vslCfg) {
             // Mobile VSL-first: 1ª dobra limpa com Micro-tag + Headline enxuta + Vídeo VTurb (botões abaixo do vídeo)
             return (
               <View
-                style={[styles.hero, { paddingTop: 18, paddingBottom: 34 }]}
+                style={[styles.hero, { paddingTop: 16, paddingBottom: 34 }]}
                 onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
               >
                 <HeroCurves />
-                <View style={[styles.inner, { alignItems: 'center', gap: 16 }]}>
-                  <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+                <View style={[styles.inner, { alignItems: 'center', gap: 14, width: '100%' }]}>
+                  <View style={{ alignItems: 'center', gap: 8, width: '100%', paddingHorizontal: 4 }}>
                     <View
                       style={{
                         paddingHorizontal: 12,
@@ -1201,14 +1201,22 @@ export const LandingScreen: React.FC = () => {
                         styles.heroTitle,
                         {
                           fontSize: vslTitleSize,
-                          lineHeight: Math.round(vslTitleSize * 1.18),
+                          lineHeight: Math.round(vslTitleSize * 1.28),
                           textAlign: 'center',
+                          width: '100%',
                         },
                       ]}
                     >
-                      {vslCfg.headlineA}{' '}
-                      <Text style={styles.highlight}>{` ${vslCfg.headlineHighlight} `}</Text>{' '}
-                      {vslCfg.headlineB}
+                      {`${vslCfg.headlineA}\n`}
+                      <Text
+                        style={[
+                          styles.highlight,
+                          Platform.OS === 'web' ? ({ whiteSpace: 'normal', paddingHorizontal: 6 } as any) : null,
+                        ]}
+                      >
+                        {` ${vslCfg.headlineHighlight} `}
+                      </Text>
+                      {`\n${vslCfg.headlineB}`}
                     </Text>
                   </View>
 
