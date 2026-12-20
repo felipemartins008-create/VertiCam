@@ -446,32 +446,80 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   );
 };
 
-// ── Player VSL no Hero (PT e IT hospedados no Supabase Storage CDN) ─────────
+// ── Player VSL estilo VTurb no Hero (PT e IT hospedados no Supabase CDN) ────
 const VSL_CDN_BASE = 'https://beqonvotausteldwvhyz.supabase.co/storage/v1/object/public/vsl';
-const VSL_BY_LANG: Partial<Record<LandingLanguage, { src: string; poster: string; badge: string; cta: string; sub: string }>> = {
+const VSL_BY_LANG: Partial<
+  Record<
+    LandingLanguage,
+    {
+      src: string;
+      poster: string;
+      eyebrow: string;
+      headlineA: string;
+      headlineHighlight: string;
+      headlineB: string;
+      subtitle: string;
+      startedLabel: string;
+      cta: string;
+      soundHint: string;
+      pausedLabel: string;
+    }
+  >
+> = {
   pt: {
     src: `${VSL_CDN_BASE}/pt.mp4`,
     poster: `${VSL_CDN_BASE}/pt-poster.jpg`,
-    badge: 'VÍDEO EXPLICATIVO · 6 MIN',
-    cta: 'TOQUE PARA ATIVAR O SOM',
-    sub: 'Veja como a câmera mede e calibra seu salto',
+    eyebrow: '🏐 PARA QUEM JOGA VÔLEI',
+    headlineA: 'COMO GANHAR',
+    headlineHighlight: '+20 CM DE IMPULSÃO',
+    headlineB: 'USANDO SÓ A CÂMERA DO CELULAR',
+    subtitle: 'O protocolo científico de 9 semanas que superou o treino comum em +30% — sem chutar peso e sem equipamentos caros.',
+    startedLabel: 'Seu vídeo já começou',
+    cta: 'CLIQUE PARA OUVIR',
+    soundHint: 'Verifique se o som está ligado',
+    pausedLabel: 'TOQUE PARA CONTINUAR',
   },
   it: {
     src: `${VSL_CDN_BASE}/it.mp4`,
     poster: `${VSL_CDN_BASE}/it-poster.jpg`,
-    badge: 'VIDEO SPIEGAZIONE · 6 MIN',
-    cta: "TOCCA PER ATTIVARE L'AUDIO",
-    sub: 'Scopri come la fotocamera calibra il tuo salto',
+    eyebrow: '🏐 PER CHI GIOCA A PALLAVOLO',
+    headlineA: 'COME GUADAGNARE',
+    headlineHighlight: '+20 CM DI SALTO',
+    headlineB: 'USANDO SOLO LA FOTOCAMERA',
+    subtitle: "Il protocollo scientifico di 9 settimane che ha superato l'allenamento classico di oltre il 30% — senza andare a caso.",
+    startedLabel: 'Il tuo video è già iniziato',
+    cta: 'TOCCA PER ASCOLTARE',
+    soundHint: "Assicurati che l'audio sia attivo",
+    pausedLabel: 'TOCCA PER CONTINUARE',
   },
 };
 
-const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number }> = ({ lang, width }) => {
+const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number; compact?: boolean }> = ({ lang, width, compact }) => {
   const cfg = VSL_BY_LANG[lang];
   const videoRef = useRef<any>(null);
   const [activated, setActivated] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [smartPct, setSmartPct] = useState(0);
+
+  // Injeta animação de pulso estilo VTurb no Web
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (document.getElementById('vc-vturb-pulse-kf')) return;
+    const st = document.createElement('style');
+    st.id = 'vc-vturb-pulse-kf';
+    st.textContent = `
+      @keyframes vcVturbPulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 12px 34px rgba(230,30,42,0.52); }
+        50% { transform: scale(1.045); box-shadow: 0 16px 46px rgba(230,30,42,0.78); }
+      }
+    `;
+    document.head.appendChild(st);
+  }, []);
 
   useEffect(() => {
     setActivated(false);
+    setPaused(false);
+    setSmartPct(0);
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && Platform.OS === 'web') {
       try {
@@ -484,13 +532,32 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number }> = ({ lan
     }
   }, [lang]);
 
+  // Smart autoplay loop nos primeiros 8s (gancho) + barra inteligente após ativar som
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (!v) return;
+    const onTime = () => {
+      if (!activated) {
+        if (v.currentTime >= 8.5) v.currentTime = 0;
+      } else if (v.duration && v.duration > 0) {
+        const raw = Math.min(1, Math.max(0, v.currentTime / v.duration));
+        // Curva estilo VTurb: avança um pouco mais rápido no início e desacelera suavemente
+        setSmartPct(Math.pow(raw, 0.72) * 100);
+      }
+    };
+    v.addEventListener('timeupdate', onTime);
+    return () => v.removeEventListener('timeupdate', onTime);
+  }, [activated, lang]);
+
   if (!cfg) return null;
 
-  const playerW = Math.min(Math.max(width, 280), 340);
+  const playerW = compact ? Math.min(Math.max(width, 250), 300) : Math.min(Math.max(width, 280), 336);
   const playerH = Math.round((playerW * 16) / 9);
 
   const handleActivate = () => {
     setActivated(true);
+    setPaused(false);
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && Platform.OS === 'web') {
       try {
@@ -503,39 +570,35 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number }> = ({ lan
     }
   };
 
+  const handleTogglePlay = () => {
+    if (!activated) {
+      handleActivate();
+      return;
+    }
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (!v || Platform.OS !== 'web') return;
+    if (v.paused) {
+      v.play().catch(() => {});
+      setPaused(false);
+    } else {
+      v.pause();
+      setPaused(true);
+    }
+  };
+
   return (
     <View style={{ alignItems: 'center', width: playerW }}>
       <View
         style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 7,
-          paddingHorizontal: 12,
-          paddingVertical: 5,
-          borderRadius: 999,
-          backgroundColor: 'rgba(230, 30, 42, 0.14)',
-          borderWidth: 1,
-          borderColor: 'rgba(230, 30, 42, 0.45)',
-          marginBottom: 10,
-        }}
-      >
-        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: RED }} />
-        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.9, fontFamily: Fonts.body }}>
-          {cfg.badge}
-        </Text>
-      </View>
-
-      <View
-        style={{
           width: playerW,
           height: playerH,
-          borderRadius: 24,
+          borderRadius: 22,
           overflow: 'hidden',
           backgroundColor: '#07070A',
           borderWidth: 2,
-          borderColor: activated ? 'rgba(255,255,255,0.18)' : 'rgba(230, 30, 42, 0.72)',
+          borderColor: activated ? 'rgba(255,255,255,0.16)' : 'rgba(230, 30, 42, 0.85)',
           ...(Platform.OS === 'web'
-            ? ({ boxShadow: '0 24px 64px rgba(0,0,0,0.65), 0 0 36px rgba(230,30,42,0.22)' } as any)
+            ? ({ boxShadow: '0 22px 58px rgba(0,0,0,0.7), 0 0 34px rgba(230,30,42,0.24)' } as any)
             : null),
         }}
       >
@@ -549,53 +612,140 @@ const HeroVslPlayer: React.FC<{ lang: LandingLanguage; width: number }> = ({ lan
             muted={!activated}
             loop={!activated}
             playsInline
-            controls={activated}
             preload="metadata"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', backgroundColor: '#07070A' }}
+            onClick={handleTogglePlay}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+              backgroundColor: '#07070A',
+              cursor: 'pointer',
+            }}
           />
         ) : (
           <Image source={{ uri: cfg.poster }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         )}
 
+        {/* Overlay estilo VTurb antes de ativar o som */}
         {!activated ? (
           <TouchableOpacity
-            activeOpacity={0.92}
+            activeOpacity={0.94}
             onPress={handleActivate}
             style={[
               StyleSheet.absoluteFill,
               {
                 justifyContent: 'center',
                 alignItems: 'center',
-                backgroundColor: 'rgba(7, 7, 10, 0.28)',
-                paddingHorizontal: 18,
+                backgroundColor: 'rgba(7, 7, 10, 0.34)',
+                paddingHorizontal: 16,
               },
             ]}
           >
             <View
               style={{
-                backgroundColor: 'rgba(230, 30, 42, 0.95)',
-                paddingHorizontal: 20,
-                paddingVertical: 15,
-                borderRadius: 18,
+                backgroundColor: 'rgba(230, 30, 42, 0.94)',
+                paddingHorizontal: 22,
+                paddingVertical: 18,
+                borderRadius: 20,
                 alignItems: 'center',
-                gap: 6,
-                borderWidth: 1.5,
-                borderColor: 'rgba(255,255,255,0.35)',
+                gap: 8,
+                borderWidth: 2,
+                borderColor: 'rgba(255,255,255,0.42)',
                 ...(Platform.OS === 'web'
-                  ? ({ boxShadow: '0 12px 32px rgba(230,30,42,0.55)' } as any)
+                  ? ({ animation: 'vcVturbPulse 1.8s ease-in-out infinite' } as any)
                   : null),
               }}
             >
-              <Volume2 size={28} color="#FFFFFF" strokeWidth={2.4} />
-              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900', letterSpacing: 0.6, textAlign: 'center', fontFamily: Fonts.body }}>
-                {cfg.cta}
+              <Text
+                style={{
+                  color: 'rgba(255,255,255,0.95)',
+                  fontSize: 12.5,
+                  fontWeight: '700',
+                  letterSpacing: 0.3,
+                  textAlign: 'center',
+                  fontFamily: Fonts.body,
+                }}
+              >
+                {cfg.startedLabel}
               </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 11.5, fontWeight: '600', textAlign: 'center', fontFamily: Fonts.body }}>
-                {cfg.sub}
+              <Volume2 size={34} color="#FFFFFF" strokeWidth={2.5} />
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 15,
+                  fontWeight: '900',
+                  letterSpacing: 0.8,
+                  textAlign: 'center',
+                  fontFamily: Fonts.body,
+                }}
+              >
+                {cfg.cta}
               </Text>
             </View>
           </TouchableOpacity>
         ) : null}
+
+        {/* Overlay discreto quando pausado */}
+        {activated && paused ? (
+          <TouchableOpacity
+            activeOpacity={0.92}
+            onPress={handleTogglePlay}
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                justifyContent: 'center',
+                alignItems: 'center',
+                backgroundColor: 'rgba(7, 7, 10, 0.48)',
+              },
+            ]}
+          >
+            <View
+              style={{
+                backgroundColor: 'rgba(230, 30, 42, 0.92)',
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                borderRadius: 999,
+                borderWidth: 1.5,
+                borderColor: 'rgba(255,255,255,0.35)',
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900', letterSpacing: 0.7, fontFamily: Fonts.body }}>
+                ▶ {cfg.pausedLabel}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Smart Progress Bar carmesim na base após ativar som */}
+        {activated ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 6,
+              backgroundColor: 'rgba(255,255,255,0.16)',
+            }}
+          >
+            <View
+              style={{
+                height: '100%',
+                width: `${smartPct.toFixed(2)}%` as any,
+                backgroundColor: RED,
+              }}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 9 }}>
+        <Volume2 size={13} color={Colors.textSecondary} strokeWidth={2.2} />
+        <Text style={{ color: Colors.textSecondary, fontSize: 12, fontWeight: '600', fontFamily: Fonts.body }}>
+          {cfg.soundHint}
+        </Text>
       </View>
     </View>
   );
@@ -1017,38 +1167,137 @@ export const LandingScreen: React.FC = () => {
         </View>
 
         {/* Hero */}
-        <View style={styles.hero} onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          <HeroCurves />
-          <View style={[styles.inner, isDesktop && styles.heroRow]}>
-            <View style={[styles.heroText, isDesktop && { flex: 1 }]}>
-              <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
-                {t.hero.titleA.toUpperCase()} <Text style={styles.highlight}>{` ${t.hero.highlight.toUpperCase()} `}</Text>{' '}
-                {t.hero.titleB.toUpperCase()}
-              </Text>
-              <Text style={styles.heroSubtitle}>{t.hero.subtitle}</Text>
-              <View style={[styles.heroButtons, !isDesktop && { flexDirection: 'column' }]}>
-                <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full={!isDesktop} />
-                <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full={!isDesktop} />
-              </View>
-              <Text style={styles.heroMicro}>{t.hero.micro}</Text>
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => openScienceModal(null)}
-                style={styles.heroScienceLinkRow}
+        {(() => {
+          const vslCfg = VSL_BY_LANG[lang];
+          const mobileVslMode = Boolean(vslCfg) && !isDesktop;
+          const vslTitleSize = mobileVslMode ? 24 : titleSize;
+
+          if (mobileVslMode && vslCfg) {
+            // Mobile VSL-first: 1ª dobra limpa com Micro-tag + Headline enxuta + Vídeo VTurb (botões abaixo do vídeo)
+            return (
+              <View
+                style={[styles.hero, { paddingTop: 18, paddingBottom: 34 }]}
+                onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
               >
-                <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
-                <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
-              </TouchableOpacity>
+                <HeroCurves />
+                <View style={[styles.inner, { alignItems: 'center', gap: 16 }]}>
+                  <View style={{ alignItems: 'center', gap: 8, width: '100%' }}>
+                    <View
+                      style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(230, 30, 42, 0.14)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(230, 30, 42, 0.45)',
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.9, fontFamily: Fonts.body }}>
+                        {vslCfg.eyebrow}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.heroTitle,
+                        {
+                          fontSize: vslTitleSize,
+                          lineHeight: Math.round(vslTitleSize * 1.18),
+                          textAlign: 'center',
+                        },
+                      ]}
+                    >
+                      {vslCfg.headlineA}{' '}
+                      <Text style={styles.highlight}>{` ${vslCfg.headlineHighlight} `}</Text>{' '}
+                      {vslCfg.headlineB}
+                    </Text>
+                  </View>
+
+                  <HeroVslPlayer lang={lang} width={phoneWidth} compact />
+
+                  <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
+                    <Text style={[styles.heroSubtitle, { textAlign: 'center', fontSize: 15, lineHeight: 22 }]}>
+                      {vslCfg.subtitle}
+                    </Text>
+                    <View style={[styles.heroButtons, { flexDirection: 'column' }]}>
+                      <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full />
+                      <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full />
+                    </View>
+                    <Text style={[styles.heroMicro, { textAlign: 'center' }]}>{t.hero.micro}</Text>
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      onPress={() => openScienceModal(null)}
+                      style={[styles.heroScienceLinkRow, { alignSelf: 'center' }]}
+                    >
+                      <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
+                      <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            );
+          }
+
+          return (
+            <View style={styles.hero} onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+              <HeroCurves />
+              <View style={[styles.inner, isDesktop && styles.heroRow]}>
+                <View style={[styles.heroText, isDesktop && { flex: 1 }]}>
+                  {vslCfg ? (
+                    <View
+                      style={{
+                        alignSelf: 'flex-start',
+                        paddingHorizontal: 12,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(230, 30, 42, 0.14)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(230, 30, 42, 0.45)',
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.9, fontFamily: Fonts.body }}>
+                        {vslCfg.eyebrow}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text style={[styles.heroTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.1) }]}>
+                    {vslCfg ? (
+                      <>
+                        {vslCfg.headlineA} <Text style={styles.highlight}>{` ${vslCfg.headlineHighlight} `}</Text>{' '}
+                        {vslCfg.headlineB}
+                      </>
+                    ) : (
+                      <>
+                        {t.hero.titleA.toUpperCase()} <Text style={styles.highlight}>{` ${t.hero.highlight.toUpperCase()} `}</Text>{' '}
+                        {t.hero.titleB.toUpperCase()}
+                      </>
+                    )}
+                  </Text>
+                  <Text style={styles.heroSubtitle}>{vslCfg ? vslCfg.subtitle : t.hero.subtitle}</Text>
+                  <View style={[styles.heroButtons, !isDesktop && { flexDirection: 'column' }]}>
+                    <PrimaryButton label={t.hero.cta} onPress={scrollToPricing} full={!isDesktop} />
+                    <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full={!isDesktop} />
+                  </View>
+                  <Text style={styles.heroMicro}>{t.hero.micro}</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => openScienceModal(null)}
+                    style={styles.heroScienceLinkRow}
+                  >
+                    <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
+                    <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
+                  </TouchableOpacity>
+                </View>
+                <View style={[styles.phoneWrap, isDesktop && { flex: 0.8, marginTop: 0 }]}>
+                  {vslCfg ? (
+                    <HeroVslPlayer lang={lang} width={phoneWidth} />
+                  ) : (
+                    <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
+                  )}
+                </View>
+              </View>
             </View>
-            <View style={[styles.phoneWrap, isDesktop && { flex: 0.8, marginTop: 0 }]}>
-              {VSL_BY_LANG[lang] ? (
-                <HeroVslPlayer lang={lang} width={phoneWidth} />
-              ) : (
-                <LivePhone t={t.phone} lang={lang} width={phoneWidth} />
-              )}
-            </View>
-          </View>
-        </View>
+          );
+        })()}
 
         {/* Recursos */}
         <View style={styles.section}>
