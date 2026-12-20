@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
+import { VslAnalyticsPanel } from '../components/VslAnalyticsPanel';
 
 /**
  * Painel de vendas (/admin): de onde vêm visitas e vendas — orgânico x pago, por canal,
@@ -104,6 +105,8 @@ const KIND_NAMES: Record<string, string> = { new: 'Venda', renewal: 'Renovação
 
 const SITE = 'https://verticam.vercel.app';
 const SHORT_LINKS: Array<[string, string]> = [
+  ['Funil VSL Fechado · Brasil (PT)', `${SITE}/vsl-br`],
+  ['Funil VSL Fechado · Itália (IT)', `${SITE}/vsl-it`],
   ['TikTok Brasil (LP · PT)', `${SITE}/tt-br`],
   ['TikTok Itália (LP · IT)', `${SITE}/tt-it`],
   ['TikTok Inglês (LP · EN)', `${SITE}/tt-en`],
@@ -172,6 +175,7 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; accent?: boo
 );
 
 export const AdminMetricsScreen: React.FC = () => {
+  const [mainTab, setMainTab] = useState<'sales' | 'vsl'>('sales');
   const [range, setRange] = useState<Range>('30d');
   const [group, setGroup] = useState<Group>('channel');
   const [kind, setKind] = useState<Kind>('all');
@@ -249,14 +253,46 @@ export const AdminMetricsScreen: React.FC = () => {
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Painel de vendas</Text>
-          <Text style={styles.muted}>Origem de visitas e vendas · rastreio próprio (sem pixel)</Text>
+          <Text style={styles.title}>Painel de métricas</Text>
+          <Text style={styles.muted}>Vendas por origem · VSL Analytics (Retenção, Play Rate e Pitch)</Text>
         </View>
-        <TouchableOpacity onPress={load} style={styles.refresh} activeOpacity={0.8}>
-          <Text style={styles.refreshText}>Atualizar</Text>
+        {mainTab === 'sales' ? (
+          <TouchableOpacity onPress={load} style={styles.refresh} activeOpacity={0.8}>
+            <Text style={styles.refreshText}>Atualizar</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {/* Abas principais: Vendas & Funil | VSL Analytics (estilo VTurb) */}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <TouchableOpacity
+          onPress={() => setMainTab('sales')}
+          style={[
+            styles.refresh,
+            mainTab === 'sales' && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
+          ]}
+        >
+          <Text style={[styles.refreshText, mainTab === 'sales' && { color: '#FFFFFF' }]}>
+            Vendas & Funil
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => setMainTab('vsl')}
+          style={[
+            styles.refresh,
+            mainTab === 'vsl' && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
+          ]}
+        >
+          <Text style={[styles.refreshText, mainTab === 'vsl' && { color: '#FFFFFF' }]}>
+            ▶ VSL Analytics (VTurb)
+          </Text>
         </TouchableOpacity>
       </View>
 
+      {mainTab === 'vsl' ? (
+        <VslAnalyticsPanel />
+      ) : (
+        <>
       <View style={styles.chipRow}>
         {RANGES.map(([id, label]) => (
           <Chip key={id} label={label} active={range === id} onPress={() => setRange(id)} />
@@ -453,6 +489,8 @@ export const AdminMetricsScreen: React.FC = () => {
           </View>
         ))}
       </View>
+        </>
+      )}
     </ScrollView>
   );
 };

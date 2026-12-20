@@ -505,6 +505,55 @@ const trackVslPixel = (eventName: string, lang: LandingLanguage) => {
   } catch {}
 };
 
+// IDs anônimos de visitante (persistente) e sessão (por carregamento) para métricas estilo VTurb
+let VSL_SESSION_ID: string | null = null;
+function getVslIds(): { vid: string; sid: string } {
+  if (typeof window === 'undefined') return { vid: 'ssr', sid: 'ssr' };
+  const rand = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  let vid = '';
+  try {
+    vid = window.localStorage.getItem('vc_vsl_vid') || '';
+    if (!vid) {
+      vid = rand();
+      window.localStorage.setItem('vc_vsl_vid', vid);
+    }
+  } catch {
+    vid = rand();
+  }
+  if (!VSL_SESSION_ID) VSL_SESSION_ID = rand();
+  return { vid, sid: VSL_SESSION_ID };
+}
+
+function sendVslTrack(
+  event: 'view' | 'play' | 'progress' | 'pitch' | 'cta_click',
+  lang: LandingLanguage,
+  sec = 0,
+  dur = 377
+) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const { vid, sid } = getVslIds();
+    const qs = new URLSearchParams(window.location.search);
+    const src = qs.get('utm_source') || (document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : 'direct');
+    const payload = JSON.stringify({
+      e: event,
+      v: vid,
+      s: sid,
+      l: lang,
+      p: window.location.pathname || '/vsl',
+      sec: Math.floor(sec),
+      dur: Math.floor(dur || 377),
+      d: window.innerWidth >= 900 ? 'desktop' : 'mobile',
+      src,
+    });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/vsl-track', new Blob([payload], { type: 'application/json' }));
+    } else {
+      fetch('/api/vsl-track', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+    }
+  } catch {}
+}
+
 const HeroVslPlayer: React.FC<{
   lang: LandingLanguage;
   width: number;
@@ -516,12 +565,21 @@ const HeroVslPlayer: React.FC<{
   const [activated, setActivated] = useState(false);
   const [paused, setPaused] = useState(false);
   const [smartPct, setSmartPct] = useState(0);
-  const milestonesRef = useRef<{ m25: boolean; m50: boolean; m75: boolean; pitch: boolean }>({
+  const milestonesRef = useRef<{ m25: boolean; m50: boolean; m75: boolean; pitch: boolean; lastBucket: number }>({
     m25: false,
     m50: false,
     m75: false,
     pitch: false,
+    lastBucket: -1,
   });
+  const viewedRef = useRef<string | null>(null);
+
+  // Registra Visualização assim que o player aparece
+  useEffect(() => {
+    if (!cfg || viewedRef.current === lang) return;
+    viewedRef.current = lang;
+    sendVslTrack('view', lang, 0, lang === 'it' ? 401 : 377);
+  }, [lang, cfg]);
 
   // Injeta animação de pulso estilo VTurb no Web
   useEffect(() => {
@@ -566,12 +624,19 @@ const HeroVslPlayer: React.FC<{
         const raw = Math.min(1, Math.max(0, v.currentTime / v.duration));
         setSmartPct(Math.pow(raw, 0.72) * 100);
         const ms = milestonesRef.current;
+        // Heartbeat a cada 5 segundos assistidos para curva de retenção exata estilo VTurb
+        const bucket = Math.floor(v.currentTime / 5) * 5;
+        if (bucket > ms.lastBucket && bucket >= 5) {
+          ms.lastBucket = bucket;
+          sendVslTrack('progress', lang, bucket, v.duration);
+        }
         if (!ms.m25 && raw >= 0.25) { ms.m25 = true; trackVslPixel('VSL_25', lang); }
         if (!ms.m50 && raw >= 0.5) { ms.m50 = true; trackVslPixel('VSL_50', lang); }
         if (!ms.m75 && raw >= 0.75) { ms.m75 = true; trackVslPixel('VSL_75', lang); }
         if (!ms.pitch && v.currentTime >= cfg.unlockAtSec) {
           ms.pitch = true;
           trackVslPixel('VSL_PitchUnlock', lang);
+          sendVslTrack('pitch', lang, v.currentTime, v.duration);
           onPitchUnlock?.();
         }
       }
@@ -588,7 +653,9 @@ const HeroVslPlayer: React.FC<{
   const handleActivate = () => {
     setActivated(true);
     setPaused(false);
+    milestonesRef.current.lastBucket = 0;
     trackVslPixel('VSL_Play', lang);
+    sendVslTrack('play', lang, 0, lang === 'it' ? 401 : 377);
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && Platform.OS === 'web') {
       try {
@@ -1135,6 +1202,7 @@ export const LandingScreen: React.FC = () => {
   };
 
   const startCheckout = () => {
+    if (VSL_BY_LANG[lang]) sendVslTrack('cta_click', lang, 0, lang === 'it' ? 401 : 377);
     trackInitiateCheckout({ planId: selectedPlan, value: planValue(selectedPlan), currency: pricing.currency, sport: 'volleyball' });
     setCheckoutOpen(true);
   };
