@@ -1,6 +1,16 @@
 // Recebe as etapas do funil enviadas pelo app (src/services/attribution.ts) e grava no Supabase.
 // Anônimo: só um id aleatório do navegador e de onde a pessoa veio. Sem IP, nome ou e-mail.
 const { sanitizeTouch, sanitizeFirst, isVisitorId, normalizeFunnel, supabaseInsert, key, str } = require('./_lib/attribution');
+const { httpsJson, supabaseAdminHeaders } = require('./_lib/billing');
+
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.EXPO_PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
+const DEFAULT_SPEED_CFG = { speed_mode: 'ab', speed_variants: [1.0, 1.1, 1.2], fixed_speed: 1.0 };
+
+function parseSpeed(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0.75 || n > 2.0) return 1.0;
+  return Math.round(n * 100) / 100;
+}
 
 const EVENTS = new Set(['visit', 'quiz_start', 'offer_view', 'checkout_start']);
 const VSL_EVENTS = new Set(['view', 'play', 'progress', 'pitch', 'cta_click']);
@@ -54,6 +64,36 @@ function readBody(req) {
 }
 
 module.exports = async (req, res) => {
+  // Configuração pública do Teste A/B de Velocidade da VSL (GET /api/e?vsl_cfg=1)
+  if (req.method === 'GET') {
+    const query = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    if (String(query.vsl_cfg) !== '1') {
+      res.setHeader('Allow', 'POST');
+      return res.status(405).end();
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60');
+    try {
+      if (SUPABASE_URL) {
+        const r = await httpsJson(
+          `${SUPABASE_URL}/rest/v1/vsl_settings?id=eq.1&select=speed_mode,speed_variants,fixed_speed`,
+          { method: 'GET', headers: supabaseAdminHeaders() }
+        );
+        if (r.status === 200 && Array.isArray(r.data) && r.data[0]) {
+          const row = r.data[0];
+          const variants = Array.isArray(row.speed_variants)
+            ? row.speed_variants.map(parseSpeed).filter((v, i, arr) => arr.indexOf(v) === i)
+            : DEFAULT_SPEED_CFG.speed_variants;
+          return res.status(200).json({
+            speed_mode: row.speed_mode === 'fixed' ? 'fixed' : 'ab',
+            speed_variants: variants.length > 0 ? variants : DEFAULT_SPEED_CFG.speed_variants,
+            fixed_speed: parseSpeed(row.fixed_speed),
+          });
+        }
+      }
+    } catch {}
+    return res.status(200).json(DEFAULT_SPEED_CFG);
+  }
+
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).end();
@@ -78,7 +118,7 @@ module.exports = async (req, res) => {
     const sid = str(body.s, 80);
     if (!vid || !sid) return res.status(400).end();
     try {
-      const r = await supabaseInsert('vsl_events', {
+      const baseRow = {
         visitor_id: vid,
         session_id: sid,
         event: body.e,
@@ -93,7 +133,12 @@ module.exports = async (req, res) => {
         campaign: str(body.cmp, 120) || '(sem campanha)',
         adset: str(body.ads, 120) || '(sem conjunto)',
         ad: str(body.ad, 120) || '(sem criativo)',
-      });
+      };
+      let r = await supabaseInsert('vsl_events', { ...baseRow, speed: parseSpeed(body.spd) });
+      // Fallback caso a coluna speed ainda não tenha sido criada pela migration v3
+      if (!r.ok && r.status === 400) {
+        r = await supabaseInsert('vsl_events', baseRow);
+      }
       if (!r.ok) console.error('[e/vsl] insert failed', r.status);
     } catch (err) {
       console.error('[e/vsl] error', err && err.message);

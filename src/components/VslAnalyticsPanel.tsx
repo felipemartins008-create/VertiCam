@@ -6,8 +6,38 @@ import { SubscriptionService } from '../services/supabase';
 type Range = 'today' | 'yesterday' | '7d' | '30d' | 'all' | 'custom';
 type LangFilter = 'all' | 'pt' | 'it';
 type PageFilter = 'all' | 'vsl' | 'lp';
-type SubTab = 'retention' | 'ads' | 'campaigns' | 'adsets' | 'summary' | 'countries' | 'devices' | 'browsers' | 'sources';
+type SubTab = 'retention' | 'speed' | 'ads' | 'campaigns' | 'adsets' | 'summary' | 'countries' | 'devices' | 'browsers' | 'sources';
 type DailyMetric = 'plays' | 'unique_plays' | 'views' | 'unique_views' | 'cta_clicks' | 'sales' | 'revenue_brl';
+
+interface SpeedSettings {
+  speed_mode: 'ab' | 'fixed';
+  speed_variants: number[];
+  fixed_speed: number;
+}
+
+interface SpeedRow {
+  speed: number;
+  label: string;
+  views: number;
+  plays: number;
+  play_sessions: number;
+  sec_15: number;
+  sec_60: number;
+  sec_180: number;
+  pitch_users: number;
+  cta_clicks: number;
+  engagement_pct: number;
+  avg_watch_sec: number;
+  sales: number;
+  revenue_brl: number;
+}
+
+interface SpeedRetentionSeries {
+  speed: number;
+  label: string;
+  plays: number;
+  points: RetentionPoint[];
+}
 
 interface RetentionPoint {
   sec: number;
@@ -63,6 +93,9 @@ interface VslData {
     pitch: number;
   };
   retention: RetentionPoint[];
+  by_speed?: SpeedRow[];
+  retention_by_speed?: SpeedRetentionSeries[];
+  speed_settings?: SpeedSettings;
   daily: DailyRow[];
   by_ad?: BreakdownRow[];
   by_campaign?: BreakdownRow[];
@@ -98,6 +131,7 @@ const PAGES: Array<[PageFilter, string]> = [
 
 const SUBTABS: Array<[SubTab, string]> = [
   ['retention', 'Retenção Geral'],
+  ['speed', '⚡ Teste de Velocidade'],
   ['ads', 'Criativos (Anúncios)'],
   ['campaigns', 'Campanhas'],
   ['adsets', 'Conjuntos'],
@@ -107,6 +141,17 @@ const SUBTABS: Array<[SubTab, string]> = [
   ['browsers', 'Navegadores'],
   ['sources', 'Origem'],
 ];
+
+const SPEED_COLORS: Record<string, string> = {
+  '1.0x': '#E5E7EB',
+  '1.1x': '#38BDF8',
+  '1.15x': '#F59E0B',
+  '1.2x': '#10B981',
+  '1.25x': '#A855F7',
+  '1.3x': '#F43F5E',
+};
+const speedColor = (label: string, idx: number) =>
+  SPEED_COLORS[label] || ['#38BDF8', '#10B981', '#F59E0B', '#A855F7', '#E61E2A'][idx % 5];
 
 const DAILY_METRICS: Array<[DailyMetric, string]> = [
   ['plays', 'Plays'],
@@ -154,6 +199,7 @@ export const VslAnalyticsPanel: React.FC = () => {
   const [lang, setLang] = useState<LangFilter>('all');
   const [page, setPage] = useState<PageFilter>('all');
   const [selectedAd, setSelectedAd] = useState<string>('all');
+  const [selectedSpeed, setSelectedSpeed] = useState<string>('all');
   const [subTab, setSubTab] = useState<SubTab>('retention');
   const [dailyMetric, setDailyMetric] = useState<DailyMetric>('plays');
 
@@ -161,6 +207,9 @@ export const VslAnalyticsPanel: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [speedHoverIdx, setSpeedHoverIdx] = useState<number | null>(null);
+  const [savingSpeedCfg, setSavingSpeedCfg] = useState(false);
+  const [speedCfgMsg, setSpeedCfgMsg] = useState<string | null>(null);
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const [playSec, setPlaySec] = useState<number>(0);
   const videoRef = useRef<any>(null);
@@ -175,7 +224,7 @@ export const VslAnalyticsPanel: React.FC = () => {
         setLoading(false);
         return;
       }
-      const params: Record<string, string> = { mode: 'vsl', range, lang, page, ad: selectedAd };
+      const params: Record<string, string> = { mode: 'vsl', range, lang, page, ad: selectedAd, speed: selectedSpeed };
       if (range === 'custom') {
         params.from = appliedCustom.from;
         params.to = appliedCustom.to;
@@ -188,7 +237,7 @@ export const VslAnalyticsPanel: React.FC = () => {
       if (!res.ok) {
         setError(
           json.error === 'vsl_migration_pending'
-            ? 'Rode a migration supabase/migrations/20261221_vsl_analytics_v2.sql no SQL Editor do Supabase para ativar Criativos, Vendas e RPV.'
+            ? 'Rode a migration supabase/migrations/20261221_vsl_speed_test.sql no SQL Editor do Supabase para ativar o Teste de Velocidade.'
             : `Erro ao carregar métricas da VSL (${res.status}).`
         );
         setLoading(false);
@@ -199,7 +248,43 @@ export const VslAnalyticsPanel: React.FC = () => {
       setError('Sem conexão com o servidor.');
     }
     setLoading(false);
-  }, [range, appliedCustom, lang, page, selectedAd]);
+  }, [range, appliedCustom, lang, page, selectedAd, selectedSpeed]);
+
+  const saveSpeedSettings = async (next: SpeedSettings) => {
+    setSavingSpeedCfg(true);
+    setSpeedCfgMsg(null);
+    try {
+      const token = await SubscriptionService.getAccessToken();
+      if (!token) {
+        setSpeedCfgMsg('Sessão expirada.');
+        setSavingSpeedCfg(false);
+        return;
+      }
+      const res = await fetch('/api/admin-metrics?mode=vsl_speed_cfg', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSpeedCfgMsg(
+          json.error === 'vsl_speed_migration_pending'
+            ? 'Rode primeiro a migration supabase/migrations/20261221_vsl_speed_test.sql no SQL Editor do Supabase.'
+            : `Erro ao salvar configuração (${res.status}).`
+        );
+      } else {
+        setData((prev) => (prev ? { ...prev, speed_settings: json.speed_settings || next } : prev));
+        setSpeedCfgMsg(
+          next.speed_mode === 'fixed'
+            ? `✅ Velocidade travada em ${next.fixed_speed}x para 100% dos novos visitantes!`
+            : `✅ Teste A/B ativado (${next.speed_variants.map((v) => `${v}x`).join(' vs ')})!`
+        );
+      }
+    } catch {
+      setSpeedCfgMsg('Erro de rede ao salvar configuração.');
+    }
+    setSavingSpeedCfg(false);
+  };
 
   useEffect(() => {
     load();
@@ -470,6 +555,319 @@ export const VslAnalyticsPanel: React.FC = () => {
     </View>
   );
 
+  const renderSpeedTest = () => {
+    const cfg: SpeedSettings = data?.speed_settings || {
+      speed_mode: 'ab',
+      speed_variants: [1.0, 1.1, 1.2],
+      fixed_speed: 1.0,
+    };
+    const rows = data?.by_speed || [];
+    const series = (data?.retention_by_speed || []).filter((sr) => Array.isArray(sr.points) && sr.points.length > 0);
+    const maxSeriesPoints = series.length > 0 ? series[0].points.length : 0;
+    const seriesDur = maxSeriesPoints > 1 ? series[0].points[maxSeriesPoints - 1].sec : maxDur;
+    const W = 800;
+    const H = 290;
+    const spPitchX = Math.min(W, (pitchSec / Math.max(1, seriesDur)) * W);
+
+    let winnerSpeed: number | null = null;
+    if (rows.length >= 2) {
+      const candidates = rows.filter((r) => r.plays >= 1);
+      if (candidates.length >= 2) {
+        const sorted = [...candidates].sort((a, b) => {
+          const pa = a.plays > 0 ? a.pitch_users / a.plays : 0;
+          const pb = b.plays > 0 ? b.pitch_users / b.plays : 0;
+          if (Math.abs(pb - pa) > 0.001) return pb - pa;
+          return (b.engagement_pct || 0) - (a.engagement_pct || 0);
+        });
+        winnerSpeed = sorted[0].speed;
+      }
+    }
+
+    const isPresetAb1 =
+      cfg.speed_mode === 'ab' &&
+      cfg.speed_variants.length === 3 &&
+      cfg.speed_variants.includes(1.0) &&
+      cfg.speed_variants.includes(1.1) &&
+      cfg.speed_variants.includes(1.2);
+    const isPresetAb2 =
+      cfg.speed_mode === 'ab' &&
+      cfg.speed_variants.length === 3 &&
+      cfg.speed_variants.includes(1.0) &&
+      cfg.speed_variants.includes(1.15) &&
+      cfg.speed_variants.includes(1.25);
+
+    return (
+      <View style={{ gap: 16 }}>
+        {/* Painel de Controle do Teste A/B de Velocidade */}
+        <View style={st.box}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+            <View>
+              <Text style={st.boxTitle}>⚡ Teste A/B de Velocidade de Reprodução</Text>
+              <Text style={{ color: Colors.textMuted, fontSize: 12.5, fontFamily: Fonts.body }}>
+                {cfg.speed_mode === 'ab'
+                  ? `🟢 Teste A/B Ativo — dividindo visitantes igualmente entre: ${cfg.speed_variants.map((v) => `${v}x`).join(' · ')} (pitch da voz preservado)`
+                  : `🔒 Velocidade Fixa — 100% dos novos visitantes assistem em ${cfg.fixed_speed}x`}
+              </Text>
+            </View>
+          </View>
+
+          <View style={[st.chipGroup, { gap: 8 }]}>
+            <TouchableOpacity
+              disabled={savingSpeedCfg}
+              onPress={() => saveSpeedSettings({ speed_mode: 'ab', speed_variants: [1.0, 1.1, 1.2], fixed_speed: cfg.fixed_speed })}
+              style={[st.chip, isPresetAb1 && st.chipOn]}
+            >
+              <Text style={[st.chipText, isPresetAb1 && st.chipTextOn]}>🧪 Teste A/B Padrão (1.0x / 1.1x / 1.2x)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              disabled={savingSpeedCfg}
+              onPress={() => saveSpeedSettings({ speed_mode: 'ab', speed_variants: [1.0, 1.15, 1.25], fixed_speed: cfg.fixed_speed })}
+              style={[st.chip, isPresetAb2 && st.chipOn]}
+            >
+              <Text style={[st.chipText, isPresetAb2 && st.chipTextOn]}>🧪 Teste A/B Rápido (1.0x / 1.15x / 1.25x)</Text>
+            </TouchableOpacity>
+            {[1.0, 1.1, 1.15, 1.2, 1.25].map((sp) => {
+              const active = cfg.speed_mode === 'fixed' && Math.abs(cfg.fixed_speed - sp) < 0.01;
+              return (
+                <TouchableOpacity
+                  key={sp}
+                  disabled={savingSpeedCfg}
+                  onPress={() => saveSpeedSettings({ speed_mode: 'fixed', speed_variants: cfg.speed_variants, fixed_speed: sp })}
+                  style={[st.chip, active && st.chipOn]}
+                >
+                  <Text style={[st.chipText, active && st.chipTextOn]}>🔒 Fixar {sp}x</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {speedCfgMsg ? (
+            <Text style={{ color: speedCfgMsg.startsWith('✅') ? '#10B981' : '#FCA5A5', fontSize: 12.5, marginTop: 10, fontWeight: '700', fontFamily: Fonts.body }}>
+              {speedCfgMsg}
+            </Text>
+          ) : null}
+
+          <Text style={{ color: Colors.textMuted, fontSize: 11.5, marginTop: 10, fontFamily: Fonts.body }}>
+            Dica para testar no seu celular: abra /vsl?speed=1.1 ou /vsl?speed=1.2 para ouvir como fica cada velocidade com preservação de tom de voz.
+          </Text>
+        </View>
+
+        {/* Gráfico Comparativo de Retenção Sobreposto (1.0x vs 1.1x vs 1.2x) */}
+        <View style={st.box}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+            <Text style={st.boxTitle}>Curvas de Retenção Sobrepostas por Velocidade</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              {series.map((sr, i) => (
+                <View key={sr.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: speedColor(sr.label, i) }} />
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontFamily: Fonts.body }}>
+                    {sr.label} ({fmtInt(sr.plays)} plays)
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {series.length === 0 ? (
+            <Text style={st.empty}>
+              Ainda não há plays registrados com dados de velocidade neste período. Assim que novos visitantes assistirem, as curvas de 1.0x, 1.1x e 1.2x aparecerão sobrepostas aqui.
+            </Text>
+          ) : Platform.OS === 'web' ? (
+            <>
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: 300,
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  backgroundColor: '#07070B',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  userSelect: 'none',
+                  cursor: 'crosshair',
+                }}
+                onMouseMove={(e) => {
+                  if (maxSeriesPoints <= 1) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  setSpeedHoverIdx(Math.round(relX * (maxSeriesPoints - 1)));
+                }}
+                onMouseLeave={() => setSpeedHoverIdx(null)}
+              >
+                {[100, 80, 60, 40, 20, 0].map((v) => (
+                  <div
+                    key={v}
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      top: `${100 - v}%`,
+                      borderTop: '1px solid rgba(255,255,255,0.07)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <span style={{ fontSize: 11, color: '#9CA3AF', paddingLeft: 8, fontFamily: 'monospace' }}>{v}%</span>
+                  </div>
+                ))}
+
+                <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+                  <line x1={spPitchX} y1={0} x2={spPitchX} y2={H} stroke="#E61E2A" strokeWidth="2" strokeDasharray="6 6" />
+                  {series.map((sr, sIdx) => {
+                    const col = speedColor(sr.label, sIdx);
+                    const d = sr.points
+                      .map((p, i) => {
+                        const x = (i / Math.max(1, sr.points.length - 1)) * W;
+                        const y = H - (Math.min(100, Math.max(0, p.pct)) / 100) * H;
+                        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                      })
+                      .join(' ');
+                    return <path key={sr.label} d={d} fill="none" stroke={col} strokeWidth="3" />;
+                  })}
+                  {speedHoverIdx !== null && maxSeriesPoints > 1 ? (
+                    <line
+                      x1={(speedHoverIdx / (maxSeriesPoints - 1)) * W}
+                      y1={0}
+                      x2={(speedHoverIdx / (maxSeriesPoints - 1)) * W}
+                      y2={H}
+                      stroke="#FFFFFF"
+                      strokeWidth="1.5"
+                      strokeDasharray="4 4"
+                    />
+                  ) : null}
+                </svg>
+
+                {speedHoverIdx !== null && series[0]?.points[speedHoverIdx] ? (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 14,
+                      left: `${Math.min(68, Math.max(6, (speedHoverIdx / Math.max(1, maxSeriesPoints - 1)) * 100 + 2))}%`,
+                      backgroundColor: 'rgba(10, 10, 14, 0.94)',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      borderRadius: 10,
+                      padding: '10px 14px',
+                      color: '#FFFFFF',
+                      fontSize: 12.5,
+                      lineHeight: 1.55,
+                      pointerEvents: 'none',
+                      boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, marginBottom: 4, color: '#9CA3AF' }}>
+                      Tempo: {fmtSec(series[0].points[speedHoverIdx].sec)}
+                    </div>
+                    {series.map((sr, i) => {
+                      const pt = sr.points[speedHoverIdx];
+                      if (!pt) return null;
+                      return (
+                        <div key={sr.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: speedColor(sr.label, i), display: 'inline-block' }} />
+                          <span style={{ fontWeight: 800 }}>{sr.label}:</span>
+                          <span style={{ color: speedColor(sr.label, i), fontWeight: 700 }}>{fmtPct(pt.pct)}</span>
+                          <span style={{ color: '#9CA3AF' }}>({fmtInt(pt.viewers)})</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                {[0, 0.25, 0.5, 0.75, 1].map((k) => (
+                  <Text key={k} style={{ color: Colors.textMuted, fontSize: 11.5, fontFamily: Fonts.body }}>
+                    {fmtSec(Math.round(seriesDur * k))}
+                  </Text>
+                ))}
+              </View>
+            </>
+          ) : null}
+        </View>
+
+        {/* Tabela Comparativa por Velocidade + Botão Aplicar Vencedora */}
+        <View style={st.box}>
+          <Text style={st.boxTitle}>Placar do Teste de Velocidade (clique na velocidade para ver a retenção sobre o vídeo)</Text>
+          {rows.length === 0 ? (
+            <Text style={st.empty}>Sem dados de velocidade neste período ainda.</Text>
+          ) : (
+            <View style={{ gap: 8 }}>
+              <View style={[st.tableRow, st.tableHead]}>
+                <Text style={[st.th, { flex: 1.4 }]}>Velocidade</Text>
+                <Text style={st.th}>Vis.</Text>
+                <Text style={st.th}>Plays</Text>
+                <Text style={st.th}>15s</Text>
+                <Text style={st.th}>1 min</Text>
+                <Text style={st.th}>3 min</Text>
+                <Text style={st.th}>Pitch</Text>
+                <Text style={st.th}>Engaj.</Text>
+                <Text style={st.th}>Vendas</Text>
+                <Text style={st.th}>RPV</Text>
+                <Text style={[st.th, { flex: 1.2 }]}>Ação</Text>
+              </View>
+              {rows.map((r, idx) => {
+                const isWinner = winnerSpeed !== null && Math.abs(r.speed - winnerSpeed) < 0.01;
+                const pBase = Math.max(1, r.play_sessions || r.plays);
+                const p15 = r.play_sessions > 0 ? (r.sec_15 / pBase) * 100 : 0;
+                const p60 = r.play_sessions > 0 ? (r.sec_60 / pBase) * 100 : 0;
+                const p180 = r.play_sessions > 0 ? (r.sec_180 / pBase) * 100 : 0;
+                const pPitch = r.plays > 0 ? (r.pitch_users / r.plays) * 100 : 0;
+                const rpv = r.views > 0 ? Number(r.revenue_brl || 0) / r.views : 0;
+                const col = speedColor(r.label, idx);
+                return (
+                  <View
+                    key={r.label}
+                    style={[
+                      st.tableRow,
+                      isWinner && { backgroundColor: 'rgba(16, 185, 129, 0.08)', borderRadius: 10, paddingHorizontal: 8 },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                      onPress={() => {
+                        setSelectedSpeed(String(r.speed));
+                        setSubTab('retention');
+                      }}
+                    >
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col }} />
+                      <Text style={{ color: col, fontWeight: '900', fontSize: 13.5, fontFamily: Fonts.body }}>
+                        {r.label} {isWinner ? '🏆' : ''}
+                      </Text>
+                    </TouchableOpacity>
+                    <Text style={st.td}>{fmtInt(r.views)}</Text>
+                    <Text style={[st.td, { color: '#38BDF8', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
+                    <Text style={st.td}>{fmtPct(p15)}</Text>
+                    <Text style={st.td}>{fmtPct(p60)}</Text>
+                    <Text style={st.td}>{fmtPct(p180)}</Text>
+                    <Text style={[st.td, { color: isWinner ? '#10B981' : '#E61E2A', fontWeight: '800' }]}>{fmtPct(pPitch)}</Text>
+                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtPct(r.engagement_pct)}</Text>
+                    <Text style={[st.td, { color: '#22C55E', fontWeight: '800' }]}>{fmtInt(r.sales)}</Text>
+                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
+                    <View style={{ flex: 1.2 }}>
+                      <TouchableOpacity
+                        disabled={savingSpeedCfg}
+                        onPress={() =>
+                          saveSpeedSettings({ speed_mode: 'fixed', speed_variants: cfg.speed_variants, fixed_speed: r.speed })
+                        }
+                        style={[
+                          st.actionBtn,
+                          { paddingVertical: 5, paddingHorizontal: 8, alignSelf: 'flex-start' },
+                          isWinner && { backgroundColor: '#10B981', borderColor: '#10B981' },
+                        ]}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', fontFamily: Fonts.body }}>
+                          Aplicar {r.label}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={{ gap: 16 }}>
       {/* Filtros (Período + Personalizar Datas + Idioma + Página + Criativo ativo) */}
@@ -547,15 +945,25 @@ export const VslAnalyticsPanel: React.FC = () => {
         </View>
       ) : null}
 
-      {/* Pill quando um criativo específico está filtrado */}
-      {selectedAd !== 'all' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-            <Text style={st.chipTextOn}>🎯 Filtrando Criativo: {selectedAd}</Text>
-            <TouchableOpacity onPress={() => setSelectedAd('all')}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
-            </TouchableOpacity>
-          </View>
+      {/* Pills quando um criativo ou velocidade específica está filtrada */}
+      {selectedAd !== 'all' || selectedSpeed !== 'all' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          {selectedAd !== 'all' ? (
+            <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+              <Text style={st.chipTextOn}>🎯 Filtrando Criativo: {selectedAd}</Text>
+              <TouchableOpacity onPress={() => setSelectedAd('all')}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          {selectedSpeed !== 'all' ? (
+            <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8, borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.16)' }]}>
+              <Text style={st.chipTextOn}>⚡ Filtrando Velocidade: {selectedSpeed}x</Text>
+              <TouchableOpacity onPress={() => setSelectedSpeed('all')}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -739,6 +1147,7 @@ export const VslAnalyticsPanel: React.FC = () => {
             </>
           ) : null}
 
+          {subTab === 'speed' ? renderSpeedTest() : null}
           {subTab === 'ads' ? renderBreakdown(data?.by_ad || [], 'Performance por Criativo (Anúncio / utm_content)', true, true) : null}
           {subTab === 'campaigns' ? renderBreakdown(data?.by_campaign || [], 'Performance por Campanha (utm_campaign)', true) : null}
           {subTab === 'adsets' ? renderBreakdown(data?.by_adset || [], 'Performance por Conjunto de Anúncios (utm_term)', true) : null}

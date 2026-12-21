@@ -508,6 +508,55 @@ const trackVslPixel = (eventName: string, lang: LandingLanguage) => {
 
 // IDs anônimos de visitante (persistente) e sessão (por carregamento) para métricas estilo VTurb
 let VSL_SESSION_ID: string | null = null;
+const DEFAULT_VSL_SPEEDS = [1.0, 1.1, 1.2];
+let ACTIVE_VSL_SPEED = 1.0;
+
+function parseVslSpeed(v: any): number | null {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0.75 || n > 2.0) return null;
+  return Math.round(n * 100) / 100;
+}
+
+function getOrPickVslSpeed(variants: number[] = DEFAULT_VSL_SPEEDS, fixedSpeed?: number | null): number {
+  if (typeof window === 'undefined') return 1.0;
+  try {
+    // Permite testar manualmente via URL: ?speed=1.1 ou ?speed=1.2
+    const qsSpeed = parseVslSpeed(new URLSearchParams(window.location.search).get('speed'));
+    if (qsSpeed !== null) {
+      ACTIVE_VSL_SPEED = qsSpeed;
+      return qsSpeed;
+    }
+    if (fixedSpeed !== undefined && fixedSpeed !== null) {
+      const f = parseVslSpeed(fixedSpeed) ?? 1.0;
+      ACTIVE_VSL_SPEED = f;
+      return f;
+    }
+    const list = variants.length > 0 ? variants : DEFAULT_VSL_SPEEDS;
+    const saved = parseVslSpeed(window.localStorage.getItem('vc_vsl_speed'));
+    if (saved !== null && list.some((x) => Math.abs(x - saved) < 0.01)) {
+      ACTIVE_VSL_SPEED = saved;
+      return saved;
+    }
+    const picked = list[Math.floor(Math.random() * list.length)] ?? 1.0;
+    window.localStorage.setItem('vc_vsl_speed', String(picked));
+    ACTIVE_VSL_SPEED = picked;
+    return picked;
+  } catch {
+    ACTIVE_VSL_SPEED = 1.0;
+    return 1.0;
+  }
+}
+
+function applyVideoSpeed(v: HTMLVideoElement | null, speed: number) {
+  if (!v) return;
+  try {
+    v.playbackRate = speed;
+    (v as any).preservesPitch = true;
+    (v as any).webkitPreservesPitch = true;
+    (v as any).mozPreservesPitch = true;
+  } catch {}
+}
+
 function getVslIds(): { vid: string; sid: string } {
   if (typeof window === 'undefined') return { vid: 'ssr', sid: 'ssr' };
   const rand = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -560,6 +609,7 @@ function sendVslTrack(
       cmp,
       ads,
       ad,
+      spd: ACTIVE_VSL_SPEED,
     });
     if (navigator.sendBeacon) {
       navigator.sendBeacon('/api/e', new Blob([payload], { type: 'application/json' }));
@@ -581,6 +631,9 @@ const HeroVslPlayer: React.FC<{
   const [paused, setPaused] = useState(false);
   const [smartPct, setSmartPct] = useState(0);
   const [savedSec, setSavedSec] = useState<number>(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(() => getOrPickVslSpeed());
+  const speedRef = useRef<number>(playbackSpeed);
+  speedRef.current = playbackSpeed;
 
   // Lê último segundo assistido (Retomada Inteligente estilo VTurb)
   useEffect(() => {
@@ -602,11 +655,40 @@ const HeroVslPlayer: React.FC<{
   });
   const viewedRef = useRef<string | null>(null);
 
-  // Registra Visualização assim que o player aparece
+  // Busca config ativa do Teste A/B de Velocidade (/api/e?vsl_cfg=1) e registra Visualização
   useEffect(() => {
     if (!cfg || viewedRef.current === lang) return;
     viewedRef.current = lang;
-    sendVslTrack('view', lang, 0, lang === 'it' ? 401 : 377);
+    let done = false;
+    const fireView = () => {
+      if (done) return;
+      done = true;
+      sendVslTrack('view', lang, 0, lang === 'it' ? 401 : 377);
+    };
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      fireView();
+      return;
+    }
+    const timer = setTimeout(fireView, 450);
+    fetch('/api/e?vsl_cfg=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json) {
+          const nextSpeed =
+            json.speed_mode === 'fixed'
+              ? getOrPickVslSpeed(DEFAULT_VSL_SPEEDS, json.fixed_speed)
+              : getOrPickVslSpeed(Array.isArray(json.speed_variants) ? json.speed_variants : DEFAULT_VSL_SPEEDS);
+          setPlaybackSpeed(nextSpeed);
+          speedRef.current = nextSpeed;
+          applyVideoSpeed(videoRef.current as HTMLVideoElement | null, nextSpeed);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timer);
+        fireView();
+      });
+    return () => clearTimeout(timer);
   }, [lang, cfg]);
 
   // Injeta animação de pulso estilo VTurb no Web
@@ -693,8 +775,10 @@ const HeroVslPlayer: React.FC<{
         v.currentTime = startAt;
         v.muted = false;
         v.loop = false;
+        applyVideoSpeed(v, speedRef.current);
         const p = v.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
+        applyVideoSpeed(v, speedRef.current);
       } catch {}
     }
   };
@@ -707,6 +791,7 @@ const HeroVslPlayer: React.FC<{
     const v = videoRef.current as HTMLVideoElement | null;
     if (!v || Platform.OS !== 'web') return;
     if (v.paused) {
+      applyVideoSpeed(v, speedRef.current);
       v.play().catch(() => {});
       setPaused(false);
     } else {
@@ -742,6 +827,8 @@ const HeroVslPlayer: React.FC<{
             loop={!activated}
             playsInline
             preload="metadata"
+            onLoadedMetadata={(e) => applyVideoSpeed(e.currentTarget, speedRef.current)}
+            onPlay={(e) => applyVideoSpeed(e.currentTarget, speedRef.current)}
             onClick={handleTogglePlay}
             style={{
               width: '100%',
