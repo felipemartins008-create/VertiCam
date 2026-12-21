@@ -210,6 +210,16 @@ export const AdminMetricsScreen: React.FC = () => {
     load();
   }, [load]);
 
+  // Fundo claro no body da página enquanto o /admin está aberto
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const prev = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = '#F4F6F9';
+    return () => {
+      document.body.style.backgroundColor = prev;
+    };
+  }, []);
+
   const rows = useMemo(() => {
     const all = (data && data.rows) || [];
     if (kind === 'organic') return all.filter((r) => r.channel.startsWith('Orgânico'));
@@ -251,57 +261,59 @@ export const AdminMetricsScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Painel de métricas</Text>
-          <Text style={styles.muted}>Vendas por origem · VSL Analytics (Retenção, Play Rate e Pitch)</Text>
+      {/* Top Bar estilo SaaS Light */}
+      <View style={styles.topBar}>
+        <View style={{ gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={styles.brandDot} />
+            <Text style={styles.title}>VertiCam Analytics</Text>
+          </View>
+          <Text style={styles.muted}>Vendas por origem · VSL Analytics (Retenção, Velocidade e Pitch)</Text>
         </View>
-        {mainTab === 'sales' ? (
-          <TouchableOpacity onPress={load} style={styles.refresh} activeOpacity={0.8}>
-            <Text style={styles.refreshText}>Atualizar</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
 
-      {/* Abas principais: Vendas & Funil | VSL Analytics (estilo VTurb) */}
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <TouchableOpacity
-          onPress={() => setMainTab('sales')}
-          style={[
-            styles.refresh,
-            mainTab === 'sales' && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
-          ]}
-        >
-          <Text style={[styles.refreshText, mainTab === 'sales' && { color: '#FFFFFF' }]}>
-            Vendas & Funil
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setMainTab('vsl')}
-          style={[
-            styles.refresh,
-            mainTab === 'vsl' && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
-          ]}
-        >
-          <Text style={[styles.refreshText, mainTab === 'vsl' && { color: '#FFFFFF' }]}>
-            ▶ VSL Analytics (VTurb)
-          </Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {/* Controle segmentado para alternar entre Vendas & Funil e VSL Analytics */}
+          <View style={styles.segmented}>
+            <TouchableOpacity
+              onPress={() => setMainTab('sales')}
+              activeOpacity={0.85}
+              style={[styles.segBtn, mainTab === 'sales' && styles.segBtnOn]}
+            >
+              <Text style={[styles.segText, mainTab === 'sales' && styles.segTextOn]}>Vendas & Funil</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMainTab('vsl')}
+              activeOpacity={0.85}
+              style={[styles.segBtn, mainTab === 'vsl' && styles.segBtnOn]}
+            >
+              <Text style={[styles.segText, mainTab === 'vsl' && styles.segTextOn]}>▶ VSL Analytics</Text>
+            </TouchableOpacity>
+          </View>
+
+          {mainTab === 'sales' ? (
+            <TouchableOpacity onPress={load} style={styles.refresh} activeOpacity={0.8}>
+              <Text style={styles.refreshText}>↻ Atualizar</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       {mainTab === 'vsl' ? (
         <VslAnalyticsPanel />
       ) : (
         <>
-      <View style={styles.chipRow}>
-        {RANGES.map(([id, label]) => (
-          <Chip key={id} label={label} active={range === id} onPress={() => setRange(id)} />
-        ))}
-      </View>
-      <View style={styles.chipRow}>
-        {FUNNEL_FILTERS.map(([id, label]) => (
-          <Chip key={id} label={label} active={funnel === id} onPress={() => setFunnel(id)} />
-        ))}
+      <View style={styles.filterCard}>
+        <View style={styles.chipRow}>
+          {RANGES.map(([id, label]) => (
+            <Chip key={id} label={label} active={range === id} onPress={() => setRange(id)} />
+          ))}
+        </View>
+        <View style={styles.filterDivider} />
+        <View style={styles.chipRow}>
+          {FUNNEL_FILTERS.map(([id, label]) => (
+            <Chip key={id} label={label} active={funnel === id} onPress={() => setFunnel(id)} />
+          ))}
+        </View>
       </View>
 
       {state === 'loading' && !data ? (
@@ -495,86 +507,144 @@ export const AdminMetricsScreen: React.FC = () => {
   );
 };
 
+const SANS = Platform.OS === 'web' ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' : Fonts.body;
+const MONO = Platform.OS === 'web' ? '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace' : Fonts.mono;
+const CARD_SHADOW =
+  Platform.OS === 'web'
+    ? ({ boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)' } as any)
+    : {};
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.background },
-  content: { padding: 16, paddingBottom: 48, maxWidth: 980, width: '100%', alignSelf: 'center', gap: 14 },
-  center: { flex: 1, backgroundColor: Colors.background, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 8 },
-  title: { color: Colors.textPrimary, fontSize: 24, fontWeight: '800', fontFamily: Fonts.display },
-  muted: { color: Colors.textSecondary, fontSize: 13, lineHeight: 18, fontFamily: Fonts.body },
-  refresh: { borderWidth: 1, borderColor: Colors.cardBorder, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  refreshText: { color: Colors.textPrimary, fontWeight: '700', fontSize: 13 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: Colors.cardBackground,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-  },
-  chipActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  chipText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: '#FFFFFF' },
-  loading: { paddingVertical: 40, alignItems: 'center' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat: {
-    flexGrow: 1,
-    flexBasis: 150,
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 14,
-    gap: 4,
-  },
-  statLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600' },
-  statValue: { color: Colors.textPrimary, fontSize: 22, fontWeight: '800', fontFamily: Fonts.mono },
-  statHint: { color: Colors.textMuted, fontSize: 12 },
-  abRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
-  abCol: {
-    flex: 1,
-    minWidth: 150,
-    gap: 4,
-    backgroundColor: Colors.surfaceDark,
-    borderRadius: 12,
-    padding: 12,
-  },
-  abTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', marginBottom: 4 },
-  abLine: { color: Colors.textSecondary, fontSize: 12.5 },
-  abConv: { color: Colors.accentGreen, fontSize: 24, fontWeight: '800', fontFamily: Fonts.mono, marginTop: 6 },
-  card: {
-    backgroundColor: Colors.cardBackground,
+  root: { flex: 1, backgroundColor: '#F4F6F9' },
+  content: { padding: 24, paddingBottom: 64, maxWidth: 1140, width: '100%', alignSelf: 'center', gap: 18 },
+  center: { flex: 1, backgroundColor: '#F4F6F9', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 14,
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: Colors.cardBorder,
-    padding: 16,
-    gap: 10,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    ...CARD_SHADOW,
   },
-  cardTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800' },
-  chart: { flexDirection: 'row', alignItems: 'flex-end', height: 130, gap: 2 },
+  brandDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#E61E2A' },
+  title: { color: '#0F172A', fontSize: 22, fontWeight: '800', letterSpacing: -0.4, fontFamily: SANS },
+  muted: { color: '#64748B', fontSize: 13, lineHeight: 19, fontFamily: SANS },
+  segmented: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 11,
+    padding: 4,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  segBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8 },
+  segBtnOn: {
+    backgroundColor: '#FFFFFF',
+    ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(15,23,42,0.08)' } as any) : {}),
+  },
+  segText: { color: '#64748B', fontSize: 13, fontWeight: '600', fontFamily: SANS },
+  segTextOn: { color: '#0F172A', fontWeight: '700' },
+  refresh: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  refreshText: { color: '#334155', fontWeight: '600', fontSize: 13, fontFamily: SANS },
+  filterCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    gap: 10,
+    ...CARD_SHADOW,
+  },
+  filterDivider: { height: 1, backgroundColor: '#F1F5F9' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  chipActive: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+  chipText: { color: '#475569', fontSize: 12.5, fontWeight: '600', fontFamily: SANS },
+  chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  loading: { paddingVertical: 48, alignItems: 'center' },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  stat: {
+    flexGrow: 1,
+    flexBasis: 190,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+    gap: 6,
+    ...CARD_SHADOW,
+  },
+  statLabel: { color: '#64748B', fontSize: 12, fontWeight: '600', fontFamily: SANS },
+  statValue: { color: '#0F172A', fontSize: 23, fontWeight: '800', fontFamily: MONO },
+  statHint: { color: '#94A3B8', fontSize: 12, fontFamily: SANS },
+  abRow: { flexDirection: 'row', gap: 14, flexWrap: 'wrap' },
+  abCol: {
+    flex: 1,
+    minWidth: 180,
+    gap: 5,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 14,
+  },
+  abTitle: { color: '#0F172A', fontSize: 15, fontWeight: '800', marginBottom: 4, fontFamily: SANS },
+  abLine: { color: '#475569', fontSize: 12.5, fontFamily: SANS },
+  abConv: { color: '#059669', fontSize: 24, fontWeight: '800', fontFamily: MONO, marginTop: 6 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 20,
+    gap: 12,
+    ...CARD_SHADOW,
+  },
+  cardTitle: { color: '#0F172A', fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, fontFamily: SANS },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', height: 130, gap: 3, paddingTop: 10 },
   barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  bar: { width: '100%', maxWidth: 18, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 3 },
-  barWithSale: { backgroundColor: Colors.accentGreen },
-  barSales: { color: Colors.accentGreen, fontSize: 10, fontWeight: '800', marginBottom: 2 },
-  chartAxis: { flexDirection: 'row', justifyContent: 'space-between' },
-  axisText: { color: Colors.textMuted, fontSize: 11, fontFamily: Fonts.mono },
-  row: { borderTopWidth: 1, borderTopColor: Colors.cardBorder, paddingTop: 10, gap: 6 },
-  rowTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  rowStats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
-  rowStat: { color: Colors.textSecondary, fontSize: 12 },
-  rowStatValue: { color: Colors.textPrimary, fontWeight: '800', fontFamily: Fonts.mono },
-  rowRevenue: { color: Colors.textPrimary, fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
-  rowRevenueHint: { color: Colors.textMuted, fontSize: 12, fontWeight: '500' },
-  saleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: Colors.cardBorder, paddingTop: 10 },
-  saleTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  saleMeta: { color: Colors.textMuted, fontSize: 12, marginTop: 2 },
-  saleValue: { color: Colors.accentGreen, fontSize: 15, fontWeight: '800', fontFamily: Fonts.mono },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: Colors.cardBorder, paddingTop: 10 },
-  linkLabel: { color: Colors.textPrimary, fontSize: 13, fontWeight: '700' },
-  linkUrl: { color: Colors.textSecondary, fontSize: 12, fontFamily: Fonts.mono, marginTop: 2 },
-  copyBtn: { backgroundColor: Colors.surfaceHighlight, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  copyText: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
-  primaryBtn: { backgroundColor: Colors.primary, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 14, marginTop: 8 },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  bar: { width: '100%', maxWidth: 18, backgroundColor: '#CBD5E1', borderRadius: 4 },
+  barWithSale: { backgroundColor: '#10B981' },
+  barSales: { color: '#059669', fontSize: 10, fontWeight: '800', marginBottom: 2, fontFamily: MONO },
+  chartAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 },
+  axisText: { color: '#94A3B8', fontSize: 11, fontFamily: MONO },
+  row: { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 12, gap: 6 },
+  rowTitle: { color: '#0F172A', fontSize: 14, fontWeight: '700', fontFamily: SANS },
+  rowStats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 },
+  rowStat: { color: '#64748B', fontSize: 12.5, fontFamily: SANS },
+  rowStatValue: { color: '#0F172A', fontWeight: '700', fontFamily: MONO },
+  rowRevenue: { color: '#0F172A', fontSize: 15, fontWeight: '800', fontFamily: MONO },
+  rowRevenueHint: { color: '#94A3B8', fontSize: 12, fontWeight: '500', fontFamily: SANS },
+  saleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 12 },
+  saleTitle: { color: '#0F172A', fontSize: 14, fontWeight: '700', fontFamily: SANS },
+  saleMeta: { color: '#64748B', fontSize: 12, marginTop: 2, fontFamily: SANS },
+  saleValue: { color: '#059669', fontSize: 15, fontWeight: '800', fontFamily: MONO },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 12 },
+  linkLabel: { color: '#0F172A', fontSize: 13.5, fontWeight: '700', fontFamily: SANS },
+  linkUrl: { color: '#64748B', fontSize: 12, fontFamily: MONO, marginTop: 2 },
+  copyBtn: { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 9, paddingHorizontal: 13, paddingVertical: 8 },
+  copyText: { color: '#0F172A', fontSize: 12, fontWeight: '700', fontFamily: SANS },
+  primaryBtn: { backgroundColor: '#E61E2A', borderRadius: 12, paddingHorizontal: 22, paddingVertical: 13, marginTop: 8 },
+  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, fontFamily: SANS },
 });

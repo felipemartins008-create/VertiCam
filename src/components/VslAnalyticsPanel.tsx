@@ -1,12 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Colors, Fonts } from '../theme/colors';
+import { Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 
 type Range = 'today' | 'yesterday' | '7d' | '30d' | 'all' | 'custom';
 type LangFilter = 'all' | 'pt' | 'it';
 type PageFilter = 'all' | 'vsl' | 'lp';
-type SubTab = 'retention' | 'speed' | 'ads' | 'campaigns' | 'adsets' | 'summary' | 'countries' | 'devices' | 'browsers' | 'sources';
+type SubTab =
+  | 'retention'
+  | 'speed'
+  | 'ads'
+  | 'campaigns'
+  | 'adsets'
+  | 'summary'
+  | 'countries'
+  | 'devices'
+  | 'browsers'
+  | 'sources';
 type DailyMetric = 'plays' | 'unique_plays' | 'views' | 'unique_views' | 'cta_clicks' | 'sales' | 'revenue_brl';
 
 interface SpeedSettings {
@@ -108,6 +118,19 @@ interface VslData {
 
 const VSL_CDN = 'https://beqonvotausteldwvhyz.supabase.co/storage/v1/object/public/vsl';
 
+const SANS =
+  Platform.OS === 'web'
+    ? 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    : Fonts.body;
+const MONO =
+  Platform.OS === 'web'
+    ? '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+    : Fonts.mono;
+const CARD_SHADOW =
+  Platform.OS === 'web'
+    ? ({ boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03)' } as any)
+    : {};
+
 const RANGES: Array<[Range, string]> = [
   ['today', 'Hoje'],
   ['yesterday', 'Ontem'],
@@ -118,13 +141,13 @@ const RANGES: Array<[Range, string]> = [
 ];
 
 const LANGS: Array<[LangFilter, string]> = [
-  ['all', 'Todos os idiomas'],
+  ['all', 'Todos'],
   ['pt', '🇧🇷 Português'],
   ['it', '🇮🇹 Italiano'],
 ];
 
 const PAGES: Array<[PageFilter, string]> = [
-  ['all', 'Todas as páginas'],
+  ['all', 'Todas'],
   ['vsl', 'Só /vsl (fechada)'],
   ['lp', 'Só /lp (aberta)'],
 ];
@@ -132,7 +155,7 @@ const PAGES: Array<[PageFilter, string]> = [
 const SUBTABS: Array<[SubTab, string]> = [
   ['retention', 'Retenção Geral'],
   ['speed', '⚡ Teste de Velocidade'],
-  ['ads', 'Criativos (Anúncios)'],
+  ['ads', 'Criativos'],
   ['campaigns', 'Campanhas'],
   ['adsets', 'Conjuntos'],
   ['summary', 'Resumo & Evolução'],
@@ -143,15 +166,15 @@ const SUBTABS: Array<[SubTab, string]> = [
 ];
 
 const SPEED_COLORS: Record<string, string> = {
-  '1.0x': '#E5E7EB',
-  '1.1x': '#38BDF8',
-  '1.15x': '#F59E0B',
-  '1.2x': '#10B981',
-  '1.25x': '#A855F7',
-  '1.3x': '#F43F5E',
+  '1.0x': '#475569',
+  '1.1x': '#2563EB',
+  '1.15x': '#D97706',
+  '1.2x': '#059669',
+  '1.25x': '#7C3AED',
+  '1.3x': '#E11D48',
 };
 const speedColor = (label: string, idx: number) =>
-  SPEED_COLORS[label] || ['#38BDF8', '#10B981', '#F59E0B', '#A855F7', '#E61E2A'][idx % 5];
+  SPEED_COLORS[label] || ['#2563EB', '#059669', '#D97706', '#7C3AED', '#E11D48'][idx % 5];
 
 const DAILY_METRICS: Array<[DailyMetric, string]> = [
   ['plays', 'Plays'],
@@ -276,8 +299,8 @@ export const VslAnalyticsPanel: React.FC = () => {
         setData((prev) => (prev ? { ...prev, speed_settings: json.speed_settings || next } : prev));
         setSpeedCfgMsg(
           next.speed_mode === 'fixed'
-            ? `✅ Velocidade travada em ${next.fixed_speed}x para 100% dos novos visitantes!`
-            : `✅ Teste A/B ativado (${next.speed_variants.map((v) => `${v}x`).join(' vs ')})!`
+            ? `✅ Velocidade travada em ${next.fixed_speed}x para 100% dos novos visitantes.`
+            : `✅ Teste A/B ativado (${next.speed_variants.map((v) => `${v}x`).join(' vs ')}).`
         );
       }
     } catch {
@@ -397,7 +420,6 @@ export const VslAnalyticsPanel: React.FC = () => {
     return { line, area, maxVal, rows, W, H };
   }, [data, dailyMetric]);
 
-  // Farol de Diagnóstico Automático por Bloco (Gancho -> Lead -> Mecanismo -> Pitch)
   const renderBlockFunnel = () => {
     const b = data?.blocks;
     if (!b || !s) return null;
@@ -416,35 +438,62 @@ export const VslAnalyticsPanel: React.FC = () => {
     ];
 
     let diag = 'Aguardando volume mínimo de plays para diagnóstico automático.';
+    let diagTone: 'neutral' | 'warn' | 'good' = 'neutral';
     if (s.unique_views >= 20) {
-      if (s.play_rate < 45) diag = '⚠ Gargalo no Play Rate (<45%): teste nova Headline ou botão de Play para gerar mais cliques no vídeo.';
-      else if (p15 < 55) diag = '⚠ Queda forte nos primeiros 15s: o gancho inicial precisa prender mais atenção.';
-      else if (p60 < 30) diag = '⚠ Queda na Lead (15s–60s): reforce a dor emocional e a promessa do estudo.';
-      else if (pPitch < 12) diag = '⚠ Queda no Mecanismo (1m–5m): acelere o ritmo visual ou encurte explicações antes do preço.';
-      else if (b.pitch >= 10 && (s.sales || 0) === 0) diag = '⚠ Chegam no Pitch mas não compram: revise oferta, ancoragem de preço ou fricção no checkout.';
-      else diag = '✅ Funil saudável! Todos os blocos dentro ou acima dos benchmarks de VSL.';
+      if (s.play_rate < 45) {
+        diag = 'Gargalo no Play Rate (<45%): teste nova Headline ou botão de Play para gerar mais cliques.';
+        diagTone = 'warn';
+      } else if (p15 < 55) {
+        diag = 'Queda forte nos primeiros 15s: o gancho inicial precisa prender mais atenção.';
+        diagTone = 'warn';
+      } else if (p60 < 30) {
+        diag = 'Queda na Lead (15s–60s): reforce a dor emocional e a promessa do estudo.';
+        diagTone = 'warn';
+      } else if (pPitch < 12) {
+        diag = 'Queda no Mecanismo (1m–5m): acelere o ritmo visual ou teste velocidade 1.1x/1.2x.';
+        diagTone = 'warn';
+      } else if (b.pitch >= 10 && (s.sales || 0) === 0) {
+        diag = 'Chegam no Pitch mas não compram: revise oferta, ancoragem de preço ou fricção no checkout.';
+        diagTone = 'warn';
+      } else {
+        diag = 'Funil saudável! Todos os blocos dentro ou acima dos benchmarks de VSL.';
+        diagTone = 'good';
+      }
     }
+
+    const bannerStyle =
+      diagTone === 'good'
+        ? { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', color: '#065F46' }
+        : diagTone === 'warn'
+          ? { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', color: '#92400E' }
+          : { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', color: '#475569' };
 
     return (
       <View style={st.box}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <View style={st.boxHeader}>
           <Text style={st.boxTitle}>Funil por Bloco & Farol de Diagnóstico</Text>
-          <Text style={{ color: '#9CA3AF', fontSize: 12, fontFamily: Fonts.body }}>{diag}</Text>
+          <View style={[st.diagBadge, { backgroundColor: bannerStyle.backgroundColor, borderColor: bannerStyle.borderColor }]}>
+            <Text style={{ color: bannerStyle.color, fontSize: 12, fontWeight: '600', fontFamily: SANS }}>
+              {diagTone === 'good' ? '✅ ' : diagTone === 'warn' ? '⚠ ' : 'ℹ '}
+              {diag}
+            </Text>
+          </View>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {steps.map((it) => {
-            const color = b.play === 0 && it.title !== 'Play Rate'
-              ? Colors.textMuted
-              : it.pct >= it.good
-                ? '#10B981'
-                : it.pct >= it.warn
-                  ? '#F59E0B'
-                  : '#E61E2A';
+            const color =
+              b.play === 0 && it.title !== 'Play Rate'
+                ? '#94A3B8'
+                : it.pct >= it.good
+                  ? '#059669'
+                  : it.pct >= it.warn
+                    ? '#D97706'
+                    : '#DC2626';
             return (
               <View key={it.title} style={[st.blockCard, { borderTopColor: color }]}>
-                <Text style={{ color: Colors.textSecondary, fontSize: 11.5, fontWeight: '700', fontFamily: Fonts.body }}>{it.title}</Text>
-                <Text style={{ color, fontSize: 22, fontWeight: '900', fontFamily: Fonts.body }}>{fmtPct(it.pct)}</Text>
-                <Text style={{ color: Colors.textMuted, fontSize: 11, fontFamily: Fonts.body }}>
+                <Text style={{ color: '#475569', fontSize: 12, fontWeight: '700', fontFamily: SANS }}>{it.title}</Text>
+                <Text style={{ color, fontSize: 24, fontWeight: '800', fontFamily: MONO }}>{fmtPct(it.pct)}</Text>
+                <Text style={{ color: '#64748B', fontSize: 11.5, fontFamily: SANS }}>
                   {fmtInt(it.count)} · {it.sub}
                 </Text>
               </View>
@@ -458,18 +507,18 @@ export const VslAnalyticsPanel: React.FC = () => {
   const renderKpiGrid = () => (
     <View style={st.kpiGrid}>
       {[
-        { label: 'Visualizações', val: fmtInt(s?.views), accent: Colors.textPrimary, metric: 'views' as DailyMetric },
-        { label: 'Visualizações Únicas', val: fmtInt(s?.unique_views), accent: Colors.textPrimary, metric: 'unique_views' as DailyMetric },
-        { label: 'Plays', val: fmtInt(s?.plays), accent: '#38BDF8', metric: 'plays' as DailyMetric },
-        { label: 'Plays Únicos', val: fmtInt(s?.unique_plays), accent: '#38BDF8', metric: 'unique_plays' as DailyMetric },
-        { label: 'Play Rate', val: fmtPct(s?.play_rate), accent: '#10B981' },
-        { label: 'Retenção ao Pitch', val: fmtPct(s?.pitch_retention), accent: '#E61E2A' },
-        { label: 'Engajamento Médio', val: fmtPct(s?.engagement_pct), accent: '#F59E0B' },
-        { label: 'Cliques no Botão', val: fmtInt(s?.cta_clicks), accent: '#10B981', metric: 'cta_clicks' as DailyMetric },
-        { label: 'Vendas (Stripe)', val: fmtInt(s?.sales || 0), accent: '#22C55E', metric: 'sales' as DailyMetric },
-        { label: 'Conversão (Vendas ÷ Plays)', val: fmtPct(s?.conv_rate || 0), accent: '#22C55E' },
-        { label: 'Receita Gerada', val: fmtBrl(s?.revenue_brl || 0), accent: '#22C55E', metric: 'revenue_brl' as DailyMetric },
-        { label: 'RPV (Receita / View)', val: fmtBrl(s?.rpv || 0), accent: '#F59E0B' },
+        { label: 'Visualizações', val: fmtInt(s?.views), accent: '#0F172A', metric: 'views' as DailyMetric },
+        { label: 'Visualizações Únicas', val: fmtInt(s?.unique_views), accent: '#0F172A', metric: 'unique_views' as DailyMetric },
+        { label: 'Plays', val: fmtInt(s?.plays), accent: '#2563EB', metric: 'plays' as DailyMetric },
+        { label: 'Plays Únicos', val: fmtInt(s?.unique_plays), accent: '#2563EB', metric: 'unique_plays' as DailyMetric },
+        { label: 'Play Rate', val: fmtPct(s?.play_rate), accent: '#059669' },
+        { label: 'Retenção ao Pitch', val: fmtPct(s?.pitch_retention), accent: '#DC2626' },
+        { label: 'Engajamento Médio', val: fmtPct(s?.engagement_pct), accent: '#D97706' },
+        { label: 'Cliques no Botão', val: fmtInt(s?.cta_clicks), accent: '#059669', metric: 'cta_clicks' as DailyMetric },
+        { label: 'Vendas (Stripe)', val: fmtInt(s?.sales || 0), accent: '#059669', metric: 'sales' as DailyMetric },
+        { label: 'Conversão (Vendas ÷ Plays)', val: fmtPct(s?.conv_rate || 0), accent: '#059669' },
+        { label: 'Receita Gerada', val: fmtBrl(s?.revenue_brl || 0), accent: '#059669', metric: 'revenue_brl' as DailyMetric },
+        { label: 'RPV (Receita / View)', val: fmtBrl(s?.rpv || 0), accent: '#D97706' },
       ].map((card) => {
         const isSelected = subTab === 'summary' && card.metric && dailyMetric === card.metric;
         return (
@@ -481,8 +530,8 @@ export const VslAnalyticsPanel: React.FC = () => {
             }}
             style={[st.kpiCard, isSelected && st.kpiCardActive]}
           >
-            <Text style={[st.kpiVal, { color: card.accent }]}>{card.val}</Text>
             <Text style={st.kpiLabel}>{card.label}</Text>
+            <Text style={[st.kpiVal, { color: card.accent }]}>{card.val}</Text>
           </TouchableOpacity>
         );
       })}
@@ -493,16 +542,16 @@ export const VslAnalyticsPanel: React.FC = () => {
     <View style={st.box}>
       <Text style={st.boxTitle}>{title}</Text>
       {clickableAd ? (
-        <Text style={{ color: Colors.textMuted, fontSize: 12, marginBottom: 10, fontFamily: Fonts.body }}>
+        <Text style={st.boxSub}>
           Clique em qualquer criativo abaixo para filtrar a Curva de Retenção só para aquele anúncio.
         </Text>
       ) : null}
       {rows.length === 0 ? (
         <Text style={st.empty}>Sem dados neste período ainda.</Text>
       ) : (
-        <View style={{ gap: 8 }}>
+        <View style={st.tableWrap}>
           <View style={[st.tableRow, st.tableHead]}>
-            <Text style={[st.th, { flex: 1.8 }]}>Nome</Text>
+            <Text style={[st.th, { flex: 1.9 }]}>Nome</Text>
             <Text style={st.th}>Vis.</Text>
             <Text style={st.th}>Plays</Text>
             <Text style={st.th}>Play Rate</Text>
@@ -532,19 +581,22 @@ export const VslAnalyticsPanel: React.FC = () => {
                 }}
                 style={st.tableRow}
               >
-                <Text style={[st.td, { flex: 1.8, fontWeight: '700', color: clickableAd ? '#38BDF8' : Colors.textPrimary }]} numberOfLines={1}>
+                <Text
+                  style={[st.td, { flex: 1.9, fontWeight: '700', color: clickableAd ? '#2563EB' : '#0F172A' }]}
+                  numberOfLines={1}
+                >
                   {r.label}
                 </Text>
-                <Text style={st.td}>{fmtInt(r.views)}</Text>
-                <Text style={[st.td, { color: '#38BDF8', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
-                <Text style={[st.td, { color: '#10B981', fontWeight: '700' }]}>{fmtPct(pr)}</Text>
-                <Text style={[st.td, { color: '#E61E2A', fontWeight: '700' }]}>{fmtPct(pit)}</Text>
-                <Text style={st.td}>{fmtInt(r.cta_clicks)}</Text>
+                <Text style={st.tdMono}>{fmtInt(r.views)}</Text>
+                <Text style={[st.tdMono, { color: '#2563EB', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
+                <Text style={[st.tdMono, { color: '#059669', fontWeight: '700' }]}>{fmtPct(pr)}</Text>
+                <Text style={[st.tdMono, { color: '#DC2626', fontWeight: '700' }]}>{fmtPct(pit)}</Text>
+                <Text style={st.tdMono}>{fmtInt(r.cta_clicks)}</Text>
                 {showRevenue ? (
                   <>
-                    <Text style={[st.td, { color: '#22C55E', fontWeight: '800' }]}>{fmtInt(r.sales || 0)}</Text>
-                    <Text style={[st.td, { color: '#22C55E', fontWeight: '700' }]}>{fmtBrl(r.revenue_brl || 0)}</Text>
-                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
+                    <Text style={[st.tdMono, { color: '#059669', fontWeight: '800' }]}>{fmtInt(r.sales || 0)}</Text>
+                    <Text style={[st.tdMono, { color: '#059669', fontWeight: '700' }]}>{fmtBrl(r.revenue_brl || 0)}</Text>
+                    <Text style={[st.tdMono, { color: '#D97706', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
                   </>
                 ) : null}
               </TouchableOpacity>
@@ -597,34 +649,53 @@ export const VslAnalyticsPanel: React.FC = () => {
       cfg.speed_variants.includes(1.25);
 
     return (
-      <View style={{ gap: 16 }}>
-        {/* Painel de Controle do Teste A/B de Velocidade */}
+      <View style={{ gap: 18 }}>
+        {/* Painel de Controle do Teste A/B */}
         <View style={st.box}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-            <View>
+          <View style={st.boxHeader}>
+            <View style={{ gap: 4 }}>
               <Text style={st.boxTitle}>⚡ Teste A/B de Velocidade de Reprodução</Text>
-              <Text style={{ color: Colors.textMuted, fontSize: 12.5, fontFamily: Fonts.body }}>
+              <Text style={st.boxSub}>
                 {cfg.speed_mode === 'ab'
-                  ? `🟢 Teste A/B Ativo — dividindo visitantes igualmente entre: ${cfg.speed_variants.map((v) => `${v}x`).join(' · ')} (pitch da voz preservado)`
-                  : `🔒 Velocidade Fixa — 100% dos novos visitantes assistem em ${cfg.fixed_speed}x`}
+                  ? `Dividindo visitantes igualmente entre ${cfg.speed_variants.map((v) => `${v}x`).join(' · ')} (tom da voz preservado).`
+                  : `Velocidade travada em ${cfg.fixed_speed}x para 100% dos novos visitantes.`}
+              </Text>
+            </View>
+            <View
+              style={[
+                st.statusPill,
+                cfg.speed_mode === 'ab'
+                  ? { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }
+                  : { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' },
+              ]}
+            >
+              <Text
+                style={{
+                  color: cfg.speed_mode === 'ab' ? '#047857' : '#1D4ED8',
+                  fontSize: 12,
+                  fontWeight: '700',
+                  fontFamily: SANS,
+                }}
+              >
+                {cfg.speed_mode === 'ab' ? '🟢 Teste A/B Ativo' : `🔒 Fixa em ${cfg.fixed_speed}x`}
               </Text>
             </View>
           </View>
 
-          <View style={[st.chipGroup, { gap: 8 }]}>
+          <View style={[st.chipGroup, { gap: 8, marginTop: 4 }]}>
             <TouchableOpacity
               disabled={savingSpeedCfg}
               onPress={() => saveSpeedSettings({ speed_mode: 'ab', speed_variants: [1.0, 1.1, 1.2], fixed_speed: cfg.fixed_speed })}
               style={[st.chip, isPresetAb1 && st.chipOn]}
             >
-              <Text style={[st.chipText, isPresetAb1 && st.chipTextOn]}>🧪 Teste A/B Padrão (1.0x / 1.1x / 1.2x)</Text>
+              <Text style={[st.chipText, isPresetAb1 && st.chipTextOn]}>🧪 A/B Padrão (1.0x / 1.1x / 1.2x)</Text>
             </TouchableOpacity>
             <TouchableOpacity
               disabled={savingSpeedCfg}
               onPress={() => saveSpeedSettings({ speed_mode: 'ab', speed_variants: [1.0, 1.15, 1.25], fixed_speed: cfg.fixed_speed })}
               style={[st.chip, isPresetAb2 && st.chipOn]}
             >
-              <Text style={[st.chipText, isPresetAb2 && st.chipTextOn]}>🧪 Teste A/B Rápido (1.0x / 1.15x / 1.25x)</Text>
+              <Text style={[st.chipText, isPresetAb2 && st.chipTextOn]}>🧪 A/B Rápido (1.0x / 1.15x / 1.25x)</Text>
             </TouchableOpacity>
             {[1.0, 1.1, 1.15, 1.2, 1.25].map((sp) => {
               const active = cfg.speed_mode === 'fixed' && Math.abs(cfg.fixed_speed - sp) < 0.01;
@@ -642,26 +713,36 @@ export const VslAnalyticsPanel: React.FC = () => {
           </View>
 
           {speedCfgMsg ? (
-            <Text style={{ color: speedCfgMsg.startsWith('✅') ? '#10B981' : '#FCA5A5', fontSize: 12.5, marginTop: 10, fontWeight: '700', fontFamily: Fonts.body }}>
+            <Text
+              style={{
+                color: speedCfgMsg.startsWith('✅') ? '#059669' : '#DC2626',
+                fontSize: 12.5,
+                marginTop: 10,
+                fontWeight: '700',
+                fontFamily: SANS,
+              }}
+            >
               {speedCfgMsg}
             </Text>
           ) : null}
 
-          <Text style={{ color: Colors.textMuted, fontSize: 11.5, marginTop: 10, fontFamily: Fonts.body }}>
-            Dica para testar no seu celular: abra /vsl?speed=1.1 ou /vsl?speed=1.2 para ouvir como fica cada velocidade com preservação de tom de voz.
+          <Text style={{ color: '#64748B', fontSize: 12, marginTop: 10, fontFamily: SANS }}>
+            Dica: abra <Text style={{ fontFamily: MONO, color: '#0F172A' }}>/vsl?speed=1.1</Text> ou{' '}
+            <Text style={{ fontFamily: MONO, color: '#0F172A' }}>/vsl?speed=1.2</Text> no celular para testar ao vivo.
           </Text>
         </View>
 
-        {/* Gráfico Comparativo de Retenção Sobreposto (1.0x vs 1.1x vs 1.2x) */}
+        {/* Gráfico Comparativo Sobreposto (Tema Claro) */}
         <View style={st.box}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <View style={st.boxHeader}>
             <Text style={st.boxTitle}>Curvas de Retenção Sobrepostas por Velocidade</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
               {series.map((sr, i) => (
                 <View key={sr.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: speedColor(sr.label, i) }} />
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontFamily: Fonts.body }}>
-                    {sr.label} ({fmtInt(sr.plays)} plays)
+                  <Text style={{ color: '#0F172A', fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>
+                    {sr.label}{' '}
+                    <Text style={{ color: '#64748B', fontWeight: '500' }}>({fmtInt(sr.plays)} plays)</Text>
                   </Text>
                 </View>
               ))}
@@ -670,7 +751,7 @@ export const VslAnalyticsPanel: React.FC = () => {
 
           {series.length === 0 ? (
             <Text style={st.empty}>
-              Ainda não há plays registrados com dados de velocidade neste período. Assim que novos visitantes assistirem, as curvas de 1.0x, 1.1x e 1.2x aparecerão sobrepostas aqui.
+              Ainda não há plays registrados com dados de velocidade neste período. Assim que novos visitantes assistirem, as curvas aparecerão sobrepostas aqui.
             </Text>
           ) : Platform.OS === 'web' ? (
             <>
@@ -679,10 +760,10 @@ export const VslAnalyticsPanel: React.FC = () => {
                   position: 'relative',
                   width: '100%',
                   height: 300,
-                  borderRadius: 14,
+                  borderRadius: 12,
                   overflow: 'hidden',
-                  backgroundColor: '#07070B',
-                  border: '1px solid rgba(255,255,255,0.1)',
+                  backgroundColor: '#FAFBFC',
+                  border: '1px solid #E2E8F0',
                   userSelect: 'none',
                   cursor: 'crosshair',
                 }}
@@ -702,16 +783,16 @@ export const VslAnalyticsPanel: React.FC = () => {
                       left: 0,
                       right: 0,
                       top: `${100 - v}%`,
-                      borderTop: '1px solid rgba(255,255,255,0.07)',
+                      borderTop: '1px solid #E2E8F0',
                       pointerEvents: 'none',
                     }}
                   >
-                    <span style={{ fontSize: 11, color: '#9CA3AF', paddingLeft: 8, fontFamily: 'monospace' }}>{v}%</span>
+                    <span style={{ fontSize: 11, color: '#64748B', paddingLeft: 8, fontFamily: 'monospace' }}>{v}%</span>
                   </div>
                 ))}
 
                 <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-                  <line x1={spPitchX} y1={0} x2={spPitchX} y2={H} stroke="#E61E2A" strokeWidth="2" strokeDasharray="6 6" />
+                  <line x1={spPitchX} y1={0} x2={spPitchX} y2={H} stroke="#DC2626" strokeWidth="2" strokeDasharray="6 6" />
                   {series.map((sr, sIdx) => {
                     const col = speedColor(sr.label, sIdx);
                     const d = sr.points
@@ -729,7 +810,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                       y1={0}
                       x2={(speedHoverIdx / (maxSeriesPoints - 1)) * W}
                       y2={H}
-                      stroke="#FFFFFF"
+                      stroke="#94A3B8"
                       strokeWidth="1.5"
                       strokeDasharray="4 4"
                     />
@@ -742,18 +823,18 @@ export const VslAnalyticsPanel: React.FC = () => {
                       position: 'absolute',
                       top: 14,
                       left: `${Math.min(68, Math.max(6, (speedHoverIdx / Math.max(1, maxSeriesPoints - 1)) * 100 + 2))}%`,
-                      backgroundColor: 'rgba(10, 10, 14, 0.94)',
-                      border: '1px solid rgba(255,255,255,0.2)',
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #CBD5E1',
                       borderRadius: 10,
                       padding: '10px 14px',
-                      color: '#FFFFFF',
+                      color: '#0F172A',
                       fontSize: 12.5,
-                      lineHeight: 1.55,
+                      lineHeight: 1.6,
                       pointerEvents: 'none',
-                      boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                      boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
                     }}
                   >
-                    <div style={{ fontWeight: 800, marginBottom: 4, color: '#9CA3AF' }}>
+                    <div style={{ fontWeight: 700, marginBottom: 4, color: '#64748B' }}>
                       Tempo: {fmtSec(series[0].points[speedHoverIdx].sec)}
                     </div>
                     {series.map((sr, i) => {
@@ -762,9 +843,9 @@ export const VslAnalyticsPanel: React.FC = () => {
                       return (
                         <div key={sr.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: speedColor(sr.label, i), display: 'inline-block' }} />
-                          <span style={{ fontWeight: 800 }}>{sr.label}:</span>
-                          <span style={{ color: speedColor(sr.label, i), fontWeight: 700 }}>{fmtPct(pt.pct)}</span>
-                          <span style={{ color: '#9CA3AF' }}>({fmtInt(pt.viewers)})</span>
+                          <span style={{ fontWeight: 700 }}>{sr.label}:</span>
+                          <span style={{ color: speedColor(sr.label, i), fontWeight: 800 }}>{fmtPct(pt.pct)}</span>
+                          <span style={{ color: '#64748B' }}>({fmtInt(pt.viewers)})</span>
                         </div>
                       );
                     })}
@@ -774,7 +855,7 @@ export const VslAnalyticsPanel: React.FC = () => {
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                 {[0, 0.25, 0.5, 0.75, 1].map((k) => (
-                  <Text key={k} style={{ color: Colors.textMuted, fontSize: 11.5, fontFamily: Fonts.body }}>
+                  <Text key={k} style={st.axisLabel}>
                     {fmtSec(Math.round(seriesDur * k))}
                   </Text>
                 ))}
@@ -783,13 +864,14 @@ export const VslAnalyticsPanel: React.FC = () => {
           ) : null}
         </View>
 
-        {/* Tabela Comparativa por Velocidade + Botão Aplicar Vencedora */}
+        {/* Placar Comparativo por Velocidade */}
         <View style={st.box}>
-          <Text style={st.boxTitle}>Placar do Teste de Velocidade (clique na velocidade para ver a retenção sobre o vídeo)</Text>
+          <Text style={st.boxTitle}>Placar do Teste de Velocidade</Text>
+          <Text style={st.boxSub}>Clique em qualquer velocidade para abrir sua curva sobre o vídeo.</Text>
           {rows.length === 0 ? (
             <Text style={st.empty}>Sem dados de velocidade neste período ainda.</Text>
           ) : (
-            <View style={{ gap: 8 }}>
+            <View style={st.tableWrap}>
               <View style={[st.tableRow, st.tableHead]}>
                 <Text style={[st.th, { flex: 1.4 }]}>Velocidade</Text>
                 <Text style={st.th}>Vis.</Text>
@@ -817,30 +899,30 @@ export const VslAnalyticsPanel: React.FC = () => {
                     key={r.label}
                     style={[
                       st.tableRow,
-                      isWinner && { backgroundColor: 'rgba(16, 185, 129, 0.08)', borderRadius: 10, paddingHorizontal: 8 },
+                      isWinner && { backgroundColor: '#ECFDF5', borderRadius: 10 },
                     ]}
                   >
                     <TouchableOpacity
-                      style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                      style={{ flex: 1.4, flexDirection: 'row', alignItems: 'center', gap: 7 }}
                       onPress={() => {
                         setSelectedSpeed(String(r.speed));
                         setSubTab('retention');
                       }}
                     >
                       <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: col }} />
-                      <Text style={{ color: col, fontWeight: '900', fontSize: 13.5, fontFamily: Fonts.body }}>
+                      <Text style={{ color: col, fontWeight: '800', fontSize: 13.5, fontFamily: MONO }}>
                         {r.label} {isWinner ? '🏆' : ''}
                       </Text>
                     </TouchableOpacity>
-                    <Text style={st.td}>{fmtInt(r.views)}</Text>
-                    <Text style={[st.td, { color: '#38BDF8', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
-                    <Text style={st.td}>{fmtPct(p15)}</Text>
-                    <Text style={st.td}>{fmtPct(p60)}</Text>
-                    <Text style={st.td}>{fmtPct(p180)}</Text>
-                    <Text style={[st.td, { color: isWinner ? '#10B981' : '#E61E2A', fontWeight: '800' }]}>{fmtPct(pPitch)}</Text>
-                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtPct(r.engagement_pct)}</Text>
-                    <Text style={[st.td, { color: '#22C55E', fontWeight: '800' }]}>{fmtInt(r.sales)}</Text>
-                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
+                    <Text style={st.tdMono}>{fmtInt(r.views)}</Text>
+                    <Text style={[st.tdMono, { color: '#2563EB', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
+                    <Text style={st.tdMono}>{fmtPct(p15)}</Text>
+                    <Text style={st.tdMono}>{fmtPct(p60)}</Text>
+                    <Text style={st.tdMono}>{fmtPct(p180)}</Text>
+                    <Text style={[st.tdMono, { color: isWinner ? '#059669' : '#DC2626', fontWeight: '800' }]}>{fmtPct(pPitch)}</Text>
+                    <Text style={[st.tdMono, { color: '#D97706', fontWeight: '700' }]}>{fmtPct(r.engagement_pct)}</Text>
+                    <Text style={[st.tdMono, { color: '#059669', fontWeight: '800' }]}>{fmtInt(r.sales)}</Text>
+                    <Text style={[st.tdMono, { color: '#D97706', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
                     <View style={{ flex: 1.2 }}>
                       <TouchableOpacity
                         disabled={savingSpeedCfg}
@@ -849,11 +931,18 @@ export const VslAnalyticsPanel: React.FC = () => {
                         }
                         style={[
                           st.actionBtn,
-                          { paddingVertical: 5, paddingHorizontal: 8, alignSelf: 'flex-start' },
-                          isWinner && { backgroundColor: '#10B981', borderColor: '#10B981' },
+                          { paddingVertical: 6, paddingHorizontal: 10, alignSelf: 'flex-start' },
+                          isWinner && { backgroundColor: '#059669', borderColor: '#059669' },
                         ]}
                       >
-                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800', fontFamily: Fonts.body }}>
+                        <Text
+                          style={{
+                            color: isWinner ? '#FFFFFF' : '#0F172A',
+                            fontSize: 11.5,
+                            fontWeight: '700',
+                            fontFamily: SANS,
+                          }}
+                        >
                           Aplicar {r.label}
                         </Text>
                       </TouchableOpacity>
@@ -869,106 +958,131 @@ export const VslAnalyticsPanel: React.FC = () => {
   };
 
   return (
-    <View style={{ gap: 16 }}>
-      {/* Filtros (Período + Personalizar Datas + Idioma + Página + Criativo ativo) */}
-      <View style={st.filterRow}>
-        <View style={st.chipGroup}>
-          {RANGES.map(([id, label]) => (
-            <TouchableOpacity key={id} onPress={() => setRange(id)} style={[st.chip, range === id && st.chipOn]}>
-              <Text style={[st.chipText, range === id && st.chipTextOn]}>{label}</Text>
+    <View style={{ gap: 18 }}>
+      {/* Barra de Filtros organizada em card branco limpo */}
+      <View style={st.filterCard}>
+        <View style={st.filterRow}>
+          <View style={st.filterSection}>
+            <Text style={st.filterLabel}>PERÍODO</Text>
+            <View style={st.chipGroup}>
+              {RANGES.map(([id, label]) => (
+                <TouchableOpacity key={id} onPress={() => setRange(id)} style={[st.chip, range === id && st.chipOn]}>
+                  <Text style={[st.chipText, range === id && st.chipTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={load} style={st.actionBtn}>
+              <Text style={st.actionBtnText}>↻ Atualizar</Text>
             </TouchableOpacity>
-          ))}
+            {Platform.OS === 'web' && data ? (
+              <TouchableOpacity onPress={downloadCsv} style={st.actionBtn}>
+                <Text style={st.actionBtnText}>↓ CSV</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
-        <View style={st.chipGroup}>
-          {LANGS.map(([id, label]) => (
-            <TouchableOpacity key={id} onPress={() => setLang(id)} style={[st.chip, lang === id && st.chipOn]}>
-              <Text style={[st.chipText, lang === id && st.chipTextOn]}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <View style={st.chipGroup}>
-          {PAGES.map(([id, label]) => (
-            <TouchableOpacity key={id} onPress={() => setPage(id)} style={[st.chip, page === id && st.chipOn]}>
-              <Text style={[st.chipText, page === id && st.chipTextOn]}>{label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TouchableOpacity onPress={load} style={st.actionBtn}>
-            <Text style={st.actionBtnText}>↻ Atualizar</Text>
-          </TouchableOpacity>
-          {Platform.OS === 'web' && data ? (
-            <TouchableOpacity onPress={downloadCsv} style={st.actionBtn}>
-              <Text style={st.actionBtnText}>↓ Baixar CSV</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
 
-      {/* Seletor de datas personalizadas quando "Personalizar" estiver ativo */}
-      {range === 'custom' && Platform.OS === 'web' ? (
-        <View style={[st.box, { padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }]}>
-          <Text style={{ color: Colors.textSecondary, fontSize: 12.5, fontWeight: '700' }}>De:</Text>
-          <input
-            type="date"
-            value={customFrom}
-            onChange={(e) => setCustomFrom(e.target.value)}
-            style={{
-              backgroundColor: '#1B1B24',
-              color: '#FFFFFF',
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 8,
-              padding: '6px 10px',
-              fontSize: 13,
-            }}
-          />
-          <Text style={{ color: Colors.textSecondary, fontSize: 12.5, fontWeight: '700' }}>Até:</Text>
-          <input
-            type="date"
-            value={customTo}
-            onChange={(e) => setCustomTo(e.target.value)}
-            style={{
-              backgroundColor: '#1B1B24',
-              color: '#FFFFFF',
-              border: '1px solid rgba(255,255,255,0.2)',
-              borderRadius: 8,
-              padding: '6px 10px',
-              fontSize: 13,
-            }}
-          />
-          <TouchableOpacity
-            onPress={() => setAppliedCustom({ from: customFrom, to: customTo })}
-            style={[st.actionBtn, { backgroundColor: '#E61E2A', borderColor: '#E61E2A' }]}
-          >
-            <Text style={st.actionBtnText}>Aplicar período</Text>
-          </TouchableOpacity>
+        <View style={st.filterDivider} />
+
+        <View style={st.filterRow}>
+          <View style={st.filterSection}>
+            <Text style={st.filterLabel}>IDIOMA</Text>
+            <View style={st.chipGroup}>
+              {LANGS.map(([id, label]) => (
+                <TouchableOpacity key={id} onPress={() => setLang(id)} style={[st.chip, lang === id && st.chipOn]}>
+                  <Text style={[st.chipText, lang === id && st.chipTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <View style={st.filterSection}>
+            <Text style={st.filterLabel}>PÁGINA</Text>
+            <View style={st.chipGroup}>
+              {PAGES.map(([id, label]) => (
+                <TouchableOpacity key={id} onPress={() => setPage(id)} style={[st.chip, page === id && st.chipOn]}>
+                  <Text style={[st.chipText, page === id && st.chipTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
         </View>
-      ) : null}
+
+        {/* Seletor de datas personalizadas */}
+        {range === 'custom' && Platform.OS === 'web' ? (
+          <>
+            <View style={st.filterDivider} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <Text style={{ color: '#475569', fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>De:</Text>
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  fontSize: 13,
+                  fontFamily: 'Inter, sans-serif',
+                }}
+              />
+              <Text style={{ color: '#475569', fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>Até:</Text>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                  fontSize: 13,
+                  fontFamily: 'Inter, sans-serif',
+                }}
+              />
+              <TouchableOpacity
+                onPress={() => setAppliedCustom({ from: customFrom, to: customTo })}
+                style={[st.actionBtn, { backgroundColor: '#0F172A', borderColor: '#0F172A' }]}
+              >
+                <Text style={[st.actionBtnText, { color: '#FFFFFF' }]}>Aplicar período</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : null}
+      </View>
 
       {/* Pills quando um criativo ou velocidade específica está filtrada */}
       {selectedAd !== 'all' || selectedSpeed !== 'all' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           {selectedAd !== 'all' ? (
-            <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-              <Text style={st.chipTextOn}>🎯 Filtrando Criativo: {selectedAd}</Text>
+            <View style={[st.activeFilterPill, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
+              <Text style={{ color: '#B91C1C', fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>
+                🎯 Criativo: {selectedAd}
+              </Text>
               <TouchableOpacity onPress={() => setSelectedAd('all')}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
+                <Text style={{ color: '#B91C1C', fontWeight: '900', fontSize: 13 }}>✕</Text>
               </TouchableOpacity>
             </View>
           ) : null}
           {selectedSpeed !== 'all' ? (
-            <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8, borderColor: '#38BDF8', backgroundColor: 'rgba(56,189,248,0.16)' }]}>
-              <Text style={st.chipTextOn}>⚡ Filtrando Velocidade: {selectedSpeed}x</Text>
+            <View style={[st.activeFilterPill, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+              <Text style={{ color: '#1D4ED8', fontSize: 12.5, fontWeight: '700', fontFamily: SANS }}>
+                ⚡ Velocidade: {selectedSpeed}x
+              </Text>
               <TouchableOpacity onPress={() => setSelectedSpeed('all')}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
+                <Text style={{ color: '#1D4ED8', fontWeight: '900', fontSize: 13 }}>✕</Text>
               </TouchableOpacity>
             </View>
           ) : null}
         </View>
       ) : null}
 
-      {/* Sub-abas estilo VTurb Pro */}
-      <View style={st.subTabRow}>
+      {/* Sub-abas estilo VTurb (barra branca com underline azul) */}
+      <View style={st.subTabBar}>
         {SUBTABS.map(([id, label]) => (
           <TouchableOpacity key={id} onPress={() => setSubTab(id)} style={[st.subTab, subTab === id && st.subTabOn]}>
             <Text style={[st.subTabText, subTab === id && st.subTabTextOn]}>{label}</Text>
@@ -977,23 +1091,29 @@ export const VslAnalyticsPanel: React.FC = () => {
       </View>
 
       {loading ? (
-        <View style={{ padding: 40, alignItems: 'center' }}>
-          <ActivityIndicator color="#E61E2A" />
+        <View style={[st.box, { padding: 48, alignItems: 'center' }]}>
+          <ActivityIndicator color="#2563EB" />
         </View>
       ) : error ? (
-        <View style={[st.box, { borderColor: 'rgba(230,30,42,0.5)' }]}>
-          <Text style={{ color: '#FCA5A5', fontSize: 14, lineHeight: 20, fontFamily: Fonts.body }}>{error}</Text>
+        <View style={[st.box, { borderColor: '#FECACA', backgroundColor: '#FEF2F2' }]}>
+          <Text style={{ color: '#B91C1C', fontSize: 14, lineHeight: 21, fontFamily: SANS }}>{error}</Text>
         </View>
       ) : (
         <>
           {subTab === 'retention' ? (
             <>
               {renderBlockFunnel()}
+
               <View style={st.box}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                  <Text style={st.boxTitle}>Curva de Retenção Geral (clique em qualquer ponto para assistir com som)</Text>
+                <View style={st.boxHeader}>
+                  <View style={{ gap: 2 }}>
+                    <Text style={st.boxTitle}>Curva de Retenção Geral</Text>
+                    <Text style={st.boxSub}>
+                      Passe o mouse para ver a cena exata ou clique em qualquer ponto para assistir com áudio.
+                    </Text>
+                  </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text style={{ color: Colors.textMuted, fontSize: 12, fontFamily: Fonts.body }}>
+                    <Text style={{ color: '#64748B', fontSize: 12, fontFamily: MONO }}>
                       Pitch: {fmtSec(pitchSec)} · Médio: {fmtSec(s?.avg_watch_sec || 0)}
                     </Text>
                     {Platform.OS === 'web' ? (
@@ -1004,7 +1124,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                           isPlayingPreview && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
                         ]}
                       >
-                        <Text style={st.actionBtnText}>
+                        <Text style={[st.actionBtnText, isPlayingPreview && { color: '#FFFFFF' }]}>
                           {isPlayingPreview ? `⏸ Pausar (${fmtSec(playSec)})` : '▶ Assistir'}
                         </Text>
                       </TouchableOpacity>
@@ -1017,11 +1137,11 @@ export const VslAnalyticsPanel: React.FC = () => {
                     style={{
                       position: 'relative',
                       width: '100%',
-                      height: 360,
-                      borderRadius: 16,
+                      height: 365,
+                      borderRadius: 14,
                       overflow: 'hidden',
-                      backgroundColor: '#050507',
-                      border: isPlayingPreview ? '1px solid rgba(56,189,248,0.55)' : '1px solid rgba(255,255,255,0.1)',
+                      backgroundColor: '#09090B',
+                      border: isPlayingPreview ? '2px solid #2563EB' : '1px solid #CBD5E1',
                       userSelect: 'none',
                       cursor: 'pointer',
                     }}
@@ -1053,7 +1173,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                         width: '100%',
                         height: '100%',
                         objectFit: 'contain',
-                        opacity: isPlayingPreview ? 0.78 : 0.42,
+                        opacity: isPlayingPreview ? 0.82 : 0.45,
                         transition: 'opacity 0.2s ease',
                         pointerEvents: 'none',
                       }}
@@ -1067,11 +1187,11 @@ export const VslAnalyticsPanel: React.FC = () => {
                           left: 0,
                           right: 0,
                           top: `${100 - v}%`,
-                          borderTop: '1px solid rgba(255,255,255,0.08)',
+                          borderTop: '1px solid rgba(255,255,255,0.1)',
                           pointerEvents: 'none',
                         }}
                       >
-                        <span style={{ fontSize: 11, color: '#9CA3AF', paddingLeft: 8, fontFamily: 'monospace' }}>{v}%</span>
+                        <span style={{ fontSize: 11, color: '#CBD5E1', paddingLeft: 8, fontFamily: 'monospace' }}>{v}%</span>
                       </div>
                     ))}
 
@@ -1082,7 +1202,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                     >
                       {retSvg.area ? <path d={retSvg.area} fill="rgba(34, 197, 94, 0.24)" /> : null}
                       {retSvg.line ? <path d={retSvg.line} fill="none" stroke="#22C55E" strokeWidth="3" /> : null}
-                      <line x1={retSvg.pitchX} y1={0} x2={retSvg.pitchX} y2={retSvg.H} stroke="#E61E2A" strokeWidth="2" strokeDasharray="6 6" />
+                      <line x1={retSvg.pitchX} y1={0} x2={retSvg.pitchX} y2={retSvg.H} stroke="#EF4444" strokeWidth="2" strokeDasharray="6 6" />
                       {activeIdx !== null && retention.length > 1 ? (
                         <line
                           x1={
@@ -1108,24 +1228,24 @@ export const VslAnalyticsPanel: React.FC = () => {
                       <div
                         style={{
                           position: 'absolute',
-                          top: isPlayingPreview ? 12 : '42%',
+                          top: isPlayingPreview ? 12 : '40%',
                           left: isPlayingPreview
                             ? 14
                             : `${Math.min(72, Math.max(6, (activeIdx / Math.max(1, retention.length - 1)) * 100 + 2))}%`,
-                          backgroundColor: 'rgba(10, 10, 14, 0.92)',
-                          border: `1px solid ${isPlayingPreview ? 'rgba(56,189,248,0.55)' : 'rgba(255,255,255,0.22)'}`,
+                          backgroundColor: 'rgba(15, 23, 42, 0.92)',
+                          border: `1px solid ${isPlayingPreview ? '#38BDF8' : 'rgba(255,255,255,0.22)'}`,
                           borderRadius: 10,
                           padding: '10px 14px',
                           color: '#FFFFFF',
-                          fontSize: 13,
-                          lineHeight: 1.5,
+                          fontSize: 12.5,
+                          lineHeight: 1.55,
                           pointerEvents: 'none',
-                          boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                          boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
                         }}
                       >
                         <div style={{ fontWeight: 800 }}>{fmtInt(activePoint.viewers)} Visualizações</div>
-                        <div style={{ color: '#22C55E', fontWeight: 700 }}>{fmtPct(activePoint.pct)} de Retenção</div>
-                        <div style={{ color: '#9CA3AF' }}>
+                        <div style={{ color: '#4ADE80', fontWeight: 700 }}>{fmtPct(activePoint.pct)} de Retenção</div>
+                        <div style={{ color: '#CBD5E1' }}>
                           Tempo: {fmtSec(isPlayingPreview ? playSec : activePoint.sec)}{' '}
                           {isPlayingPreview ? '· 🔊 Tocando' : '· Clique p/ ouvir'}
                         </div>
@@ -1134,9 +1254,9 @@ export const VslAnalyticsPanel: React.FC = () => {
                   </div>
                 ) : null}
 
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
                   {[0, 0.25, 0.5, 0.75, 1].map((k) => (
-                    <Text key={k} style={{ color: Colors.textMuted, fontSize: 11.5, fontFamily: Fonts.body }}>
+                    <Text key={k} style={st.axisLabel}>
                       {fmtSec(Math.round(maxDur * k))}
                     </Text>
                   ))}
@@ -1148,7 +1268,7 @@ export const VslAnalyticsPanel: React.FC = () => {
           ) : null}
 
           {subTab === 'speed' ? renderSpeedTest() : null}
-          {subTab === 'ads' ? renderBreakdown(data?.by_ad || [], 'Performance por Criativo (Anúncio / utm_content)', true, true) : null}
+          {subTab === 'ads' ? renderBreakdown(data?.by_ad || [], 'Performance por Criativo (utm_content)', true, true) : null}
           {subTab === 'campaigns' ? renderBreakdown(data?.by_campaign || [], 'Performance por Campanha (utm_campaign)', true) : null}
           {subTab === 'adsets' ? renderBreakdown(data?.by_adset || [], 'Performance por Conjunto de Anúncios (utm_term)', true) : null}
 
@@ -1156,7 +1276,7 @@ export const VslAnalyticsPanel: React.FC = () => {
             <>
               {renderKpiGrid()}
               <View style={st.box}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                <View style={st.boxHeader}>
                   <Text style={st.boxTitle}>Evolução Diária</Text>
                   <View style={st.chipGroup}>
                     {DAILY_METRICS.map(([m, label]) => (
@@ -1170,14 +1290,14 @@ export const VslAnalyticsPanel: React.FC = () => {
                 {dailySvg.rows.length === 0 ? (
                   <Text style={st.empty}>Ainda não há eventos registrados neste período.</Text>
                 ) : Platform.OS === 'web' ? (
-                  <div style={{ width: '100%', height: 240, position: 'relative' }}>
-                    <svg viewBox={`0 0 ${dailySvg.W} ${dailySvg.H}`} preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>
-                      {dailySvg.area ? <path d={dailySvg.area} fill="rgba(56, 189, 248, 0.16)" /> : null}
-                      {dailySvg.line ? <path d={dailySvg.line} fill="none" stroke="#38BDF8" strokeWidth="3" /> : null}
+                  <div style={{ width: '100%', height: 245, position: 'relative', backgroundColor: '#FAFBFC', border: '1px solid #E2E8F0', borderRadius: 12, padding: 12 }}>
+                    <svg viewBox={`0 0 ${dailySvg.W} ${dailySvg.H}`} preserveAspectRatio="none" style={{ width: '100%', height: 205 }}>
+                      {dailySvg.area ? <path d={dailySvg.area} fill="rgba(37, 99, 235, 0.12)" /> : null}
+                      {dailySvg.line ? <path d={dailySvg.line} fill="none" stroke="#2563EB" strokeWidth="3" /> : null}
                     </svg>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                      <Text style={{ color: Colors.textMuted, fontSize: 11 }}>{dailySvg.rows[0]?.day}</Text>
-                      <Text style={{ color: Colors.textMuted, fontSize: 11 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                      <Text style={st.axisLabel}>{dailySvg.rows[0]?.day}</Text>
+                      <Text style={st.axisLabel}>
                         Pico: {dailyMetric === 'revenue_brl' ? fmtBrl(dailySvg.maxVal) : fmtInt(dailySvg.maxVal)} · {dailySvg.rows[dailySvg.rows.length - 1]?.day}
                       </Text>
                     </View>
@@ -1198,83 +1318,141 @@ export const VslAnalyticsPanel: React.FC = () => {
 };
 
 const st = StyleSheet.create({
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' },
+  filterCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 16,
+    gap: 12,
+    ...CARD_SHADOW,
+  },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' },
+  filterSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  filterLabel: { color: '#94A3B8', fontSize: 10.5, fontWeight: '700', letterSpacing: 0.7, fontFamily: SANS },
+  filterDivider: { height: 1, backgroundColor: '#F1F5F9' },
   chipGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 6.5,
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  chipOn: { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+  chipText: { color: '#475569', fontSize: 12.5, fontWeight: '600', fontFamily: SANS },
+  chipTextOn: { color: '#FFFFFF', fontWeight: '700' },
+  activeFilterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#16161C',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
   },
-  chipOn: { backgroundColor: 'rgba(230,30,42,0.18)', borderColor: '#E61E2A' },
-  chipText: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600', fontFamily: Fonts.body },
-  chipTextOn: { color: '#FFFFFF', fontWeight: '800' },
   actionBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: '#1C1C24',
+    paddingHorizontal: 13,
+    paddingVertical: 7.5,
+    borderRadius: 9,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: '#CBD5E1',
   },
-  actionBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontFamily: Fonts.body },
-  subTabRow: {
+  actionBtnText: { color: '#334155', fontSize: 12.5, fontWeight: '600', fontFamily: SANS },
+  subTabBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
-    paddingBottom: 8,
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    ...CARD_SHADOW,
   },
-  subTab: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 },
-  subTabOn: { backgroundColor: 'rgba(56, 189, 248, 0.14)', borderBottomWidth: 2, borderBottomColor: '#38BDF8' },
-  subTabText: { color: Colors.textSecondary, fontSize: 12.5, fontWeight: '600', fontFamily: Fonts.body },
-  subTabTextOn: { color: '#38BDF8', fontWeight: '800' },
+  subTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 2.5,
+    borderBottomColor: 'transparent',
+  },
+  subTabOn: { borderBottomColor: '#2563EB' },
+  subTabText: { color: '#64748B', fontSize: 13, fontWeight: '600', fontFamily: SANS },
+  subTabTextOn: { color: '#2563EB', fontWeight: '700' },
+  box: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    padding: 20,
+    gap: 10,
+    ...CARD_SHADOW,
+  },
+  boxHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 4,
+  },
+  boxTitle: { color: '#0F172A', fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, fontFamily: SANS },
+  boxSub: { color: '#64748B', fontSize: 12.5, fontFamily: SANS },
+  diagBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  statusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   blockCard: {
     flexGrow: 1,
-    minWidth: 145,
-    backgroundColor: '#0E0E14',
+    minWidth: 165,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderTopWidth: 3,
+    borderColor: '#E2E8F0',
+    borderTopWidth: 3.5,
     borderRadius: 12,
-    padding: 12,
+    padding: 14,
     gap: 4,
   },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   kpiCard: {
     flexGrow: 1,
-    minWidth: 175,
-    backgroundColor: '#121218',
+    minWidth: 205,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: '#E2E8F0',
     borderRadius: 14,
-    padding: 15,
+    padding: 16,
     gap: 6,
+    ...CARD_SHADOW,
   },
-  kpiCardActive: { borderColor: '#E61E2A', backgroundColor: 'rgba(230,30,42,0.08)' },
-  kpiVal: { fontSize: 25, fontWeight: '900', fontFamily: Fonts.body },
-  kpiLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600', fontFamily: Fonts.body },
-  box: {
-    backgroundColor: '#121218',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 16,
-    padding: 18,
-  },
-  boxTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginBottom: 8, fontFamily: Fonts.body },
-  empty: { color: Colors.textMuted, fontSize: 13, paddingVertical: 16, fontFamily: Fonts.body },
+  kpiCardActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  kpiVal: { fontSize: 25, fontWeight: '800', fontFamily: MONO },
+  kpiLabel: { color: '#64748B', fontSize: 12, fontWeight: '600', fontFamily: SANS },
+  axisLabel: { color: '#64748B', fontSize: 11.5, fontFamily: MONO },
+  empty: { color: '#64748B', fontSize: 13, paddingVertical: 18, fontFamily: SANS },
+  tableWrap: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, overflow: 'hidden' },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-    gap: 6,
+    borderBottomColor: '#F1F5F9',
+    gap: 8,
   },
-  tableHead: { borderBottomColor: 'rgba(255,255,255,0.16)', paddingBottom: 10 },
-  th: { flex: 1, color: Colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', fontFamily: Fonts.body },
-  td: { flex: 1, color: Colors.textSecondary, fontSize: 12.5, fontFamily: Fonts.body },
+  tableHead: { backgroundColor: '#F8FAFC', borderBottomColor: '#E2E8F0', paddingVertical: 10 },
+  th: { flex: 1, color: '#64748B', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4, fontFamily: SANS },
+  td: { flex: 1, color: '#334155', fontSize: 13, fontFamily: SANS },
+  tdMono: { flex: 1, color: '#334155', fontSize: 12.5, fontFamily: MONO },
 });
