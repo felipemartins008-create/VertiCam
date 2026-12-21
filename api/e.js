@@ -90,6 +90,9 @@ module.exports = async (req, res) => {
         browser: detectBrowser(req.headers['user-agent']),
         country: (str(req.headers['x-vercel-ip-country'], 2) || 'XX').toUpperCase(),
         source: (str(body.src, 40) || 'direct').toLowerCase(),
+        campaign: str(body.cmp, 120) || '(sem campanha)',
+        adset: str(body.ads, 120) || '(sem conjunto)',
+        ad: str(body.ad, 120) || '(sem criativo)',
       });
       if (!r.ok) console.error('[e/vsl] insert failed', r.status);
     } catch (err) {

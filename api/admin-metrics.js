@@ -57,11 +57,12 @@ module.exports = async (req, res) => {
   if (String(query.mode) === 'vsl') {
     const lang = ['pt', 'it', 'en'].includes(String(query.lang)) ? String(query.lang) : null;
     const page = ['vsl', 'lp'].includes(String(query.page)) ? String(query.page) : null;
+    const ad = query.ad && String(query.ad) !== 'all' ? String(query.ad).slice(0, 120) : null;
     try {
       const r = await httpsJson(`${SUPABASE_URL}/rest/v1/rpc/vsl_analytics`, {
         method: 'POST',
         headers: supabaseAdminHeaders(),
-        body: { p_from: from.toISOString(), p_to: to.toISOString(), p_lang: lang, p_page: page },
+        body: { p_from: from.toISOString(), p_to: to.toISOString(), p_lang: lang, p_page: page, p_ad: ad },
       });
       if (r.status !== 200) {
         return res.status(502).json({ error: 'vsl_migration_pending', detail: r.data });

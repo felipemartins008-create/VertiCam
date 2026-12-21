@@ -39,6 +39,7 @@ import { getPricingForRegion } from '../config/pricing';
 import { getShowcasePhoneImages } from '../config/showcaseAssets';
 import { getLandingCopy, toLandingLanguage, TESTIMONIALS, LandingLanguage, LandingCopy } from '../locales/landingTranslations';
 import { trackInitiateCheckout, trackOfferView } from '../services/metaPixel';
+import { getCheckoutAttribution } from '../services/attribution';
 
 /**
  * Landing page (/lp): funil alternativo ao quiz, no ritmo de página de produto (pouco texto,
@@ -510,15 +511,18 @@ let VSL_SESSION_ID: string | null = null;
 function getVslIds(): { vid: string; sid: string } {
   if (typeof window === 'undefined') return { vid: 'ssr', sid: 'ssr' };
   const rand = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  let vid = '';
-  try {
-    vid = window.localStorage.getItem('vc_vsl_vid') || '';
-    if (!vid) {
+  const attr = getCheckoutAttribution();
+  let vid = attr?.visitor_id || '';
+  if (!vid) {
+    try {
+      vid = window.localStorage.getItem('vc_vsl_vid') || '';
+      if (!vid) {
+        vid = rand();
+        window.localStorage.setItem('vc_vsl_vid', vid);
+      }
+    } catch {
       vid = rand();
-      window.localStorage.setItem('vc_vsl_vid', vid);
     }
-  } catch {
-    vid = rand();
   }
   if (!VSL_SESSION_ID) VSL_SESSION_ID = rand();
   return { vid, sid: VSL_SESSION_ID };
@@ -533,8 +537,15 @@ function sendVslTrack(
   if (Platform.OS !== 'web' || typeof window === 'undefined') return;
   try {
     const { vid, sid } = getVslIds();
+    const attr = getCheckoutAttribution();
     const qs = new URLSearchParams(window.location.search);
-    const src = qs.get('utm_source') || (document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : 'direct');
+    const src =
+      attr?.source ||
+      qs.get('utm_source') ||
+      (document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : 'direct');
+    const cmp = attr?.campaign || qs.get('utm_campaign') || '';
+    const ads = attr?.adset || qs.get('utm_term') || '';
+    const ad = attr?.ad || qs.get('utm_content') || '';
     const payload = JSON.stringify({
       vsl: 1,
       e: event,
@@ -546,6 +557,9 @@ function sendVslTrack(
       dur: Math.floor(dur || 377),
       d: window.innerWidth >= 900 ? 'desktop' : 'mobile',
       src,
+      cmp,
+      ads,
+      ad,
     });
     if (navigator.sendBeacon) {
       navigator.sendBeacon('/api/e', new Blob([payload], { type: 'application/json' }));
@@ -566,6 +580,19 @@ const HeroVslPlayer: React.FC<{
   const [activated, setActivated] = useState(false);
   const [paused, setPaused] = useState(false);
   const [smartPct, setSmartPct] = useState(0);
+  const [savedSec, setSavedSec] = useState<number>(0);
+
+  // Lê último segundo assistido (Retomada Inteligente estilo VTurb)
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    try {
+      const s = Number(window.localStorage.getItem(`vc_vsl_pos_${lang}`) || '0');
+      const maxS = lang === 'it' ? 385 : 360;
+      setSavedSec(s >= 15 && s < maxS ? Math.floor(s) : 0);
+    } catch {
+      setSavedSec(0);
+    }
+  }, [lang]);
   const milestonesRef = useRef<{ m25: boolean; m50: boolean; m75: boolean; pitch: boolean; lastBucket: number }>({
     m25: false,
     m50: false,
@@ -630,6 +657,9 @@ const HeroVslPlayer: React.FC<{
         if (bucket > ms.lastBucket && bucket >= 5) {
           ms.lastBucket = bucket;
           sendVslTrack('progress', lang, bucket, v.duration);
+          try {
+            window.localStorage.setItem(`vc_vsl_pos_${lang}`, String(bucket));
+          } catch {}
         }
         if (!ms.m25 && raw >= 0.25) { ms.m25 = true; trackVslPixel('VSL_25', lang); }
         if (!ms.m50 && raw >= 0.5) { ms.m50 = true; trackVslPixel('VSL_50', lang); }
@@ -651,16 +681,16 @@ const HeroVslPlayer: React.FC<{
   const playerW = compact ? Math.min(Math.max(width, 250), 300) : Math.min(Math.max(width, 280), 336);
   const playerH = Math.round((playerW * 16) / 9);
 
-  const handleActivate = () => {
+  const handleActivate = (startAt = 0) => {
     setActivated(true);
     setPaused(false);
-    milestonesRef.current.lastBucket = 0;
+    milestonesRef.current.lastBucket = Math.floor(startAt / 5) * 5;
     trackVslPixel('VSL_Play', lang);
-    sendVslTrack('play', lang, 0, lang === 'it' ? 401 : 377);
+    sendVslTrack('play', lang, startAt, lang === 'it' ? 401 : 377);
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && Platform.OS === 'web') {
       try {
-        v.currentTime = 0;
+        v.currentTime = startAt;
         v.muted = false;
         v.loop = false;
         const p = v.play();
@@ -726,63 +756,119 @@ const HeroVslPlayer: React.FC<{
           <Image source={{ uri: cfg.poster }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
         )}
 
-        {/* Overlay estilo VTurb antes de ativar o som */}
+        {/* Overlay estilo VTurb antes de ativar o som (com Retomada Inteligente se já assistiu >15s) */}
         {!activated ? (
-          <TouchableOpacity
-            activeOpacity={0.94}
-            onPress={handleActivate}
+          <View
             style={[
               StyleSheet.absoluteFill,
               {
                 justifyContent: 'center',
                 alignItems: 'center',
-                backgroundColor: 'rgba(7, 7, 10, 0.34)',
+                backgroundColor: 'rgba(7, 7, 10, 0.42)',
                 paddingHorizontal: 16,
+                gap: 10,
               },
             ]}
           >
-            <View
-              style={{
-                backgroundColor: 'rgba(230, 30, 42, 0.94)',
-                paddingHorizontal: 22,
-                paddingVertical: 18,
-                borderRadius: 20,
-                alignItems: 'center',
-                gap: 8,
-                borderWidth: 2,
-                borderColor: 'rgba(255,255,255,0.42)',
-                ...(Platform.OS === 'web'
-                  ? ({ animation: 'vcVturbPulse 1.8s ease-in-out infinite' } as any)
-                  : null),
-              }}
-            >
-              <Text
+            {savedSec >= 15 ? (
+              <>
+                <TouchableOpacity
+                  activeOpacity={0.94}
+                  onPress={() => handleActivate(savedSec)}
+                  style={{
+                    backgroundColor: 'rgba(230, 30, 42, 0.95)',
+                    paddingHorizontal: 20,
+                    paddingVertical: 16,
+                    borderRadius: 20,
+                    alignItems: 'center',
+                    gap: 6,
+                    borderWidth: 2,
+                    borderColor: 'rgba(255,255,255,0.42)',
+                    width: '92%',
+                    ...(Platform.OS === 'web'
+                      ? ({ animation: 'vcVturbPulse 1.8s ease-in-out infinite' } as any)
+                      : null),
+                  }}
+                >
+                  <Volume2 size={28} color="#FFFFFF" strokeWidth={2.5} />
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: 13.5,
+                      fontWeight: '900',
+                      letterSpacing: 0.6,
+                      textAlign: 'center',
+                      fontFamily: Fonts.body,
+                    }}
+                  >
+                    {lang === 'it'
+                      ? `CONTINUA DA DOVE ERI (${String(Math.floor(savedSec / 60)).padStart(2, '0')}:${String(savedSec % 60).padStart(2, '0')})`
+                      : `CONTINUAR DE ONDE PAROU (${String(Math.floor(savedSec / 60)).padStart(2, '0')}:${String(savedSec % 60).padStart(2, '0')})`}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => handleActivate(0)}
+                  style={{
+                    backgroundColor: 'rgba(14, 14, 20, 0.88)',
+                    paddingHorizontal: 16,
+                    paddingVertical: 9,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: 'rgba(255,255,255,0.28)',
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', fontFamily: Fonts.body }}>
+                    {lang === 'it' ? '↺ Guarda dall’inizio' : '↺ Assistir do início'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.94}
+                onPress={() => handleActivate(0)}
                 style={{
-                  color: 'rgba(255,255,255,0.95)',
-                  fontSize: 12.5,
-                  fontWeight: '700',
-                  letterSpacing: 0.3,
-                  textAlign: 'center',
-                  fontFamily: Fonts.body,
+                  backgroundColor: 'rgba(230, 30, 42, 0.94)',
+                  paddingHorizontal: 22,
+                  paddingVertical: 18,
+                  borderRadius: 20,
+                  alignItems: 'center',
+                  gap: 8,
+                  borderWidth: 2,
+                  borderColor: 'rgba(255,255,255,0.42)',
+                  ...(Platform.OS === 'web'
+                    ? ({ animation: 'vcVturbPulse 1.8s ease-in-out infinite' } as any)
+                    : null),
                 }}
               >
-                {cfg.startedLabel}
-              </Text>
-              <Volume2 size={34} color="#FFFFFF" strokeWidth={2.5} />
-              <Text
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: 15,
-                  fontWeight: '900',
-                  letterSpacing: 0.8,
-                  textAlign: 'center',
-                  fontFamily: Fonts.body,
-                }}
-              >
-                {cfg.cta}
-              </Text>
-            </View>
-          </TouchableOpacity>
+                <Text
+                  style={{
+                    color: 'rgba(255,255,255,0.95)',
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    letterSpacing: 0.3,
+                    textAlign: 'center',
+                    fontFamily: Fonts.body,
+                  }}
+                >
+                  {cfg.startedLabel}
+                </Text>
+                <Volume2 size={34} color="#FFFFFF" strokeWidth={2.5} />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 15,
+                    fontWeight: '900',
+                    letterSpacing: 0.8,
+                    textAlign: 'center',
+                    fontFamily: Fonts.body,
+                  }}
+                >
+                  {cfg.cta}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         ) : null}
 
         {/* Overlay discreto quando pausado */}

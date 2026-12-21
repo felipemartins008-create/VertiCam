@@ -3,11 +3,11 @@ import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View }
 import { Colors, Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 
-type Range = 'today' | 'yesterday' | '7d' | '30d' | 'all';
+type Range = 'today' | 'yesterday' | '7d' | '30d' | 'all' | 'custom';
 type LangFilter = 'all' | 'pt' | 'it';
 type PageFilter = 'all' | 'vsl' | 'lp';
-type SubTab = 'retention' | 'summary' | 'countries' | 'devices' | 'browsers' | 'sources';
-type DailyMetric = 'plays' | 'unique_plays' | 'views' | 'unique_views' | 'cta_clicks';
+type SubTab = 'retention' | 'ads' | 'campaigns' | 'adsets' | 'summary' | 'countries' | 'devices' | 'browsers' | 'sources';
+type DailyMetric = 'plays' | 'unique_plays' | 'views' | 'unique_views' | 'cta_clicks' | 'sales' | 'revenue_brl';
 
 interface RetentionPoint {
   sec: number;
@@ -23,6 +23,8 @@ interface DailyRow {
   unique_plays: number;
   pitch_users: number;
   cta_clicks: number;
+  sales?: number;
+  revenue_brl?: number;
 }
 
 interface BreakdownRow {
@@ -31,6 +33,8 @@ interface BreakdownRow {
   plays: number;
   pitch_users: number;
   cta_clicks: number;
+  sales?: number;
+  revenue_brl?: number;
 }
 
 interface VslData {
@@ -46,9 +50,23 @@ interface VslData {
     cta_clicks: number;
     avg_watch_sec: number;
     video_duration: number;
+    sales?: number;
+    revenue_brl?: number;
+    conv_rate?: number;
+    rpv?: number;
+  };
+  blocks?: {
+    play: number;
+    sec_15: number;
+    sec_60: number;
+    sec_180: number;
+    pitch: number;
   };
   retention: RetentionPoint[];
   daily: DailyRow[];
+  by_ad?: BreakdownRow[];
+  by_campaign?: BreakdownRow[];
+  by_adset?: BreakdownRow[];
   by_country: BreakdownRow[];
   by_device: BreakdownRow[];
   by_browser: BreakdownRow[];
@@ -63,6 +81,7 @@ const RANGES: Array<[Range, string]> = [
   ['7d', '7 dias'],
   ['30d', '30 dias'],
   ['all', 'Tudo'],
+  ['custom', '📅 Personalizar'],
 ];
 
 const LANGS: Array<[LangFilter, string]> = [
@@ -79,33 +98,62 @@ const PAGES: Array<[PageFilter, string]> = [
 
 const SUBTABS: Array<[SubTab, string]> = [
   ['retention', 'Retenção Geral'],
+  ['ads', 'Criativos (Anúncios)'],
+  ['campaigns', 'Campanhas'],
+  ['adsets', 'Conjuntos'],
   ['summary', 'Resumo & Evolução'],
   ['countries', 'Países'],
   ['devices', 'Dispositivos'],
   ['browsers', 'Navegadores'],
-  ['sources', 'Origem do Tráfego'],
+  ['sources', 'Origem'],
 ];
 
 const DAILY_METRICS: Array<[DailyMetric, string]> = [
   ['plays', 'Plays'],
   ['unique_plays', 'Plays Únicos'],
   ['views', 'Visualizações'],
-  ['unique_views', 'Visualizações Únicas'],
-  ['cta_clicks', 'Cliques no Botão'],
+  ['cta_clicks', 'Cliques'],
+  ['sales', 'Vendas'],
+  ['revenue_brl', 'Receita (R$)'],
 ];
 
 const fmtInt = (n: number | undefined | null) => (typeof n === 'number' ? n.toLocaleString('pt-BR') : '0');
 const fmtPct = (n: number | undefined | null) => `${(typeof n === 'number' ? n : 0).toFixed(2).replace('.', ',')}%`;
+const fmtBrl = (n: number | undefined | null) => {
+  const v = typeof n === 'number' ? n : 0;
+  try {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+  } catch {
+    return `R$ ${v.toFixed(2)}`;
+  }
+};
 const fmtSec = (s: number) => {
   const m = Math.floor(s / 60);
   const r = Math.floor(s % 60);
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 };
 
+const todayIso = () => {
+  const d = new Date(Date.now() - 3 * 3600000);
+  return d.toISOString().slice(0, 10);
+};
+const daysAgoIso = (days: number) => {
+  const d = new Date(Date.now() - 3 * 3600000 - days * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+
 export const VslAnalyticsPanel: React.FC = () => {
   const [range, setRange] = useState<Range>('30d');
+  const [customFrom, setCustomFrom] = useState<string>(() => daysAgoIso(7));
+  const [customTo, setCustomTo] = useState<string>(() => todayIso());
+  const [appliedCustom, setAppliedCustom] = useState<{ from: string; to: string }>({
+    from: daysAgoIso(7),
+    to: todayIso(),
+  });
+
   const [lang, setLang] = useState<LangFilter>('all');
   const [page, setPage] = useState<PageFilter>('all');
+  const [selectedAd, setSelectedAd] = useState<string>('all');
   const [subTab, setSubTab] = useState<SubTab>('retention');
   const [dailyMetric, setDailyMetric] = useState<DailyMetric>('plays');
 
@@ -125,7 +173,12 @@ export const VslAnalyticsPanel: React.FC = () => {
         setLoading(false);
         return;
       }
-      const qs = new URLSearchParams({ mode: 'vsl', range, lang, page });
+      const params: Record<string, string> = { mode: 'vsl', range, lang, page, ad: selectedAd };
+      if (range === 'custom') {
+        params.from = appliedCustom.from;
+        params.to = appliedCustom.to;
+      }
+      const qs = new URLSearchParams(params);
       const res = await fetch(`/api/admin-metrics?${qs.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -133,7 +186,7 @@ export const VslAnalyticsPanel: React.FC = () => {
       if (!res.ok) {
         setError(
           json.error === 'vsl_migration_pending'
-            ? 'Tabela vsl_events ainda não foi criada no Supabase. Rode a migration supabase/migrations/20261220_vsl_analytics.sql no SQL Editor do Supabase.'
+            ? 'Rode a migration supabase/migrations/20261221_vsl_analytics_v2.sql no SQL Editor do Supabase para ativar Criativos, Vendas e RPV.'
             : `Erro ao carregar métricas da VSL (${res.status}).`
         );
         setLoading(false);
@@ -144,7 +197,7 @@ export const VslAnalyticsPanel: React.FC = () => {
       setError('Sem conexão com o servidor.');
     }
     setLoading(false);
-  }, [range, lang, page]);
+  }, [range, appliedCustom, lang, page, selectedAd]);
 
   useEffect(() => {
     load();
@@ -158,7 +211,6 @@ export const VslAnalyticsPanel: React.FC = () => {
     return lang === 'it' ? 400 : 375;
   }, [retention, lang]);
 
-  // Sincroniza o frame do vídeo de fundo com o segundo onde o mouse está na curva de retenção (igual à VTurb!)
   useEffect(() => {
     if (Platform.OS !== 'web' || hoverIdx === null || !retention[hoverIdx]) return;
     const v = videoRef.current as HTMLVideoElement | null;
@@ -187,7 +239,6 @@ export const VslAnalyticsPanel: React.FC = () => {
   const s = data?.summary;
   const activePoint = hoverIdx !== null && retention[hoverIdx] ? retention[hoverIdx] : null;
 
-  // Coordenadas SVG do gráfico de Retenção Geral (800 x 360)
   const retSvg = useMemo(() => {
     const W = 800;
     const H = 340;
@@ -203,13 +254,12 @@ export const VslAnalyticsPanel: React.FC = () => {
     return { line, area, pitchX, W, H };
   }, [retention, pitchSec, maxDur]);
 
-  // Coordenadas SVG do gráfico de Evolução Diária (Print 1 VTurb)
   const dailySvg = useMemo(() => {
     const rows = data?.daily || [];
     const W = 800;
     const H = 220;
     if (rows.length === 0) return { line: '', area: '', maxVal: 10, rows, W, H };
-    const vals = rows.map((r) => r[dailyMetric] || 0);
+    const vals = rows.map((r) => Number(r[dailyMetric] || 0));
     const maxVal = Math.max(4, ...vals);
     const pts = vals.map((v, i) => {
       const x = rows.length === 1 ? W / 2 : (i / (rows.length - 1)) * W;
@@ -220,6 +270,64 @@ export const VslAnalyticsPanel: React.FC = () => {
     const area = rows.length > 1 ? `${line} L${W},${H} L0,${H} Z` : '';
     return { line, area, maxVal, rows, W, H };
   }, [data, dailyMetric]);
+
+  // Farol de Diagnóstico Automático por Bloco (Gancho -> Lead -> Mecanismo -> Pitch)
+  const renderBlockFunnel = () => {
+    const b = data?.blocks;
+    if (!b || !s) return null;
+    const base = Math.max(1, b.play);
+    const p15 = (b.sec_15 / base) * 100;
+    const p60 = (b.sec_60 / base) * 100;
+    const p180 = (b.sec_180 / base) * 100;
+    const pPitch = (b.pitch / base) * 100;
+
+    const steps = [
+      { title: 'Play Rate', sub: 'Vis. Únicas → Play', pct: s.play_rate, count: s.unique_plays, good: 55, warn: 35 },
+      { title: 'Gancho (15s)', sub: 'Passou dos 15s', pct: b.play > 0 ? p15 : 0, count: b.sec_15, good: 70, warn: 50 },
+      { title: 'Lead (1 min)', sub: 'Entrou no Mecanismo', pct: b.play > 0 ? p60 : 0, count: b.sec_60, good: 45, warn: 28 },
+      { title: 'Mecanismo (3 min)', sub: 'Entendeu a Zona 20', pct: b.play > 0 ? p180 : 0, count: b.sec_180, good: 28, warn: 15 },
+      { title: `Pitch (${fmtSec(pitchSec)})`, sub: 'Viu o Preço', pct: b.play > 0 ? pPitch : 0, count: b.pitch, good: 18, warn: 10 },
+    ];
+
+    let diag = 'Aguardando volume mínimo de plays para diagnóstico automático.';
+    if (s.unique_views >= 20) {
+      if (s.play_rate < 45) diag = '⚠ Gargalo no Play Rate (<45%): teste nova Headline ou botão de Play para gerar mais cliques no vídeo.';
+      else if (p15 < 55) diag = '⚠ Queda forte nos primeiros 15s: o gancho inicial precisa prender mais atenção.';
+      else if (p60 < 30) diag = '⚠ Queda na Lead (15s–60s): reforce a dor emocional e a promessa do estudo.';
+      else if (pPitch < 12) diag = '⚠ Queda no Mecanismo (1m–5m): acelere o ritmo visual ou encurte explicações antes do preço.';
+      else if (b.pitch >= 10 && (s.sales || 0) === 0) diag = '⚠ Chegam no Pitch mas não compram: revise oferta, ancoragem de preço ou fricção no checkout.';
+      else diag = '✅ Funil saudável! Todos os blocos dentro ou acima dos benchmarks de VSL.';
+    }
+
+    return (
+      <View style={st.box}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <Text style={st.boxTitle}>Funil por Bloco & Farol de Diagnóstico</Text>
+          <Text style={{ color: '#9CA3AF', fontSize: 12, fontFamily: Fonts.body }}>{diag}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          {steps.map((it) => {
+            const color = b.play === 0 && it.title !== 'Play Rate'
+              ? Colors.textMuted
+              : it.pct >= it.good
+                ? '#10B981'
+                : it.pct >= it.warn
+                  ? '#F59E0B'
+                  : '#E61E2A';
+            return (
+              <View key={it.title} style={[st.blockCard, { borderTopColor: color }]}>
+                <Text style={{ color: Colors.textSecondary, fontSize: 11.5, fontWeight: '700', fontFamily: Fonts.body }}>{it.title}</Text>
+                <Text style={{ color, fontSize: 22, fontWeight: '900', fontFamily: Fonts.body }}>{fmtPct(it.pct)}</Text>
+                <Text style={{ color: Colors.textMuted, fontSize: 11, fontFamily: Fonts.body }}>
+                  {fmtInt(it.count)} · {it.sub}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
 
   const renderKpiGrid = () => (
     <View style={st.kpiGrid}>
@@ -232,6 +340,10 @@ export const VslAnalyticsPanel: React.FC = () => {
         { label: 'Retenção ao Pitch', val: fmtPct(s?.pitch_retention), accent: '#E61E2A' },
         { label: 'Engajamento Médio', val: fmtPct(s?.engagement_pct), accent: '#F59E0B' },
         { label: 'Cliques no Botão', val: fmtInt(s?.cta_clicks), accent: '#10B981', metric: 'cta_clicks' as DailyMetric },
+        { label: 'Vendas (Stripe)', val: fmtInt(s?.sales || 0), accent: '#22C55E', metric: 'sales' as DailyMetric },
+        { label: 'Conversão (Vendas ÷ Plays)', val: fmtPct(s?.conv_rate || 0), accent: '#22C55E' },
+        { label: 'Receita Gerada', val: fmtBrl(s?.revenue_brl || 0), accent: '#22C55E', metric: 'revenue_brl' as DailyMetric },
+        { label: 'RPV (Receita / View)', val: fmtBrl(s?.rpv || 0), accent: '#F59E0B' },
       ].map((card) => {
         const isSelected = subTab === 'summary' && card.metric && dailyMetric === card.metric;
         return (
@@ -251,33 +363,65 @@ export const VslAnalyticsPanel: React.FC = () => {
     </View>
   );
 
-  const renderBreakdown = (rows: BreakdownRow[], title: string) => (
+  const renderBreakdown = (rows: BreakdownRow[], title: string, showRevenue = false, clickableAd = false) => (
     <View style={st.box}>
       <Text style={st.boxTitle}>{title}</Text>
+      {clickableAd ? (
+        <Text style={{ color: Colors.textMuted, fontSize: 12, marginBottom: 10, fontFamily: Fonts.body }}>
+          Clique em qualquer criativo abaixo para filtrar a Curva de Retenção só para aquele anúncio.
+        </Text>
+      ) : null}
       {rows.length === 0 ? (
         <Text style={st.empty}>Sem dados neste período ainda.</Text>
       ) : (
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <View style={[st.tableRow, st.tableHead]}>
-            <Text style={[st.th, { flex: 1.6 }]}>Origem</Text>
-            <Text style={st.th}>Vis. Únicas</Text>
-            <Text style={st.th}>Plays Únicos</Text>
+            <Text style={[st.th, { flex: 1.8 }]}>Nome</Text>
+            <Text style={st.th}>Vis.</Text>
+            <Text style={st.th}>Plays</Text>
             <Text style={st.th}>Play Rate</Text>
-            <Text style={st.th}>Ret. Pitch</Text>
+            <Text style={st.th}>Pitch</Text>
             <Text style={st.th}>Cliques</Text>
+            {showRevenue ? (
+              <>
+                <Text style={st.th}>Vendas</Text>
+                <Text style={st.th}>Receita</Text>
+                <Text style={st.th}>RPV</Text>
+              </>
+            ) : null}
           </View>
           {rows.map((r) => {
             const pr = r.views > 0 ? (r.plays / r.views) * 100 : 0;
             const pit = r.plays > 0 ? (r.pitch_users / r.plays) * 100 : 0;
+            const rpv = r.views > 0 ? Number(r.revenue_brl || 0) / r.views : 0;
             return (
-              <View key={r.label} style={st.tableRow}>
-                <Text style={[st.td, { flex: 1.6, fontWeight: '700', color: Colors.textPrimary }]}>{r.label}</Text>
+              <TouchableOpacity
+                key={r.label}
+                activeOpacity={clickableAd ? 0.75 : 1}
+                onPress={() => {
+                  if (clickableAd) {
+                    setSelectedAd(r.label);
+                    setSubTab('retention');
+                  }
+                }}
+                style={st.tableRow}
+              >
+                <Text style={[st.td, { flex: 1.8, fontWeight: '700', color: clickableAd ? '#38BDF8' : Colors.textPrimary }]} numberOfLines={1}>
+                  {r.label}
+                </Text>
                 <Text style={st.td}>{fmtInt(r.views)}</Text>
                 <Text style={[st.td, { color: '#38BDF8', fontWeight: '700' }]}>{fmtInt(r.plays)}</Text>
                 <Text style={[st.td, { color: '#10B981', fontWeight: '700' }]}>{fmtPct(pr)}</Text>
                 <Text style={[st.td, { color: '#E61E2A', fontWeight: '700' }]}>{fmtPct(pit)}</Text>
                 <Text style={st.td}>{fmtInt(r.cta_clicks)}</Text>
-              </View>
+                {showRevenue ? (
+                  <>
+                    <Text style={[st.td, { color: '#22C55E', fontWeight: '800' }]}>{fmtInt(r.sales || 0)}</Text>
+                    <Text style={[st.td, { color: '#22C55E', fontWeight: '700' }]}>{fmtBrl(r.revenue_brl || 0)}</Text>
+                    <Text style={[st.td, { color: '#F59E0B', fontWeight: '700' }]}>{fmtBrl(rpv)}</Text>
+                  </>
+                ) : null}
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -287,7 +431,7 @@ export const VslAnalyticsPanel: React.FC = () => {
 
   return (
     <View style={{ gap: 16 }}>
-      {/* Filtros (Período + Idioma + Página + Baixar CSV) */}
+      {/* Filtros (Período + Personalizar Datas + Idioma + Página + Criativo ativo) */}
       <View style={st.filterRow}>
         <View style={st.chipGroup}>
           {RANGES.map(([id, label]) => (
@@ -316,13 +460,65 @@ export const VslAnalyticsPanel: React.FC = () => {
           </TouchableOpacity>
           {Platform.OS === 'web' && data ? (
             <TouchableOpacity onPress={downloadCsv} style={st.actionBtn}>
-              <Text style={st.actionBtnText}>↓ Baixar Métricas</Text>
+              <Text style={st.actionBtnText}>↓ Baixar CSV</Text>
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
 
-      {/* Sub-abas estilo VTurb (Retenção Geral | Resumo | Países | Dispositivos | Navegadores | Origem) */}
+      {/* Seletor de datas personalizadas quando "Personalizar" estiver ativo */}
+      {range === 'custom' && Platform.OS === 'web' ? (
+        <View style={[st.box, { padding: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }]}>
+          <Text style={{ color: Colors.textSecondary, fontSize: 12.5, fontWeight: '700' }}>De:</Text>
+          <input
+            type="date"
+            value={customFrom}
+            onChange={(e) => setCustomFrom(e.target.value)}
+            style={{
+              backgroundColor: '#1B1B24',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 8,
+              padding: '6px 10px',
+              fontSize: 13,
+            }}
+          />
+          <Text style={{ color: Colors.textSecondary, fontSize: 12.5, fontWeight: '700' }}>Até:</Text>
+          <input
+            type="date"
+            value={customTo}
+            onChange={(e) => setCustomTo(e.target.value)}
+            style={{
+              backgroundColor: '#1B1B24',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: 8,
+              padding: '6px 10px',
+              fontSize: 13,
+            }}
+          />
+          <TouchableOpacity
+            onPress={() => setAppliedCustom({ from: customFrom, to: customTo })}
+            style={[st.actionBtn, { backgroundColor: '#E61E2A', borderColor: '#E61E2A' }]}
+          >
+            <Text style={st.actionBtnText}>Aplicar período</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Pill quando um criativo específico está filtrado */}
+      {selectedAd !== 'all' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[st.chip, st.chipOn, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+            <Text style={st.chipTextOn}>🎯 Filtrando Criativo: {selectedAd}</Text>
+            <TouchableOpacity onPress={() => setSelectedAd('all')}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Sub-abas estilo VTurb Pro */}
       <View style={st.subTabRow}>
         {SUBTABS.map(([id, label]) => (
           <TouchableOpacity key={id} onPress={() => setSubTab(id)} style={[st.subTab, subTab === id && st.subTabOn]}>
@@ -343,12 +539,12 @@ export const VslAnalyticsPanel: React.FC = () => {
         <>
           {subTab === 'retention' ? (
             <>
-              {/* Gráfico de Retenção Geral sobreposto ao vídeo (estilo VTurb Print 2) */}
+              {renderBlockFunnel()}
               <View style={st.box}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                   <Text style={st.boxTitle}>Curva de Retenção Geral (passe o mouse para ver a cena exata)</Text>
                   <Text style={{ color: Colors.textMuted, fontSize: 12, fontFamily: Fonts.body }}>
-                    Linha vermelha = Pitch de Preço ({fmtSec(pitchSec)}) · Tempo médio assistido: {fmtSec(s?.avg_watch_sec || 0)}
+                    Linha vermelha = Pitch ({fmtSec(pitchSec)}) · Tempo médio assistido: {fmtSec(s?.avg_watch_sec || 0)}
                   </Text>
                 </View>
 
@@ -372,7 +568,6 @@ export const VslAnalyticsPanel: React.FC = () => {
                     }}
                     onMouseLeave={() => setHoverIdx(null)}
                   >
-                    {/* Vídeo da VSL ao fundo sincronizado com o segundo do mouse */}
                     <video
                       key={videoSrc}
                       ref={videoRef}
@@ -391,7 +586,6 @@ export const VslAnalyticsPanel: React.FC = () => {
                       }}
                     />
 
-                    {/* Eixo Y (100% -> 0%) */}
                     {[100, 80, 60, 40, 20, 0].map((v) => (
                       <div
                         key={v}
@@ -408,7 +602,6 @@ export const VslAnalyticsPanel: React.FC = () => {
                       </div>
                     ))}
 
-                    {/* Curva SVG verde estilo VTurb */}
                     <svg
                       viewBox={`0 0 ${retSvg.W} ${retSvg.H}`}
                       preserveAspectRatio="none"
@@ -416,17 +609,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                     >
                       {retSvg.area ? <path d={retSvg.area} fill="rgba(34, 197, 94, 0.24)" /> : null}
                       {retSvg.line ? <path d={retSvg.line} fill="none" stroke="#22C55E" strokeWidth="3" /> : null}
-                      {/* Linha vermelha pontilhada do Pitch de Preço */}
-                      <line
-                        x1={retSvg.pitchX}
-                        y1={0}
-                        x2={retSvg.pitchX}
-                        y2={retSvg.H}
-                        stroke="#E61E2A"
-                        strokeWidth="2"
-                        strokeDasharray="6 6"
-                      />
-                      {/* Linha branca pontilhada do cursor */}
+                      <line x1={retSvg.pitchX} y1={0} x2={retSvg.pitchX} y2={retSvg.H} stroke="#E61E2A" strokeWidth="2" strokeDasharray="6 6" />
                       {hoverIdx !== null && retention.length > 1 ? (
                         <line
                           x1={(hoverIdx / (retention.length - 1)) * retSvg.W}
@@ -440,7 +623,6 @@ export const VslAnalyticsPanel: React.FC = () => {
                       ) : null}
                     </svg>
 
-                    {/* Tooltip estilo VTurb */}
                     {activePoint && hoverIdx !== null ? (
                       <div
                         style={{
@@ -466,7 +648,6 @@ export const VslAnalyticsPanel: React.FC = () => {
                   </div>
                 ) : null}
 
-                {/* Eixo X (timestamps) */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                   {[0, 0.25, 0.5, 0.75, 1].map((k) => (
                     <Text key={k} style={{ color: Colors.textMuted, fontSize: 11.5, fontFamily: Fonts.body }}>
@@ -480,10 +661,13 @@ export const VslAnalyticsPanel: React.FC = () => {
             </>
           ) : null}
 
+          {subTab === 'ads' ? renderBreakdown(data?.by_ad || [], 'Performance por Criativo (Anúncio / utm_content)', true, true) : null}
+          {subTab === 'campaigns' ? renderBreakdown(data?.by_campaign || [], 'Performance por Campanha (utm_campaign)', true) : null}
+          {subTab === 'adsets' ? renderBreakdown(data?.by_adset || [], 'Performance por Conjunto de Anúncios (utm_term)', true) : null}
+
           {subTab === 'summary' ? (
             <>
               {renderKpiGrid()}
-              {/* Gráfico de Evolução Diária estilo Print 1 VTurb */}
               <View style={st.box}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                   <Text style={st.boxTitle}>Evolução Diária</Text>
@@ -507,7 +691,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                       <Text style={{ color: Colors.textMuted, fontSize: 11 }}>{dailySvg.rows[0]?.day}</Text>
                       <Text style={{ color: Colors.textMuted, fontSize: 11 }}>
-                        Pico: {fmtInt(dailySvg.maxVal)} · {dailySvg.rows[dailySvg.rows.length - 1]?.day}
+                        Pico: {dailyMetric === 'revenue_brl' ? fmtBrl(dailySvg.maxVal) : fmtInt(dailySvg.maxVal)} · {dailySvg.rows[dailySvg.rows.length - 1]?.day}
                       </Text>
                     </View>
                   </div>
@@ -557,24 +741,35 @@ const st = StyleSheet.create({
     borderBottomColor: 'rgba(255,255,255,0.1)',
     paddingBottom: 8,
   },
-  subTab: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 },
+  subTab: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 },
   subTabOn: { backgroundColor: 'rgba(56, 189, 248, 0.14)', borderBottomWidth: 2, borderBottomColor: '#38BDF8' },
-  subTabText: { color: Colors.textSecondary, fontSize: 13, fontWeight: '600', fontFamily: Fonts.body },
+  subTabText: { color: Colors.textSecondary, fontSize: 12.5, fontWeight: '600', fontFamily: Fonts.body },
   subTabTextOn: { color: '#38BDF8', fontWeight: '800' },
+  blockCard: {
+    flexGrow: 1,
+    minWidth: 145,
+    backgroundColor: '#0E0E14',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    borderTopWidth: 3,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   kpiCard: {
     flexGrow: 1,
-    minWidth: 180,
+    minWidth: 175,
     backgroundColor: '#121218',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
     borderRadius: 14,
-    padding: 16,
+    padding: 15,
     gap: 6,
   },
   kpiCardActive: { borderColor: '#E61E2A', backgroundColor: 'rgba(230,30,42,0.08)' },
-  kpiVal: { fontSize: 28, fontWeight: '900', fontFamily: Fonts.body },
-  kpiLabel: { color: Colors.textSecondary, fontSize: 12.5, fontWeight: '600', fontFamily: Fonts.body },
+  kpiVal: { fontSize: 25, fontWeight: '900', fontFamily: Fonts.body },
+  kpiLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '600', fontFamily: Fonts.body },
   box: {
     backgroundColor: '#121218',
     borderWidth: 1,
@@ -582,7 +777,7 @@ const st = StyleSheet.create({
     borderRadius: 16,
     padding: 18,
   },
-  boxTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginBottom: 10, fontFamily: Fonts.body },
+  boxTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', marginBottom: 8, fontFamily: Fonts.body },
   empty: { color: Colors.textMuted, fontSize: 13, paddingVertical: 16, fontFamily: Fonts.body },
   tableRow: {
     flexDirection: 'row',
@@ -590,9 +785,9 @@ const st = StyleSheet.create({
     paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.06)',
-    gap: 8,
+    gap: 6,
   },
   tableHead: { borderBottomColor: 'rgba(255,255,255,0.16)', paddingBottom: 10 },
-  th: { flex: 1, color: Colors.textMuted, fontSize: 11.5, fontWeight: '700', textTransform: 'uppercase', fontFamily: Fonts.body },
-  td: { flex: 1, color: Colors.textSecondary, fontSize: 13, fontFamily: Fonts.body },
+  th: { flex: 1, color: Colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', fontFamily: Fonts.body },
+  td: { flex: 1, color: Colors.textSecondary, fontSize: 12.5, fontFamily: Fonts.body },
 });
