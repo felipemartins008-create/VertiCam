@@ -161,6 +161,8 @@ export const VslAnalyticsPanel: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [isPlayingPreview, setIsPlayingPreview] = useState(false);
+  const [playSec, setPlaySec] = useState<number>(0);
   const videoRef = useRef<any>(null);
 
   const load = useCallback(async () => {
@@ -212,14 +214,50 @@ export const VslAnalyticsPanel: React.FC = () => {
   }, [retention, lang]);
 
   useEffect(() => {
-    if (Platform.OS !== 'web' || hoverIdx === null || !retention[hoverIdx]) return;
+    if (Platform.OS !== 'web' || isPlayingPreview || hoverIdx === null || !retention[hoverIdx]) return;
     const v = videoRef.current as HTMLVideoElement | null;
     if (v && v.readyState >= 1) {
       try {
         v.currentTime = retention[hoverIdx].sec;
       } catch {}
     }
-  }, [hoverIdx, retention]);
+  }, [hoverIdx, retention, isPlayingPreview]);
+
+  useEffect(() => {
+    setIsPlayingPreview(false);
+    setPlaySec(0);
+  }, [videoSrc]);
+
+  const handleChartClick = (e: any) => {
+    if (Platform.OS !== 'web' || retention.length === 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const targetSec = Math.round(relX * maxDur);
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (!v) return;
+    try {
+      v.currentTime = targetSec;
+      v.muted = false;
+      setPlaySec(targetSec);
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      setIsPlayingPreview(true);
+    } catch {}
+  };
+
+  const togglePlayPreview = () => {
+    const v = videoRef.current as HTMLVideoElement | null;
+    if (!v || Platform.OS !== 'web') return;
+    if (isPlayingPreview) {
+      v.pause();
+      setIsPlayingPreview(false);
+    } else {
+      v.muted = false;
+      const p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      setIsPlayingPreview(true);
+    }
+  };
 
   const downloadCsv = () => {
     if (Platform.OS !== 'web' || !data) return;
@@ -237,7 +275,10 @@ export const VslAnalyticsPanel: React.FC = () => {
   };
 
   const s = data?.summary;
-  const activePoint = hoverIdx !== null && retention[hoverIdx] ? retention[hoverIdx] : null;
+  const activeIdx = isPlayingPreview
+    ? Math.min(retention.length - 1, Math.max(0, Math.round((playSec / Math.max(1, maxDur)) * Math.max(0, retention.length - 1))))
+    : hoverIdx;
+  const activePoint = activeIdx !== null && retention[activeIdx] ? retention[activeIdx] : null;
 
   const retSvg = useMemo(() => {
     const W = 800;
@@ -542,10 +583,25 @@ export const VslAnalyticsPanel: React.FC = () => {
               {renderBlockFunnel()}
               <View style={st.box}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                  <Text style={st.boxTitle}>Curva de Retenção Geral (passe o mouse para ver a cena exata)</Text>
-                  <Text style={{ color: Colors.textMuted, fontSize: 12, fontFamily: Fonts.body }}>
-                    Linha vermelha = Pitch ({fmtSec(pitchSec)}) · Tempo médio assistido: {fmtSec(s?.avg_watch_sec || 0)}
-                  </Text>
+                  <Text style={st.boxTitle}>Curva de Retenção Geral (clique em qualquer ponto para assistir com som)</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <Text style={{ color: Colors.textMuted, fontSize: 12, fontFamily: Fonts.body }}>
+                      Pitch: {fmtSec(pitchSec)} · Médio: {fmtSec(s?.avg_watch_sec || 0)}
+                    </Text>
+                    {Platform.OS === 'web' ? (
+                      <TouchableOpacity
+                        onPress={togglePlayPreview}
+                        style={[
+                          st.actionBtn,
+                          isPlayingPreview && { backgroundColor: '#E61E2A', borderColor: '#E61E2A' },
+                        ]}
+                      >
+                        <Text style={st.actionBtnText}>
+                          {isPlayingPreview ? `⏸ Pausar (${fmtSec(playSec)})` : '▶ Assistir'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
 
                 {Platform.OS === 'web' ? (
@@ -557,31 +613,40 @@ export const VslAnalyticsPanel: React.FC = () => {
                       borderRadius: 16,
                       overflow: 'hidden',
                       backgroundColor: '#050507',
-                      border: '1px solid rgba(255,255,255,0.1)',
+                      border: isPlayingPreview ? '1px solid rgba(56,189,248,0.55)' : '1px solid rgba(255,255,255,0.1)',
                       userSelect: 'none',
+                      cursor: 'pointer',
                     }}
+                    onClick={handleChartClick}
                     onMouseMove={(e) => {
-                      if (retention.length === 0) return;
+                      if (retention.length === 0 || isPlayingPreview) return;
                       const rect = e.currentTarget.getBoundingClientRect();
                       const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                       setHoverIdx(Math.round(relX * (retention.length - 1)));
                     }}
-                    onMouseLeave={() => setHoverIdx(null)}
+                    onMouseLeave={() => {
+                      if (!isPlayingPreview) setHoverIdx(null);
+                    }}
                   >
                     <video
                       key={videoSrc}
                       ref={videoRef}
                       src={videoSrc}
-                      muted
+                      muted={!isPlayingPreview}
                       playsInline
                       preload="metadata"
+                      onTimeUpdate={(e) => {
+                        if (isPlayingPreview) setPlaySec(Math.floor(e.currentTarget.currentTime));
+                      }}
+                      onEnded={() => setIsPlayingPreview(false)}
                       style={{
                         position: 'absolute',
                         inset: 0,
                         width: '100%',
                         height: '100%',
                         objectFit: 'contain',
-                        opacity: 0.42,
+                        opacity: isPlayingPreview ? 0.78 : 0.42,
+                        transition: 'opacity 0.2s ease',
                         pointerEvents: 'none',
                       }}
                     />
@@ -610,27 +675,37 @@ export const VslAnalyticsPanel: React.FC = () => {
                       {retSvg.area ? <path d={retSvg.area} fill="rgba(34, 197, 94, 0.24)" /> : null}
                       {retSvg.line ? <path d={retSvg.line} fill="none" stroke="#22C55E" strokeWidth="3" /> : null}
                       <line x1={retSvg.pitchX} y1={0} x2={retSvg.pitchX} y2={retSvg.H} stroke="#E61E2A" strokeWidth="2" strokeDasharray="6 6" />
-                      {hoverIdx !== null && retention.length > 1 ? (
+                      {activeIdx !== null && retention.length > 1 ? (
                         <line
-                          x1={(hoverIdx / (retention.length - 1)) * retSvg.W}
+                          x1={
+                            isPlayingPreview
+                              ? (playSec / Math.max(1, maxDur)) * retSvg.W
+                              : (activeIdx / (retention.length - 1)) * retSvg.W
+                          }
                           y1={0}
-                          x2={(hoverIdx / (retention.length - 1)) * retSvg.W}
+                          x2={
+                            isPlayingPreview
+                              ? (playSec / Math.max(1, maxDur)) * retSvg.W
+                              : (activeIdx / (retention.length - 1)) * retSvg.W
+                          }
                           y2={retSvg.H}
-                          stroke="#FFFFFF"
-                          strokeWidth="2"
-                          strokeDasharray="5 5"
+                          stroke={isPlayingPreview ? '#38BDF8' : '#FFFFFF'}
+                          strokeWidth="2.5"
+                          strokeDasharray={isPlayingPreview ? undefined : '5 5'}
                         />
                       ) : null}
                     </svg>
 
-                    {activePoint && hoverIdx !== null ? (
+                    {activePoint && activeIdx !== null ? (
                       <div
                         style={{
                           position: 'absolute',
-                          top: '42%',
-                          left: `${Math.min(72, Math.max(6, (hoverIdx / Math.max(1, retention.length - 1)) * 100 + 2))}%`,
+                          top: isPlayingPreview ? 12 : '42%',
+                          left: isPlayingPreview
+                            ? 14
+                            : `${Math.min(72, Math.max(6, (activeIdx / Math.max(1, retention.length - 1)) * 100 + 2))}%`,
                           backgroundColor: 'rgba(10, 10, 14, 0.92)',
-                          border: '1px solid rgba(255,255,255,0.22)',
+                          border: `1px solid ${isPlayingPreview ? 'rgba(56,189,248,0.55)' : 'rgba(255,255,255,0.22)'}`,
                           borderRadius: 10,
                           padding: '10px 14px',
                           color: '#FFFFFF',
@@ -642,7 +717,10 @@ export const VslAnalyticsPanel: React.FC = () => {
                       >
                         <div style={{ fontWeight: 800 }}>{fmtInt(activePoint.viewers)} Visualizações</div>
                         <div style={{ color: '#22C55E', fontWeight: 700 }}>{fmtPct(activePoint.pct)} de Retenção</div>
-                        <div style={{ color: '#9CA3AF' }}>Tempo: {fmtSec(activePoint.sec)}</div>
+                        <div style={{ color: '#9CA3AF' }}>
+                          Tempo: {fmtSec(isPlayingPreview ? playSec : activePoint.sec)}{' '}
+                          {isPlayingPreview ? '· 🔊 Tocando' : '· Clique p/ ouvir'}
+                        </div>
                       </div>
                     ) : null}
                   </div>
