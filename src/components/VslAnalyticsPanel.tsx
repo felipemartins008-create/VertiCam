@@ -116,7 +116,7 @@ interface VslData {
   by_source: BreakdownRow[];
 }
 
-const VSL_CDN = 'https://beqonvotausteldwvhyz.supabase.co/storage/v1/object/public/vsl';
+const VSL_CDN = 'https://pub-6960920f319e4c58af14637860f40925.r2.dev';
 
 const SANS =
   Platform.OS === 'web'

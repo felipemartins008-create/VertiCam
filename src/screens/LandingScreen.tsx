@@ -447,8 +447,8 @@ const LivePhone: React.FC<{ t: LandingCopy['phone']; lang: LandingLanguage; widt
   );
 };
 
-// ── Player VSL estilo VTurb no Hero (PT e IT hospedados no Supabase CDN) ────
-const VSL_CDN_BASE = 'https://beqonvotausteldwvhyz.supabase.co/storage/v1/object/public/vsl';
+// ── Player VSL estilo VTurb no Hero (PT e IT hospedados no Cloudflare R2 — egress ilimitado grátis) ────
+const VSL_CDN_BASE = 'https://pub-6960920f319e4c58af14637860f40925.r2.dev';
 const VSL_BY_LANG: Partial<
   Record<
     LandingLanguage,
