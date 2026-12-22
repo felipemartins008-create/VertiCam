@@ -12,7 +12,7 @@ import { VslAnalyticsPanel } from '../components/VslAnalyticsPanel';
 type Range = 'today' | 'yesterday' | '7d' | '30d' | '90d' | 'all';
 type Group = 'channel' | 'campaign' | 'adset' | 'ad';
 type Kind = 'all' | 'organic' | 'paid';
-type FunnelFilter = 'all' | 'quiz' | 'lp';
+type FunnelFilter = 'all' | 'vsl' | 'lp' | 'quiz';
 
 interface Row {
   channel: string;
@@ -32,7 +32,7 @@ interface Row {
 }
 
 interface FunnelSummary {
-  funnel: 'quiz' | 'lp';
+  funnel: 'vsl' | 'lp' | 'quiz';
   visitors: number;
   offer_views: number;
   checkouts: number;
@@ -83,11 +83,16 @@ const KINDS: Array<[Kind, string]> = [
 ];
 
 const FUNNEL_FILTERS: Array<[FunnelFilter, string]> = [
-  ['all', 'Os dois funis'],
-  ['quiz', 'Quiz'],
-  ['lp', 'Landing page'],
+  ['all', 'Todos os funis'],
+  ['vsl', 'VSL Fechada (Pitch)'],
+  ['lp', 'Página Aberta (/lp)'],
+  ['quiz', 'Quiz (histórico)'],
 ];
-const FUNNEL_NAMES: Record<string, string> = { quiz: 'Quiz', lp: 'Landing page' };
+const FUNNEL_NAMES: Record<string, string> = {
+  vsl: '🔒 VSL Fechada (até o Pitch)',
+  lp: '🔓 Página Aberta (/lp)',
+  quiz: 'Quiz (histórico)',
+};
 
 const SOURCE_NAMES: Record<string, string> = {
   tiktok: 'TikTok',
@@ -105,22 +110,19 @@ const KIND_NAMES: Record<string, string> = { new: 'Venda', renewal: 'Renovação
 
 const SITE = 'https://verticam.vercel.app';
 const SHORT_LINKS: Array<[string, string]> = [
-  ['Funil VSL Fechado · Brasil (PT)', `${SITE}/vsl-br`],
-  ['Funil VSL Fechado · Itália (IT)', `${SITE}/vsl-it`],
+  ['⚡ Teste A/B 50/50 · Brasil (VSL Fechada x Página Aberta)', `${SITE}/ab-br`],
+  ['⚡ Teste A/B 50/50 · Itália (VSL Fechada x Página Aberta)', `${SITE}/ab-it`],
+  ['⚡ Teste A/B 50/50 · Auto-idioma (VSL Fechada x Página Aberta)', `${SITE}/ab`],
+  ['Só VSL Fechada até o Pitch · Brasil (PT)', `${SITE}/vsl-br`],
+  ['Só VSL Fechada até o Pitch · Itália (IT)', `${SITE}/vsl-it`],
+  ['Só Página Aberta · Brasil (PT)', `${SITE}/lp?lang=pt`],
+  ['Só Página Aberta · Itália (IT)', `${SITE}/lp?lang=it`],
   ['TikTok Brasil (LP · PT)', `${SITE}/tt-br`],
   ['TikTok Itália (LP · IT)', `${SITE}/tt-it`],
-  ['TikTok Inglês (LP · EN)', `${SITE}/tt-en`],
   ['Instagram Brasil (LP · PT)', `${SITE}/ig-br`],
   ['Instagram Itália (LP · IT)', `${SITE}/ig-it`],
-  ['Instagram Inglês (LP · EN)', `${SITE}/ig-en`],
   ['YouTube Brasil (LP · PT)', `${SITE}/yt-br`],
   ['YouTube Itália (LP · IT)', `${SITE}/yt-it`],
-  ['YouTube Inglês (LP · EN)', `${SITE}/yt-en`],
-  ['TikTok geral · divide 50/50 quiz e landing', `${SITE}/tt`],
-  ['Instagram geral · divide 50/50 quiz e landing', `${SITE}/ig`],
-  ['YouTube geral · divide 50/50 quiz e landing', `${SITE}/yt`],
-  ['Só a landing page', `${SITE}/lp`],
-  ['Só o quiz', `${SITE}/`],
 ];
 const META_URL_PARAMS =
   'utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&utm_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}&placement={{site_source_name}}';
@@ -341,7 +343,7 @@ export const AdminMetricsScreen: React.FC = () => {
 
           {data!.funnels && data!.funnels.length ? (
             <View style={styles.card}>
-              <Text style={styles.cardTitle}>Teste A/B · Quiz x Landing page</Text>
+              <Text style={styles.cardTitle}>Teste A/B · VSL Fechada (até o Pitch) x Página Aberta</Text>
               <View style={styles.abRow}>
                 {data!.funnels.map((f) => (
                   <View key={f.funnel} style={styles.abCol}>

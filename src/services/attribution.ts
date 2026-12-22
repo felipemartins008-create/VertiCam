@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
  */
 
 export type FunnelEvent = 'visit' | 'quiz_start' | 'offer_view' | 'checkout_start';
-export type FunnelName = 'quiz' | 'lp';
+export type FunnelName = 'quiz' | 'lp' | 'vsl';
 
 export interface Touch {
   source?: string;
@@ -182,35 +182,76 @@ function touchFromCurrentPage(): Touch | null {
 let captured = false;
 let currentFunnel: FunnelName = 'quiz';
 
-const AB_KEY = 'vc_ab_funnel';
+const AB_KEY = 'vc_ab_vsl_lp';
 
 /**
- * Decide qual funil abrir. /lp força a landing. Links da bio (/tt, /ig, /yt) chegam com ab=1:
- * metade vai para a landing e metade para o quiz, sempre o mesmo para o mesmo navegador.
- * Chamado uma vez, antes de a primeira tela aparecer.
+ * Decide qual funil abrir e configura o Teste A/B 50/50 entre VSL Fechada até o Pitch (/vsl*)
+ * e Página Aberta (/lp), substituindo o antigo teste com o Quiz.
+ *
+ * Rotas de entrada:
+ *   - /vsl, /vsl-br, /vsl-pt, /vsl-it  → força VSL Fechada (currentFunnel = 'vsl')
+ *   - /lp                               → força Página Aberta (currentFunnel = 'lp')
+ *   - /ab, /ab-br, /ab-pt, /ab-it, /?ab=1 → divide 50/50 fixo por navegador entre VSL Fechada e Página Aberta
+ *
+ * Retorna 'lp' sempre que a tela LandingScreen deve ser montada (tanto /lp quanto /vsl*),
+ * mantendo o tracking exato em currentFunnel ('vsl' vs 'lp').
  */
 export function resolveEntryFunnel(): FunnelName {
   if (!isWeb()) return 'quiz';
   try {
     captureAttribution();
     const url = new URL(window.location.href);
-    const path = url.pathname.replace(/\/+$/, '') || '/';
-    if (path === '/lp' || path === '/vsl' || path === '/vsl-pt' || path === '/vsl-br' || path === '/vsl-it') {
-      currentFunnel = 'lp';
-      return currentFunnel;
+    const path = (url.pathname.replace(/\/+$/, '') || '/').toLowerCase();
+
+    if (path === '/vsl' || path === '/vsl-pt' || path === '/vsl-br' || path === '/vsl-it') {
+      currentFunnel = 'vsl';
+      return 'lp';
     }
-    if (path === '/' && url.searchParams.get('ab') === '1') {
-      let bucket = window.localStorage.getItem(AB_KEY) as FunnelName | null;
-      if (bucket !== 'quiz' && bucket !== 'lp') {
-        bucket = Math.random() < 0.5 ? 'lp' : 'quiz';
+    if (path === '/lp') {
+      currentFunnel = 'lp';
+      return 'lp';
+    }
+
+    const isAbRoute =
+      path === '/ab' ||
+      path === '/ab-br' ||
+      path === '/ab-pt' ||
+      path === '/ab-it' ||
+      (path === '/' && url.searchParams.get('ab') === '1');
+
+    if (isAbRoute) {
+      const forced = url.searchParams.get('variant');
+      let bucket: 'vsl' | 'lp' | null =
+        forced === 'vsl' || forced === 'lp'
+          ? forced
+          : (window.localStorage.getItem(AB_KEY) as 'vsl' | 'lp' | null);
+
+      if (bucket !== 'vsl' && bucket !== 'lp') {
+        bucket = Math.random() < 0.5 ? 'vsl' : 'lp';
         window.localStorage.setItem(AB_KEY, bucket);
       }
+
       url.searchParams.delete('ab');
+      url.searchParams.delete('variant');
+
+      const langHint =
+        path === '/ab-it' ? 'it' : path === '/ab-br' || path === '/ab-pt' ? 'pt' : null;
+
+      let nextPath = '/lp';
+      if (bucket === 'vsl') {
+        nextPath = langHint === 'it' ? '/vsl-it' : langHint === 'pt' ? '/vsl-br' : '/vsl';
+      } else {
+        nextPath = '/lp';
+        if (langHint && !url.searchParams.get('lang')) {
+          url.searchParams.set('lang', langHint);
+        }
+      }
+
       const search = url.searchParams.toString();
-      const next = `${bucket === 'lp' ? '/lp' : '/'}${search ? `?${search}` : ''}${url.hash}`;
+      const next = `${nextPath}${search ? `?${search}` : ''}${url.hash}`;
       window.history.replaceState(window.history.state, '', next);
       currentFunnel = bucket;
-      return currentFunnel;
+      return 'lp';
     }
   } catch {}
   currentFunnel = 'quiz';

@@ -41,7 +41,7 @@ function key(value) {
   return v ? v.toLowerCase().replace(/\s+/g, '_') : null;
 }
 
-const FUNNELS = new Set(['quiz', 'lp']);
+const FUNNELS = new Set(['quiz', 'lp', 'vsl']);
 function normalizeFunnel(v) {
   return typeof v === 'string' && FUNNELS.has(v) ? v : null;
 }

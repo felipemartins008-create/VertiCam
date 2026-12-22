@@ -153,7 +153,7 @@ module.exports = async (req, res) => {
   }
 
   const group = GROUPS.has(String(query.group)) ? String(query.group) : 'channel';
-  const funnel = query.funnel === 'quiz' || query.funnel === 'lp' ? query.funnel : null;
+  const funnel = ['quiz', 'lp', 'vsl'].includes(String(query.funnel)) ? String(query.funnel) : null;
 
   try {
     const r = await httpsJson(`${SUPABASE_URL}/rest/v1/rpc/admin_metrics`, {
