@@ -480,7 +480,7 @@ const VSL_BY_LANG: Partial<
     cta: 'CLIQUE PARA OUVIR',
     soundHint: 'Verifique se o som está ligado',
     pausedLabel: 'TOQUE PARA CONTINUAR',
-    unlockAtSec: 343, // 5m43s — início exato do pitch de preço ("Por isso, hoje você ativa o VertiCam...")
+    unlockAtSec: 347, // 5m47s — narrador fala o primeiro valor (primeiro plano)
   },
   it: {
     src: `${VSL_CDN_BASE}/it.mp4`,

@@ -315,7 +315,7 @@ export const VslAnalyticsPanel: React.FC = () => {
 
   const retention = useMemo(() => data?.retention || [], [data]);
   const videoSrc = lang === 'it' ? `${VSL_CDN}/it.mp4` : `${VSL_CDN}/pt.mp4`;
-  const pitchSec = lang === 'it' ? 367 : 343;
+  const pitchSec = lang === 'it' ? 367 : 347;
   const maxDur = useMemo(() => {
     if (retention.length > 1) return retention[retention.length - 1].sec;
     return lang === 'it' ? 400 : 375;
