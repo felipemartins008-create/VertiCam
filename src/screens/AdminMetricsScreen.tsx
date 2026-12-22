@@ -112,7 +112,6 @@ const SITE = 'https://verticam.vercel.app';
 const SHORT_LINKS: Array<[string, string]> = [
   ['⚡ Teste A/B 50/50 · Brasil (VSL Fechada x Página Aberta)', `${SITE}/ab-br`],
   ['⚡ Teste A/B 50/50 · Itália (VSL Fechada x Página Aberta)', `${SITE}/ab-it`],
-  ['⚡ Teste A/B 50/50 · Auto-idioma (VSL Fechada x Página Aberta)', `${SITE}/ab`],
   ['Só VSL Fechada até o Pitch · Brasil (PT)', `${SITE}/vsl-br`],
   ['Só VSL Fechada até o Pitch · Itália (IT)', `${SITE}/vsl-it`],
   ['Só Página Aberta · Brasil (PT)', `${SITE}/lp?lang=pt`],

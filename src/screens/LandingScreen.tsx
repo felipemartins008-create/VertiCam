@@ -480,7 +480,7 @@ const VSL_BY_LANG: Partial<
     cta: 'CLIQUE PARA OUVIR',
     soundHint: 'Verifique se o som está ligado',
     pausedLabel: 'TOQUE PARA CONTINUAR',
-    unlockAtSec: 343, // 5m43s — início exato do pitch de preço ("Por isso, hoje você ativa o VertiCam...")
+    unlockAtSec: 347, // 5m47s — narrador fala o primeiro valor (primeiro plano)
   },
   it: {
     src: `${VSL_CDN_BASE}/it.mp4`,
@@ -1481,9 +1481,11 @@ export const LandingScreen: React.FC = () => {
 
         {/* Hero */}
         {(() => {
-          const vslCfg = VSL_BY_LANG[lang] || (vslLocked ? VSL_BY_LANG.pt : undefined);
-          const mobileVslMode = Boolean(vslCfg) && (!isDesktop || vslLocked);
-          const vslTitleSize = isDesktop && vslLocked
+          // Na VSL fechada o layout não muda ao liberar a página: trocar de layout recriava o player
+          // e parava o vídeo bem na hora do preço (desktop).
+          const vslCfg = VSL_BY_LANG[lang] || (isVslGateRoute ? VSL_BY_LANG.pt : undefined);
+          const mobileVslMode = Boolean(vslCfg) && (!isDesktop || isVslGateRoute);
+          const vslTitleSize = isDesktop && isVslGateRoute
             ? 34
             : mobileVslMode
               ? Math.min(21, Math.max(17, Math.floor((width - 36) / 16.5)))
