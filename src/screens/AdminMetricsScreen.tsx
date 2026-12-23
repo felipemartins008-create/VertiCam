@@ -265,6 +265,16 @@ export const AdminMetricsScreen: React.FC = () => {
       {/* Top Bar estilo SaaS Light */}
       <View style={styles.topBar}>
         <View style={{ gap: 2 }}>
+          {/* No app instalado não há botão "voltar" do navegador */}
+          <TouchableOpacity
+            onPress={() => {
+              if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = '/';
+            }}
+            activeOpacity={0.7}
+            style={{ paddingVertical: 4, marginBottom: 4 }}
+          >
+            <Text style={[styles.muted, { textDecorationLine: 'underline' }]}>← Voltar ao app</Text>
+          </TouchableOpacity>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={styles.brandDot} />
             <Text style={styles.title}>VertiCam Analytics</Text>

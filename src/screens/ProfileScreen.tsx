@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -30,6 +30,7 @@ import {
   X,
   Calendar,
   Smartphone,
+  BarChart3,
 } from 'lucide-react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { useApp } from '../context/AppContext';
@@ -47,6 +48,10 @@ import { LegalDocumentModal } from '../components/LegalDocumentModal';
 import { SubscriptionPlanCard } from '../components/SubscriptionPlanCard';
 import { DeleteAccountButton } from '../components/DeleteAccountModal';
 import { AuthService, SubscriptionService } from '../services/supabase';
+import { supabase } from '../services/supabaseClient';
+
+// Conta(s) com acesso ao painel /admin (o servidor confere de novo em api/admin-metrics).
+const ADMIN_USER_IDS = new Set(['06107c1a-5c29-496e-8b7b-cee3ae881772']);
 import { showAlert } from '../utils/showAlert';
 import { getPasswordCopy } from '../locales/passwordTranslations';
 import { getConsentCopy } from '../locales/consentTranslations';
@@ -60,6 +65,19 @@ import { initMetaPixel } from '../services/metaPixel';
 
 export const ProfileScreen: React.FC = () => {
   const { userProfile, updateProfile, logout, language, setLanguage } = useApp();
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        if (alive) setIsAdmin(!!data?.user?.id && ADMIN_USER_IDS.has(data.user.id));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const consentCopy = getConsentCopy(language);
   const [marketingOn, setMarketingOn] = useState<boolean>(() => hasMarketingConsent());
   const [mlOn, setMlOn] = useState<boolean>(() => hasMlConsent());
@@ -343,6 +361,30 @@ export const ProfileScreen: React.FC = () => {
           visible={isDaysModalOpen}
           onClose={() => setIsDaysModalOpen(false)}
         />
+
+        {/* ── PAINEL ADMIN (só a conta do dono) ── */}
+        {isAdmin && Platform.OS === 'web' ? (
+          <TouchableOpacity
+            style={styles.sectionCard}
+            onPress={() => {
+              if (typeof window !== 'undefined') window.location.href = '/admin';
+            }}
+            activeOpacity={0.82}
+          >
+            <View style={styles.sectionHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                <BarChart3 size={16} color={Colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionTitle}>Painel admin</Text>
+                  <Text style={{ color: '#A1A1AA', fontSize: 12, marginTop: 2 }}>
+                    Vendas, origem do tráfego, teste A/B e VSL
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={16} color="#71717A" />
+            </View>
+          </TouchableOpacity>
+        ) : null}
 
         {/* ── INSTALAR COMO APP (IPHONE / ANDROID) ── */}
         <TouchableOpacity
