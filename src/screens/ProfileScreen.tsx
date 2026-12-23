@@ -70,8 +70,9 @@ export const ProfileScreen: React.FC = () => {
     let alive = true;
     supabase.auth
       .getUser()
-      .then(({ data }) => {
-        if (alive) setIsAdmin(!!data?.user?.id && ADMIN_USER_IDS.has(data.user.id));
+      .then((res: { data?: { user?: { id?: string } | null } }) => {
+        const id = res?.data?.user?.id;
+        if (alive) setIsAdmin(!!id && ADMIN_USER_IDS.has(id));
       })
       .catch(() => {});
     return () => {
