@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 
@@ -211,6 +211,7 @@ const daysAgoIso = (days: number) => {
 };
 
 export const VslAnalyticsPanel: React.FC = () => {
+  const isMobile = useWindowDimensions().width < 640;
   const [range, setRange] = useState<Range>('30d');
   const [customFrom, setCustomFrom] = useState<string>(() => daysAgoIso(7));
   const [customTo, setCustomTo] = useState<string>(() => todayIso());
@@ -490,7 +491,7 @@ export const VslAnalyticsPanel: React.FC = () => {
                     ? '#D97706'
                     : '#DC2626';
             return (
-              <View key={it.title} style={[st.blockCard, { borderTopColor: color }]}>
+              <View key={it.title} style={[st.blockCard, isMobile && st.cardMobile, { borderTopColor: color }]}>
                 <Text style={{ color: '#475569', fontSize: 12, fontWeight: '700', fontFamily: SANS }}>{it.title}</Text>
                 <Text style={{ color, fontSize: 24, fontWeight: '800', fontFamily: MONO }}>{fmtPct(it.pct)}</Text>
                 <Text style={{ color: '#64748B', fontSize: 11.5, fontFamily: SANS }}>
@@ -528,7 +529,7 @@ export const VslAnalyticsPanel: React.FC = () => {
             onPress={() => {
               if (card.metric) setDailyMetric(card.metric);
             }}
-            style={[st.kpiCard, isSelected && st.kpiCardActive]}
+            style={[st.kpiCard, isMobile && st.cardMobile, isSelected && st.kpiCardActive]}
           >
             <Text style={st.kpiLabel}>{card.label}</Text>
             <Text style={[st.kpiVal, { color: card.accent }]}>{card.val}</Text>
@@ -653,7 +654,7 @@ export const VslAnalyticsPanel: React.FC = () => {
         {/* Painel de Controle do Teste A/B */}
         <View style={st.box}>
           <View style={st.boxHeader}>
-            <View style={{ gap: 4 }}>
+            <View style={{ gap: 4, flexShrink: 1, minWidth: 0 }}>
               <Text style={st.boxTitle}>⚡ Teste A/B de Velocidade de Reprodução</Text>
               <Text style={st.boxSub}>
                 {cfg.speed_mode === 'ab'
@@ -1402,6 +1403,8 @@ const st = StyleSheet.create({
   boxTitle: { color: '#0F172A', fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, fontFamily: SANS },
   boxSub: { color: '#64748B', fontSize: 12.5, fontFamily: SANS },
   diagBadge: {
+    flexShrink: 1,
+    maxWidth: '100%',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1425,6 +1428,7 @@ const st = StyleSheet.create({
     gap: 4,
   },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  cardMobile: { minWidth: 0, flexBasis: '45%', padding: 12 },
   kpiCard: {
     flexGrow: 1,
     minWidth: 205,

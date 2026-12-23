@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Colors, Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 import { VslAnalyticsPanel } from '../components/VslAnalyticsPanel';
@@ -168,15 +168,21 @@ const Chip: React.FC<{ label: string; active: boolean; onPress: () => void }> = 
   </TouchableOpacity>
 );
 
-const Stat: React.FC<{ label: string; value: string; hint?: string; accent?: boolean }> = ({ label, value, hint, accent }) => (
-  <View style={styles.stat}>
+const MOBILE_BP = 640;
+
+const Stat: React.FC<{ label: string; value: string; hint?: string; accent?: boolean }> = ({ label, value, hint, accent }) => {
+  const isMobile = useWindowDimensions().width < MOBILE_BP;
+  return (
+  <View style={[styles.stat, isMobile && styles.statMobile]}>
     <Text style={styles.statLabel}>{label}</Text>
-    <Text style={[styles.statValue, accent && { color: Colors.accentGreen }]}>{value}</Text>
+    <Text style={[styles.statValue, isMobile && { fontSize: 19 }, accent && { color: Colors.accentGreen }]}>{value}</Text>
     {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
   </View>
-);
+  );
+};
 
 export const AdminMetricsScreen: React.FC = () => {
+  const isMobile = useWindowDimensions().width < MOBILE_BP;
   const [mainTab, setMainTab] = useState<'sales' | 'vsl' | 'traffic'>('sales');
   const [range, setRange] = useState<Range>('30d');
   const [group, setGroup] = useState<Group>('channel');
@@ -262,10 +268,10 @@ export const AdminMetricsScreen: React.FC = () => {
   const t = data && data.totals;
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.root} contentContainerStyle={[styles.content, isMobile && styles.contentMobile]}>
       {/* Top Bar estilo SaaS Light */}
-      <View style={styles.topBar}>
-        <View style={{ gap: 2 }}>
+      <View style={[styles.topBar, isMobile && styles.topBarMobile]}>
+        <View style={{ gap: 2, flexShrink: 1, minWidth: 0 }}>
           {/* No app instalado não há botão "voltar" do navegador */}
           <TouchableOpacity
             onPress={() => {
@@ -283,29 +289,29 @@ export const AdminMetricsScreen: React.FC = () => {
           <Text style={styles.muted}>Vendas por origem · VSL Analytics (Retenção, Velocidade e Pitch)</Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, isMobile && { width: '100%' }]}>
           {/* Controle segmentado para alternar entre Vendas & Funil e VSL Analytics */}
-          <View style={styles.segmented}>
+          <View style={[styles.segmented, isMobile && { width: '100%' }]}>
             <TouchableOpacity
               onPress={() => setMainTab('sales')}
               activeOpacity={0.85}
-              style={[styles.segBtn, mainTab === 'sales' && styles.segBtnOn]}
+              style={[styles.segBtn, isMobile && styles.segBtnMobile, mainTab === 'sales' && styles.segBtnOn]}
             >
-              <Text style={[styles.segText, mainTab === 'sales' && styles.segTextOn]}>Vendas & Funil</Text>
+              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'sales' && styles.segTextOn]} numberOfLines={1}>Vendas & Funil</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setMainTab('vsl')}
               activeOpacity={0.85}
-              style={[styles.segBtn, mainTab === 'vsl' && styles.segBtnOn]}
+              style={[styles.segBtn, isMobile && styles.segBtnMobile, mainTab === 'vsl' && styles.segBtnOn]}
             >
-              <Text style={[styles.segText, mainTab === 'vsl' && styles.segTextOn]}>▶ VSL Analytics</Text>
+              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'vsl' && styles.segTextOn]} numberOfLines={1}>▶ VSL Analytics</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setMainTab('traffic')}
               activeOpacity={0.85}
-              style={[styles.segBtn, mainTab === 'traffic' && styles.segBtnOn]}
+              style={[styles.segBtn, isMobile && styles.segBtnMobile, mainTab === 'traffic' && styles.segBtnOn]}
             >
-              <Text style={[styles.segText, mainTab === 'traffic' && styles.segTextOn]}>📈 Tráfego</Text>
+              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'traffic' && styles.segTextOn]} numberOfLines={1}>📈 Tráfego</Text>
             </TouchableOpacity>
           </View>
 
@@ -536,8 +542,13 @@ const CARD_SHADOW =
     : {};
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F4F6F9' },
+  root: { flex: 1, backgroundColor: '#F4F6F9', ...(Platform.OS === 'web' ? ({ overflowX: 'hidden' } as any) : {}) },
   content: { padding: 24, paddingBottom: 64, maxWidth: 1140, width: '100%', alignSelf: 'center', gap: 18 },
+  contentMobile: { padding: 12, paddingBottom: 48, gap: 12 },
+  topBarMobile: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  segBtnMobile: { flex: 1, paddingHorizontal: 4, alignItems: 'center' },
+  segTextMobile: { fontSize: 12 },
+  statMobile: { flexBasis: '45%', minWidth: 0, padding: 12, gap: 4 },
   center: { flex: 1, backgroundColor: '#F4F6F9', alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   topBar: {
     flexDirection: 'row',

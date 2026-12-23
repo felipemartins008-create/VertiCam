@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 
@@ -168,17 +168,21 @@ const Kpi: React.FC<{ label: string; value: string; hint?: string; tone?: 'good'
   value,
   hint,
   tone = 'neutral',
-}) => (
-  <View style={st.kpi}>
+}) => {
+  const isMobile = useWindowDimensions().width < 640;
+  return (
+  <View style={[st.kpi, isMobile && st.kpiMobile]}>
     <Text style={st.kpiLabel}>{label}</Text>
-    <Text style={[st.kpiValue, tone === 'good' && { color: '#059669' }, tone === 'bad' && { color: '#DC2626' }]}>
+    <Text style={[st.kpiValue, isMobile && { fontSize: 18 }, tone === 'good' && { color: '#059669' }, tone === 'bad' && { color: '#DC2626' }]}>
       {value}
     </Text>
     {hint ? <Text style={st.kpiHint}>{hint}</Text> : null}
   </View>
-);
+  );
+};
 
 export const TrafficPanel: React.FC = () => {
+  const isMobile = useWindowDimensions().width < 640;
   const [range, setRange] = useState<Range>('7d');
   const [level, setLevel] = useState<Level>('ad');
   const [data, setData] = useState<TrafficData | null>(null);
@@ -244,7 +248,7 @@ export const TrafficPanel: React.FC = () => {
 
   return (
     <View style={{ gap: 16 }}>
-      <View style={st.filterCard}>
+      <View style={[st.filterCard, isMobile && { padding: 12 }]}>
         <View style={st.filterRow}>
           <View style={st.chipGroup}>
             {RANGES.map(([id, label]) => (
@@ -270,20 +274,20 @@ export const TrafficPanel: React.FC = () => {
       </View>
 
       {state === 'loading' && !data ? (
-        <View style={st.box}>
+        <View style={[st.box, isMobile && st.boxMobile]}>
           <ActivityIndicator color="#2563EB" />
         </View>
       ) : null}
 
       {state === 'error' ? (
-        <View style={st.box}>
+        <View style={[st.box, isMobile && st.boxMobile]}>
           <Text style={st.boxTitle}>Não foi possível carregar o tráfego.</Text>
           <Text style={st.muted}>Toque em Atualizar para tentar de novo.</Text>
         </View>
       ) : null}
 
       {meta && !meta.connected ? (
-        <View style={[st.box, { borderColor: '#FDE68A', backgroundColor: '#FFFBEB' }]}>
+        <View style={[st.box, isMobile && st.boxMobile, { borderColor: '#FDE68A', backgroundColor: '#FFFBEB' }]}>
           <Text style={st.boxTitle}>Meta Ads ainda não conectado ao painel</Text>
           <Text style={st.muted}>
             {meta.error === 'missing_token'
@@ -321,7 +325,7 @@ export const TrafficPanel: React.FC = () => {
             />
           </View>
 
-          <View style={st.box}>
+          <View style={[st.box, isMobile && st.boxMobile]}>
             <Text style={st.boxTitle}>Funil do tráfego pago</Text>
             <View style={st.funnelRow}>
               {[
@@ -347,7 +351,7 @@ export const TrafficPanel: React.FC = () => {
             ) : null}
           </View>
 
-          <View style={st.box}>
+          <View style={[st.box, isMobile && st.boxMobile]}>
             <Text style={st.boxTitle}>Teste A/B no tráfego pago · VSL Fechada x Página Aberta</Text>
             <View style={st.abRow}>
               {funnels.map((f) => {
@@ -377,7 +381,7 @@ export const TrafficPanel: React.FC = () => {
             </Text>
           </View>
 
-          <View style={st.box}>
+          <View style={[st.box, isMobile && st.boxMobile]}>
             <View style={[st.filterRow, { marginBottom: 12 }]}>
               <Text style={st.boxTitle}>Desempenho por {level === 'campaign' ? 'campanha' : level === 'adset' ? 'conjunto' : 'anúncio'}</Text>
               <View style={st.chipGroup}>
@@ -388,6 +392,47 @@ export const TrafficPanel: React.FC = () => {
             </View>
             {rows.length === 0 ? (
               <Text style={st.muted}>Nenhum gasto no período.</Text>
+            ) : isMobile ? (
+              <View style={{ gap: 10 }}>
+                {rows.map((r) => {
+                  const rRoas = ratio(r.new_revenue_brl, r.spend_brl);
+                  const cells: Array<[string, string, object?]> = [
+                    ['Gasto', brl(r.spend_brl)],
+                    ['Vendas', int(r.new_sales), r.new_sales > 0 ? st.tdStrong : undefined],
+                    ['Custo/venda', costPer(r.spend_brl, r.new_sales)],
+                    [
+                      'ROAS',
+                      roasText(r.new_revenue_brl, r.spend_brl),
+                      r.spend_brl > 0 ? { color: rRoas >= 1 ? '#059669' : '#DC2626', fontWeight: '700' } : undefined,
+                    ],
+                    ['Visitas', int(r.visitors)],
+                    ['Checkouts', int(r.checkouts)],
+                    ['CTR', pct(r.link_clicks, r.impressions)],
+                    ['CPC', costPer(r.spend_brl, r.link_clicks)],
+                  ];
+                  return (
+                    <View key={r.key} style={st.mCard}>
+                      <Text style={st.tdName} numberOfLines={1}>
+                        {r.status ? (r.status === 'ACTIVE' ? '🟢 ' : '⚪ ') : ''}
+                        {r.name}
+                      </Text>
+                      {r.sub ? (
+                        <Text style={st.tdSub} numberOfLines={1}>
+                          {r.sub}
+                        </Text>
+                      ) : null}
+                      <View style={st.mGrid}>
+                        {cells.map(([label, value, extra]) => (
+                          <View key={label} style={st.mCell}>
+                            <Text style={st.mLabel}>{label}</Text>
+                            <Text style={[st.td, extra as object]}>{value}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator>
                 <View>
@@ -448,7 +493,7 @@ export const TrafficPanel: React.FC = () => {
           </View>
 
           {daily.length > 1 ? (
-            <View style={st.box}>
+            <View style={[st.box, isMobile && st.boxMobile]}>
               <Text style={st.boxTitle}>Gasto x receita por dia</Text>
               <View style={st.legendRow}>
                 <View style={[st.legendDot, { backgroundColor: '#94A3B8' }]} />
@@ -514,6 +559,7 @@ const st = StyleSheet.create({
     borderColor: '#E2E8F0',
     borderRadius: 16,
     padding: 20,
+    minWidth: 0,
     ...CARD_SHADOW,
   },
   boxTitle: { color: '#0F172A', fontSize: 15, fontWeight: '700', fontFamily: SANS, marginBottom: 6 },
@@ -529,6 +575,12 @@ const st = StyleSheet.create({
     gap: 4,
     ...CARD_SHADOW,
   },
+  boxMobile: { padding: 14 },
+  kpiMobile: { flexBasis: '45%', minWidth: 0, padding: 12 },
+  mCard: { borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, gap: 2, backgroundColor: '#FFFFFF' },
+  mGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, rowGap: 8 },
+  mCell: { width: '25%', paddingRight: 6 },
+  mLabel: { color: '#94A3B8', fontSize: 10.5, fontWeight: '700', fontFamily: SANS, marginBottom: 2 },
   kpiLabel: { color: '#64748B', fontSize: 11.5, fontWeight: '600', fontFamily: SANS, letterSpacing: 0.2 },
   kpiValue: { color: '#0F172A', fontSize: 22, fontWeight: '800', fontFamily: MONO },
   kpiHint: { color: '#94A3B8', fontSize: 11.5, fontFamily: SANS },
