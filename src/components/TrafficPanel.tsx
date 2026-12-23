@@ -60,6 +60,8 @@ interface TrafficData {
     currency: string | null;
     fx_rate: number;
     fx_source: string | null;
+    source?: 'api' | 'sync';
+    synced_at?: string | null;
     account_name: string | null;
     account_id: string;
   };
@@ -257,6 +259,12 @@ export const TrafficPanel: React.FC = () => {
           <Text style={st.muted}>
             Meta Ads · {meta.account_name || `conta ${meta.account_id}`} · {data!.since === data!.until ? data!.since : `${data!.since} a ${data!.until}`}
             {cur !== 'BRL' ? ` · gasto em ${cur} convertido a R$ ${meta.fx_rate.toFixed(2).replace('.', ',')}` : ''}
+          </Text>
+        ) : null}
+        {meta && meta.connected && meta.source === 'sync' && meta.synced_at ? (
+          <Text style={[st.muted, { color: '#B45309' }]}>
+            Gasto atualizado em {new Date(meta.synced_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+            {' '}· sincroniza sozinho de hora em hora (peça "atualiza o tráfego" ao Claude para atualizar na hora)
           </Text>
         ) : null}
       </View>

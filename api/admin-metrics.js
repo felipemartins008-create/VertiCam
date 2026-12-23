@@ -130,12 +130,64 @@ async function loadTraffic(from, to) {
     body: { p_from: from.toISOString(), p_to: to.toISOString() },
   });
 
-  const meta = { connected: false, error: null, currency: null, fx_rate: 1, fx_source: null, account_name: null, account_id: META_AD_ACCOUNT_ID };
+  const meta = { connected: false, error: null, source: 'api', synced_at: null, currency: null, fx_rate: 1, fx_source: null, account_name: null, account_id: META_AD_ACCOUNT_ID };
   let metaAds = [];
   let metaDaily = [];
   let statuses = {};
   if (!META_ADS_TOKEN) {
-    meta.error = 'missing_token';
+    // Sem chave própria: usa o gasto sincronizado pelo Claude (conector do Meta) em public.meta_ad_spend
+    try {
+      const [rowsRes, stateRes] = await Promise.all([
+        httpsJson(
+          `${SUPABASE_URL}/rest/v1/meta_ad_spend?day=gte.${since}&day=lte.${until}&select=*&order=day.asc&limit=10000`,
+          { method: 'GET', headers: supabaseAdminHeaders() }
+        ),
+        httpsJson(`${SUPABASE_URL}/rest/v1/meta_sync_state?id=eq.1&select=*`, { method: 'GET', headers: supabaseAdminHeaders() }),
+      ]);
+      const state = stateRes.status === 200 && Array.isArray(stateRes.data) ? stateRes.data[0] : null;
+      if (rowsRes.status !== 200 || !state) {
+        meta.error = 'missing_token';
+      } else {
+        meta.source = 'sync';
+        meta.synced_at = state.last_synced_at || null;
+        meta.account_id = state.account_id || META_AD_ACCOUNT_ID;
+        meta.account_name = state.account_name || null;
+        meta.currency = state.currency || 'BRL';
+        const fx = await fxToBrl(meta.currency);
+        meta.fx_rate = fx.rate;
+        meta.fx_source = fx.source;
+        meta.connected = true;
+        const byAd = {};
+        const byDay = {};
+        for (const r of rowsRes.data) {
+          const cur = byAd[r.ad_id] || {
+            ad_id: r.ad_id, ad_name: r.ad_name, adset_id: r.adset_id, adset_name: r.adset_name,
+            campaign_id: r.campaign_id, campaign_name: r.campaign_name,
+            spend: 0, impressions: 0, reach: 0, inline_link_clicks: 0, landing_page_views: 0,
+          };
+          // nomes/status mais recentes
+          cur.ad_name = r.ad_name || cur.ad_name;
+          cur.adset_name = r.adset_name || cur.adset_name;
+          cur.campaign_name = r.campaign_name || cur.campaign_name;
+          cur.spend += Number(r.spend) || 0;
+          cur.impressions += Number(r.impressions) || 0;
+          cur.reach += Number(r.reach) || 0;
+          cur.inline_link_clicks += Number(r.link_clicks) || 0;
+          cur.landing_page_views += Number(r.landing_page_views) || 0;
+          byAd[r.ad_id] = cur;
+          if (r.status) statuses[r.ad_id] = r.status;
+          byDay[r.day] = (byDay[r.day] || 0) + (Number(r.spend) || 0);
+        }
+        metaAds = Object.values(byAd).map((a) => ({
+          ...a,
+          spend: String(Math.round(a.spend * 100) / 100),
+          actions: [{ action_type: 'landing_page_view', value: String(a.landing_page_views) }],
+        }));
+        metaDaily = Object.entries(byDay).map(([date_start, spend]) => ({ date_start, spend: String(spend) }));
+      }
+    } catch (err) {
+      meta.error = 'missing_token';
+    }
   } else {
     try {
       const acct = await metaGet(`act_${META_AD_ACCOUNT_ID}`, { fields: 'name,currency,timezone_name' });
