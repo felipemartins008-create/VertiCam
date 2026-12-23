@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TouchableOpa
 import { Colors, Fonts } from '../theme/colors';
 import { SubscriptionService } from '../services/supabase';
 import { VslAnalyticsPanel } from '../components/VslAnalyticsPanel';
+import { TrafficPanel } from '../components/TrafficPanel';
 
 /**
  * Painel de vendas (/admin): de onde vêm visitas e vendas — orgânico x pago, por canal,
@@ -176,7 +177,7 @@ const Stat: React.FC<{ label: string; value: string; hint?: string; accent?: boo
 );
 
 export const AdminMetricsScreen: React.FC = () => {
-  const [mainTab, setMainTab] = useState<'sales' | 'vsl'>('sales');
+  const [mainTab, setMainTab] = useState<'sales' | 'vsl' | 'traffic'>('sales');
   const [range, setRange] = useState<Range>('30d');
   const [group, setGroup] = useState<Group>('channel');
   const [kind, setKind] = useState<Kind>('all');
@@ -299,6 +300,13 @@ export const AdminMetricsScreen: React.FC = () => {
             >
               <Text style={[styles.segText, mainTab === 'vsl' && styles.segTextOn]}>▶ VSL Analytics</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMainTab('traffic')}
+              activeOpacity={0.85}
+              style={[styles.segBtn, mainTab === 'traffic' && styles.segBtnOn]}
+            >
+              <Text style={[styles.segText, mainTab === 'traffic' && styles.segTextOn]}>📈 Tráfego</Text>
+            </TouchableOpacity>
           </View>
 
           {mainTab === 'sales' ? (
@@ -309,7 +317,9 @@ export const AdminMetricsScreen: React.FC = () => {
         </View>
       </View>
 
-      {mainTab === 'vsl' ? (
+      {mainTab === 'traffic' ? (
+        <TrafficPanel />
+      ) : mainTab === 'vsl' ? (
         <VslAnalyticsPanel />
       ) : (
         <>

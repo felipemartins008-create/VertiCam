@@ -58,6 +58,226 @@ function resolveRange(query) {
   return { from: new Date(today.getTime() - (days - 1) * DAY_MS), to: new Date(now.getTime() + 60000) };
 }
 
+
+// ── Painel de Tráfego: gasto do Meta (Marketing API) + visitas/vendas nossas por anúncio ──
+const META_ADS_TOKEN = process.env.META_ADS_TOKEN || '';
+const META_AD_ACCOUNT_ID = String(process.env.META_AD_ACCOUNT_ID || '1741825227660760').replace(/^act_/, '');
+const META_GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v23.0';
+let fxCache = { at: 0, rates: {} };
+
+function spDateString(date) {
+  const sp = new Date(date.getTime() - 3 * 3600000);
+  return sp.toISOString().slice(0, 10);
+}
+
+async function fxToBrl(currency) {
+  const cur = String(currency || 'BRL').toUpperCase();
+  if (cur === 'BRL') return { rate: 1, source: 'none' };
+  if (fxCache.rates[cur] && Date.now() - fxCache.at < 6 * 3600000) return { rate: fxCache.rates[cur], source: 'cache' };
+  try {
+    const r = await httpsJson(`https://open.er-api.com/v6/latest/${encodeURIComponent(cur)}`);
+    const rate = r.status === 200 && r.data && r.data.rates ? Number(r.data.rates.BRL) : NaN;
+    if (Number.isFinite(rate) && rate > 0) {
+      fxCache = { at: Date.now(), rates: { ...fxCache.rates, [cur]: rate } };
+      return { rate, source: 'open.er-api.com' };
+    }
+  } catch {}
+  const fallback = Number(process.env.META_FX_FALLBACK || (cur === 'USD' ? 5.5 : 6));
+  return { rate: fallback, source: 'fallback' };
+}
+
+async function metaGet(path, params) {
+  const qs = new URLSearchParams({ ...params, access_token: META_ADS_TOKEN }).toString();
+  const r = await httpsJson(`https://graph.facebook.com/${META_GRAPH_VERSION}/${path}?${qs}`);
+  if (r.status !== 200) {
+    const msg = (r.data && r.data.error && r.data.error.message) || `HTTP ${r.status}`;
+    throw new Error(msg);
+  }
+  return r.data;
+}
+
+async function metaPaged(path, params, maxPages = 10) {
+  const out = [];
+  let data = await metaGet(path, params);
+  for (let i = 0; i < maxPages; i++) {
+    out.push(...((data && data.data) || []));
+    const next = data && data.paging && data.paging.next;
+    if (!next) break;
+    const r = await httpsJson(next);
+    if (r.status !== 200) break;
+    data = r.data;
+  }
+  return out;
+}
+
+function actionCount(actions, types) {
+  if (!Array.isArray(actions)) return 0;
+  for (const t of types) {
+    const a = actions.find((x) => x && x.action_type === t);
+    if (a) return Number(a.value) || 0;
+  }
+  return 0;
+}
+
+async function loadTraffic(from, to) {
+  const since = spDateString(from);
+  const until = spDateString(new Date(Math.min(to.getTime() - 1, Date.now())));
+  const time_range = JSON.stringify({ since, until });
+
+  const oursPromise = httpsJson(`${SUPABASE_URL}/rest/v1/rpc/admin_traffic`, {
+    method: 'POST',
+    headers: supabaseAdminHeaders(),
+    body: { p_from: from.toISOString(), p_to: to.toISOString() },
+  });
+
+  const meta = { connected: false, error: null, source: 'api', synced_at: null, currency: null, fx_rate: 1, fx_source: null, account_name: null, account_id: META_AD_ACCOUNT_ID };
+  let metaAds = [];
+  let metaDaily = [];
+  let statuses = {};
+  if (!META_ADS_TOKEN) {
+    // Sem chave própria: usa o gasto sincronizado pelo Claude (conector do Meta) em public.meta_ad_spend
+    try {
+      const [rowsRes, stateRes] = await Promise.all([
+        httpsJson(
+          `${SUPABASE_URL}/rest/v1/meta_ad_spend?day=gte.${since}&day=lte.${until}&select=*&order=day.asc&limit=10000`,
+          { method: 'GET', headers: supabaseAdminHeaders() }
+        ),
+        httpsJson(`${SUPABASE_URL}/rest/v1/meta_sync_state?id=eq.1&select=*`, { method: 'GET', headers: supabaseAdminHeaders() }),
+      ]);
+      const state = stateRes.status === 200 && Array.isArray(stateRes.data) ? stateRes.data[0] : null;
+      if (rowsRes.status !== 200 || !state) {
+        meta.error = 'missing_token';
+      } else {
+        meta.source = 'sync';
+        meta.synced_at = state.last_synced_at || null;
+        meta.account_id = state.account_id || META_AD_ACCOUNT_ID;
+        meta.account_name = state.account_name || null;
+        meta.currency = state.currency || 'BRL';
+        const fx = await fxToBrl(meta.currency);
+        meta.fx_rate = fx.rate;
+        meta.fx_source = fx.source;
+        meta.connected = true;
+        const byAd = {};
+        const byDay = {};
+        for (const r of rowsRes.data) {
+          const cur = byAd[r.ad_id] || {
+            ad_id: r.ad_id, ad_name: r.ad_name, adset_id: r.adset_id, adset_name: r.adset_name,
+            campaign_id: r.campaign_id, campaign_name: r.campaign_name,
+            spend: 0, impressions: 0, reach: 0, inline_link_clicks: 0, landing_page_views: 0,
+          };
+          // nomes/status mais recentes
+          cur.ad_name = r.ad_name || cur.ad_name;
+          cur.adset_name = r.adset_name || cur.adset_name;
+          cur.campaign_name = r.campaign_name || cur.campaign_name;
+          cur.spend += Number(r.spend) || 0;
+          cur.impressions += Number(r.impressions) || 0;
+          cur.reach += Number(r.reach) || 0;
+          cur.inline_link_clicks += Number(r.link_clicks) || 0;
+          cur.landing_page_views += Number(r.landing_page_views) || 0;
+          byAd[r.ad_id] = cur;
+          if (r.status) statuses[r.ad_id] = r.status;
+          byDay[r.day] = (byDay[r.day] || 0) + (Number(r.spend) || 0);
+        }
+        metaAds = Object.values(byAd).map((a) => ({
+          ...a,
+          spend: String(Math.round(a.spend * 100) / 100),
+          actions: [{ action_type: 'landing_page_view', value: String(a.landing_page_views) }],
+        }));
+        metaDaily = Object.entries(byDay).map(([date_start, spend]) => ({ date_start, spend: String(spend) }));
+      }
+    } catch (err) {
+      meta.error = 'missing_token';
+    }
+  } else {
+    try {
+      const acct = await metaGet(`act_${META_AD_ACCOUNT_ID}`, { fields: 'name,currency,timezone_name' });
+      meta.currency = acct.currency || 'BRL';
+      meta.account_name = acct.name || null;
+      const [ads, daily, adStatus, fx] = await Promise.all([
+        metaPaged(`act_${META_AD_ACCOUNT_ID}/insights`, {
+          level: 'ad',
+          fields: 'campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,reach,frequency,inline_link_clicks,actions',
+          time_range,
+          limit: '500',
+        }),
+        metaPaged(`act_${META_AD_ACCOUNT_ID}/insights`, { level: 'account', fields: 'spend', time_range, time_increment: '1', limit: '500' }),
+        metaPaged(`act_${META_AD_ACCOUNT_ID}/ads`, { fields: 'id,effective_status', limit: '500' }, 4).catch(() => []),
+        fxToBrl(meta.currency),
+      ]);
+      meta.fx_rate = fx.rate;
+      meta.fx_source = fx.source;
+      meta.connected = true;
+      metaAds = ads;
+      metaDaily = daily;
+      for (const a of adStatus) statuses[a.id] = a.effective_status;
+    } catch (err) {
+      meta.error = String((err && err.message) || err).slice(0, 300);
+    }
+  }
+
+  const oursRes = await oursPromise;
+  if (oursRes.status !== 200) throw new Error(`admin_traffic rpc ${oursRes.status}`);
+  const ours = oursRes.data || {};
+  const oursByAd = {};
+  for (const row of ours.by_ad || []) oursByAd[row.ad_id || ''] = row;
+
+  const fx = meta.fx_rate || 1;
+  const seen = new Set();
+  const ads = metaAds.map((m) => {
+    const o = oursByAd[m.ad_id] || {};
+    seen.add(m.ad_id);
+    const spend = Number(m.spend) || 0;
+    return {
+      ad_id: m.ad_id,
+      ad_name: m.ad_name,
+      adset_id: m.adset_id,
+      adset_name: m.adset_name,
+      campaign_id: m.campaign_id,
+      campaign_name: m.campaign_name,
+      status: statuses[m.ad_id] || null,
+      spend,
+      spend_brl: Math.round(spend * fx * 100) / 100,
+      impressions: Number(m.impressions) || 0,
+      reach: Number(m.reach) || 0,
+      link_clicks: Number(m.inline_link_clicks) || 0,
+      landing_page_views: actionCount(m.actions, ['landing_page_view', 'omni_landing_page_view']),
+      visitors: Number(o.visitors) || 0,
+      offer_views: Number(o.offer_views) || 0,
+      checkouts: Number(o.checkouts) || 0,
+      new_sales: Number(o.new_sales) || 0,
+      new_revenue_brl: Number(o.new_revenue_brl) || 0,
+      refunds: Number(o.refunds) || 0,
+    };
+  });
+  // Visitas/vendas pagas cujo anúncio não veio do Meta (outra conta, TikTok, sem ad_id)
+  const other = { visitors: 0, offer_views: 0, checkouts: 0, new_sales: 0, new_revenue_brl: 0 };
+  for (const [adId, o] of Object.entries(oursByAd)) {
+    if (seen.has(adId)) continue;
+    other.visitors += Number(o.visitors) || 0;
+    other.offer_views += Number(o.offer_views) || 0;
+    other.checkouts += Number(o.checkouts) || 0;
+    other.new_sales += Number(o.new_sales) || 0;
+    other.new_revenue_brl += Number(o.new_revenue_brl) || 0;
+  }
+
+  const spendByDay = {};
+  for (const d of metaDaily) spendByDay[d.date_start] = Math.round((Number(d.spend) || 0) * fx * 100) / 100;
+  const daily = (ours.daily || []).map((d) => ({ ...d, spend_brl: spendByDay[d.day] || 0 }));
+
+  return {
+    from: from.toISOString(),
+    to: to.toISOString(),
+    since,
+    until,
+    meta,
+    ads,
+    other,
+    by_funnel: ours.by_funnel || [],
+    totals_ours: ours.totals || {},
+    daily,
+  };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const query = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
@@ -111,6 +331,16 @@ module.exports = async (req, res) => {
   }
 
   const { from, to } = resolveRange(query);
+
+  // Modo Tráfego (?mode=traffic): gasto do Meta x visitas/checkouts/vendas por anúncio
+  if (String(query.mode) === 'traffic') {
+    try {
+      return res.status(200).json(await loadTraffic(from, to));
+    } catch (err) {
+      console.error('[admin-metrics/traffic] error', err && err.message);
+      return res.status(500).json({ error: 'traffic_error' });
+    }
+  }
 
   // Modo VSL Analytics (?mode=vsl) consolidado aqui para respeitar limite de 12 funções na Vercel
   if (String(query.mode) === 'vsl') {
