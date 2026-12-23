@@ -63,6 +63,29 @@ function readBody(req) {
   });
 }
 
+
+// ── Filtro de robôs de revisão de anúncios (Meta etc.) ──
+// Quando um anúncio é publicado/editado, o Meta abre o link de vários países (EUA, Irlanda, Suécia...)
+// fora do app do Instagram/Facebook. Gente de verdade clica dentro do app e está no país do anúncio.
+// Visita paga FORA do app e FORA do país do mercado do link = robô → vai para *_bots, não conta no painel.
+const MARKET_COUNTRIES = { br: ['BR'], pt: ['BR', 'PT'], it: ['IT', 'SM', 'VA', 'CH'] };
+const IN_APP_BROWSERS = new Set(['instagram', 'facebook', 'tiktok', 'messenger', 'threads']);
+const PAID_SOURCES = new Set(['meta', 'facebook', 'instagram', 'tiktok', 'google']);
+
+function marketOf(path) {
+  const m = String(path || '').toLowerCase().match(/^\/(?:ab|vsl|tt|ig|yt|fb)-(br|pt|it)\b/);
+  return m ? m[1] : null;
+}
+
+function isAdReviewBot({ paid, inApp, country, path }) {
+  if (!paid || inApp) return false;
+  const market = marketOf(path);
+  if (!market) return false;
+  const c = String(country || '').toUpperCase();
+  if (!c || c === 'XX') return false;
+  return !MARKET_COUNTRIES[market].includes(c);
+}
+
 module.exports = async (req, res) => {
   // Configuração pública do Teste A/B de Velocidade da VSL (GET /api/e?vsl_cfg=1)
   if (req.method === 'GET') {
@@ -134,10 +157,18 @@ module.exports = async (req, res) => {
         adset: str(body.ads, 120) || '(sem conjunto)',
         ad: str(body.ad, 120) || '(sem criativo)',
       };
-      let r = await supabaseInsert('vsl_events', { ...baseRow, speed: parseSpeed(body.spd) });
+      const vslBot = isAdReviewBot({
+        paid: PAID_SOURCES.has(baseRow.source),
+        inApp: IN_APP_BROWSERS.has(String(baseRow.browser || '').toLowerCase()),
+        country: baseRow.country,
+        // Página Aberta (/lp) não tem mercado no caminho: usa o idioma do vídeo
+        path: baseRow.page === '/lp' && baseRow.lang !== 'en' ? `/ab-${baseRow.lang}` : baseRow.page,
+      });
+      const vslTable = vslBot ? 'vsl_events_bots' : 'vsl_events';
+      let r = await supabaseInsert(vslTable, { ...baseRow, speed: parseSpeed(body.spd) });
       // Fallback caso a coluna speed ainda não tenha sido criada pela migration v3
       if (!r.ok && r.status === 400) {
-        r = await supabaseInsert('vsl_events', baseRow);
+        r = await supabaseInsert(vslTable, baseRow);
       }
       if (!r.ok) console.error('[e/vsl] insert failed', r.status);
     } catch (err) {
@@ -162,7 +193,13 @@ module.exports = async (req, res) => {
   };
 
   try {
-    const r = await supabaseInsert('funnel_events', row);
+    const bot = isAdReviewBot({
+      paid: row.medium === 'paid',
+      inApp: IN_APP_BROWSERS.has(String(row.in_app_browser || '').toLowerCase()),
+      country: row.country,
+      path: row.landing_path,
+    });
+    const r = await supabaseInsert(bot ? 'funnel_events_bots' : 'funnel_events', row);
     if (!r.ok) console.error('[e] insert failed', r.status);
   } catch (err) {
     console.error('[e] insert error', err && err.message);
