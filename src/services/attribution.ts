@@ -253,9 +253,41 @@ export function resolveEntryFunnel(): FunnelName {
       currentFunnel = bucket;
       return 'lp';
     }
+
+    // Quem abre o endereço principal (busca, digitado, link sem caminho) e NÃO está logado
+    // vai para a landing com VSL. Usuário logado, app instalado e retornos do checkout/login
+    // continuam no app como antes.
+    if (path === '/' && shouldSendRootToLanding(url)) {
+      const search = url.searchParams.toString();
+      window.history.replaceState(window.history.state, '', `/lp${search ? `?${search}` : ''}${url.hash}`);
+      currentFunnel = 'lp';
+      return 'lp';
+    }
   } catch {}
   currentFunnel = 'quiz';
   return currentFunnel;
+}
+
+// Parâmetros que não mudam o destino (rastreamento/idioma). Qualquer outro (payment, session_id,
+// login, live, dev, family...) indica fluxo do app e mantém a raiz como está.
+const ROOT_PASSTHROUGH_PARAMS = /^(utm_[a-z]+|fbclid|gclid|ttclid|wbraid|gbraid|msclkid|lang|adset_id|ad_id|campaign_id|placement)$/;
+
+function shouldSendRootToLanding(url: URL): boolean {
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return false;
+    if ((window.navigator as unknown as { standalone?: boolean }).standalone) return false;
+    if (/access_token|refresh_token|type=|error=/.test(url.hash || '')) return false;
+    for (const key of url.searchParams.keys()) {
+      if (!ROOT_PASSTHROUGH_PARAMS.test(key)) return false;
+    }
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i) || '';
+      if (/^sb-.+-auth-token$/.test(k)) return false; // já tem conta logada
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getCurrentFunnel(): FunnelName {
