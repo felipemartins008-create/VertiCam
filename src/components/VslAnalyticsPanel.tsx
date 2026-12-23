@@ -1107,7 +1107,7 @@ export const VslAnalyticsPanel: React.FC = () => {
 
               <View style={st.box}>
                 <View style={st.boxHeader}>
-                  <View style={{ gap: 2 }}>
+                  <View style={{ gap: 2, flexShrink: 1, minWidth: 0 }}>
                     <Text style={st.boxTitle}>Curva de Retenção Geral</Text>
                     <Text style={st.boxSub}>
                       Passe o mouse para ver a cena exata ou clique em qualquer ponto para assistir com áudio.
@@ -1329,10 +1329,10 @@ const st = StyleSheet.create({
     ...CARD_SHADOW,
   },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' },
-  filterSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  filterSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   filterLabel: { color: '#94A3B8', fontSize: 10.5, fontWeight: '700', letterSpacing: 0.7, fontFamily: SANS },
   filterDivider: { height: 1, backgroundColor: '#F1F5F9' },
-  chipGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chipGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1, minWidth: 0 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 6.5,

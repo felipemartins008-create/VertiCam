@@ -297,14 +297,14 @@ export const AdminMetricsScreen: React.FC = () => {
               activeOpacity={0.85}
               style={[styles.segBtn, isMobile && styles.segBtnMobile, mainTab === 'sales' && styles.segBtnOn]}
             >
-              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'sales' && styles.segTextOn]} numberOfLines={1}>Vendas & Funil</Text>
+              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'sales' && styles.segTextOn]} numberOfLines={1}>{isMobile ? 'Vendas' : 'Vendas & Funil'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setMainTab('vsl')}
               activeOpacity={0.85}
               style={[styles.segBtn, isMobile && styles.segBtnMobile, mainTab === 'vsl' && styles.segBtnOn]}
             >
-              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'vsl' && styles.segTextOn]} numberOfLines={1}>▶ VSL Analytics</Text>
+              <Text style={[styles.segText, isMobile && styles.segTextMobile, mainTab === 'vsl' && styles.segTextOn]} numberOfLines={1}>{isMobile ? '▶ VSL' : '▶ VSL Analytics'}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setMainTab('traffic')}
