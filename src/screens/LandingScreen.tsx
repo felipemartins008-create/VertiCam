@@ -1546,6 +1546,20 @@ export const LandingScreen: React.FC = () => {
                     onPitchUnlock={handlePitchUnlock}
                   />
 
+                  {/* Selo de autoridade: visível desde o início (antes do destravamento) */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => openScienceModal(null)}
+                    accessibilityRole="button"
+                    style={[styles.vslScienceBadge, { width: isDesktop ? 340 : phoneWidth }]}
+                  >
+                    <BookOpen size={18} color={RED} strokeWidth={2.4} />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={styles.vslScienceBadgeTitle}>{t.science.vslBadgeTitle}</Text>
+                      <Text style={styles.vslScienceBadgeCta}>{t.science.vslBadgeCta} →</Text>
+                    </View>
+                  </TouchableOpacity>
+
                   {!vslLocked ? (
                     <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
                       <Text style={[styles.heroSubtitle, { textAlign: 'center', fontSize: 15, lineHeight: 22 }]}>
@@ -1556,14 +1570,6 @@ export const LandingScreen: React.FC = () => {
                         <SecondaryButton label={t.hero.secondary} onPress={() => scrollTo(howY.current)} full />
                       </View>
                       <Text style={[styles.heroMicro, { textAlign: 'center' }]}>{t.hero.micro}</Text>
-                      <TouchableOpacity
-                        activeOpacity={0.75}
-                        onPress={() => openScienceModal(null)}
-                        style={[styles.heroScienceLinkRow, { alignSelf: 'center' }]}
-                      >
-                        <Text style={styles.heroScienceLinkText}>{t.science.heroPill} (PubMed)</Text>
-                        <ChevronRight size={13} color={Colors.textSecondary} strokeWidth={2.2} />
-                      </TouchableOpacity>
                     </View>
                   ) : null}
                 </View>
@@ -2467,6 +2473,33 @@ const styles = StyleSheet.create({
   stickyBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
 
   // Base Científica (380 estudos)
+  vslScienceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    alignSelf: 'center',
+    maxWidth: '100%',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  vslScienceBadgeTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '700',
+    fontFamily: Fonts.body,
+  },
+  vslScienceBadgeCta: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+    fontFamily: Fonts.body,
+  },
   heroScienceLinkRow: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
