@@ -86,6 +86,31 @@ function isAdReviewBot({ paid, inApp, country, path }) {
   return !MARKET_COUNTRIES[market].includes(c);
 }
 
+// Limite simples por IP: até RATE_MAX eventos por minuto em cada instância da função.
+// Uma sessão normal da VSL manda bem menos que isso (progresso a cada poucos segundos).
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_MAX = 240;
+const rateHits = new Map();
+
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || String(req.headers['x-real-ip'] || '') || 'unknown';
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  let entry = rateHits.get(ip);
+  if (!entry || now - entry.start > RATE_WINDOW_MS) {
+    entry = { start: now, count: 0 };
+    rateHits.set(ip, entry);
+  }
+  entry.count += 1;
+  if (rateHits.size > 5000) {
+    for (const [k, v] of rateHits) if (now - v.start > RATE_WINDOW_MS) rateHits.delete(k);
+  }
+  return entry.count > RATE_MAX;
+}
+
 module.exports = async (req, res) => {
   // Configuração pública do Teste A/B de Velocidade da VSL (GET /api/e?vsl_cfg=1)
   if (req.method === 'GET') {
@@ -122,9 +147,12 @@ module.exports = async (req, res) => {
     return res.status(405).end();
   }
 
-  // Só aceita eventos vindos do próprio site
+  // Só aceita eventos vindos do próprio site (navegadores sempre mandam Origin ou Referer)
   const origin = hostOf(req.headers.origin || req.headers.referer || '');
-  if (origin && !ALLOWED_HOST_RE.test(origin)) return res.status(403).end();
+  if (!origin || !ALLOWED_HOST_RE.test(origin)) return res.status(403).end();
+
+  // Limite de eventos por IP (por instância), contra quem tenta inflar as métricas
+  if (isRateLimited(clientIp(req))) return res.status(429).end();
 
   let body;
   try {

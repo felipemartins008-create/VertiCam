@@ -16,8 +16,13 @@ function safeReturnUrl(req) {
   const site = (process.env.SITE_URL || '').replace(/\/+$/, '');
   if (site) return `${site}/`;
   const origin = String(req.headers.origin || '');
-  // Só aceita o próprio domínio de produção, previews *.vercel.app ou localhost
-  if (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin)) {
+  // Só aceita o domínio do VertiCam, as prévias deste projeto na Vercel ou localhost
+  if (
+    /^https:\/\/verticam\.vercel\.app$/i.test(origin) ||
+    /^https:\/\/verticam-[a-z0-9-]+-felipemartinsequipe\.vercel\.app$/i.test(origin) ||
+    /^https:\/\/([a-z0-9-]+\.)?verticam\.app$/i.test(origin) ||
+    /^http:\/\/localhost(:\d+)?$/.test(origin)
+  ) {
     return `${origin}/`;
   }
   return `${DEFAULT_SITE_URL}/`;
