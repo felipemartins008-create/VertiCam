@@ -14,7 +14,7 @@ export interface ConsentCopy {
 export const CONSENT_TRANSLATIONS: Record<SupportedLanguage, ConsentCopy> = {
   pt: {
     bannerText:
-      'Usamos cookies essenciais para o app funcionar. Com a sua permissão, também usamos cookies de marketing (Meta) para medir nossos anúncios.',
+      'Usamos cookies essenciais e, se você permitir, cookies de marketing (Meta) para medir nossos anúncios.',
     accept: 'Aceitar',
     reject: 'Recusar',
     privacyLink: 'Política de Privacidade',
