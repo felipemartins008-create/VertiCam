@@ -191,7 +191,7 @@ const AB_KEY = 'vc_ab_vsl_lp';
  * Rotas de entrada:
  *   - /vsl, /vsl-br, /vsl-pt, /vsl-it  → força VSL Fechada (currentFunnel = 'vsl')
  *   - /lp                               → força Página Aberta (currentFunnel = 'lp')
- *   - /ab, /ab-br, /ab-pt, /ab-it, /?ab=1 → divide 50/50 fixo por navegador entre VSL Fechada e Página Aberta
+ *   - /ab, /ab-br, /ab-pt, /ab-it, /?ab=1 → VSL Fechada (teste A/B encerrado em 26/12/2026; ?variant=lp força a Página Aberta)
  *
  * Retorna 'lp' sempre que a tela LandingScreen deve ser montada (tanto /lp quanto /vsl*),
  * mantendo o tracking exato em currentFunnel ('vsl' vs 'lp').
@@ -220,16 +220,13 @@ export function resolveEntryFunnel(): FunnelName {
       (path === '/' && url.searchParams.get('ab') === '1');
 
     if (isAbRoute) {
+      // Teste A/B encerrado em 26/12/2026: a VSL Fechada venceu. Todo o tráfego das rotas /ab*
+      // vai para a VSL Fechada. ?variant=lp continua forçando a Página Aberta (só para conferência).
       const forced = url.searchParams.get('variant');
-      let bucket: 'vsl' | 'lp' | null =
-        forced === 'vsl' || forced === 'lp'
-          ? forced
-          : (window.localStorage.getItem(AB_KEY) as 'vsl' | 'lp' | null);
-
-      if (bucket !== 'vsl' && bucket !== 'lp') {
-        bucket = Math.random() < 0.5 ? 'vsl' : 'lp';
+      const bucket: 'vsl' | 'lp' = forced === 'lp' ? 'lp' : 'vsl';
+      try {
         window.localStorage.setItem(AB_KEY, bucket);
-      }
+      } catch {}
 
       url.searchParams.delete('ab');
       url.searchParams.delete('variant');
