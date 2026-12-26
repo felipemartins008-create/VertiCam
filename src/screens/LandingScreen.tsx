@@ -1398,6 +1398,46 @@ export const LandingScreen: React.FC = () => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.location.href = href;
   };
 
+  // Versão compacta (abaixo da VSL): uma linha por plano, para o botão de compra caber na tela
+  const planCardCompact = (plan: PlanId) => {
+    const p = pricing.plans[plan];
+    const selected = selectedPlan === plan;
+    const badge = plan === '3_months' ? t.pricing.save3 : plan === '6_months' ? t.pricing.save6 : null;
+    const billed = plan === '1_month' ? t.pricing.billed1 : plan === '3_months' ? t.pricing.billed3 : t.pricing.billed6;
+    return (
+      <TouchableOpacity
+        key={plan}
+        activeOpacity={0.9}
+        onPress={() => setSelectedPlan(plan)}
+        style={[styles.planCardCompact, selected && styles.planCardSelected]}
+      >
+        {plan === '3_months' ? (
+          <View style={[styles.popularBadge, { top: -9 }]}>
+            <Text style={styles.popularText}>{t.pricing.popular}</Text>
+          </View>
+        ) : null}
+        <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <Text style={[styles.planName, { fontSize: 15 }]}>{planNames[plan]}</Text>
+            {badge ? (
+              <View style={[styles.saveBadge, plan === '6_months' && styles.saveBadgeGreen]}>
+                <Text style={[styles.saveText, plan === '6_months' && { color: Colors.accentGreen }]}>{badge}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[styles.planBilled, { fontSize: 11.5 }]} numberOfLines={2}>
+            {p.totalDisplay} · {billed}
+          </Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={[styles.planPerDay, { fontSize: 19 }]}>{p.perDayDisplay}</Text>
+          <Text style={[styles.planPerDayLabel, { fontSize: 11 }]}>{t.pricing.perDay}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
   const planCard = (plan: PlanId) => {
     const p = pricing.plans[plan];
     const selected = selectedPlan === plan;
@@ -1578,8 +1618,8 @@ export const LandingScreen: React.FC = () => {
                     // abaixo do vídeo (sem precisar rolar até a seção de planos).
                     <View style={{ width: '100%', maxWidth: 520, gap: 10, marginTop: 6 }}>
                       <Text style={[styles.vslPlansTitle]}>{t.pricing.title}</Text>
-                      <View style={[styles.plans, { marginTop: 0 }]}>
-                        {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCard)}
+                      <View style={{ gap: 10 }}>
+                        {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCardCompact)}
                       </View>
                       <PrimaryButton label={t.pricing.cta} onPress={startCheckout} full />
                       <Text style={[styles.renews, { textAlign: 'center' }]}>{t.pricing.renews}</Text>
@@ -2424,6 +2464,17 @@ const styles = StyleSheet.create({
   planCardSelected: { borderColor: RED, backgroundColor: 'rgba(230,30,42,0.07)' },
   popularBadge: { position: 'absolute', top: -11, right: 16, backgroundColor: RED, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   popularText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
+  planCardCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.cardBackground,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: Colors.cardBorder,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+  },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Colors.textMuted, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: RED },
