@@ -36,7 +36,7 @@ export const ConsentBanner: React.FC = () => {
             {copy.privacyLink}
           </Text>
         </Text>
-        <View style={styles.row}>
+        <View style={styles.buttons}>
           <TouchableOpacity style={styles.btn} onPress={() => decide(false)} activeOpacity={0.85}>
             <Text style={styles.btnText}>{copy.reject}</Text>
           </TouchableOpacity>
@@ -60,39 +60,46 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    padding: 8,
+    padding: 6,
     alignItems: 'center',
     zIndex: 9999,
   },
+  // Faixa fina numa linha só (texto + botões ao lado), para não disputar o primeiro toque
+  // com o vídeo da VSL. Aceitar e Recusar continuam com o mesmo destaque.
   card: {
     width: '100%',
     maxWidth: 560,
-    backgroundColor: '#18181B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(24, 24, 27, 0.96)',
     borderColor: '#3F3F46',
     borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
     gap: 8,
   },
   text: {
-    color: '#E4E4E7',
-    fontSize: 12,
-    lineHeight: 16,
+    flex: 1,
+    minWidth: 0,
+    color: '#D4D4D8',
+    fontSize: 11,
+    lineHeight: 14,
   },
   link: {
     color: '#FFFFFF',
     textDecorationLine: 'underline',
     fontWeight: '600',
   },
-  row: {
+  buttons: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 6,
+    flexShrink: 0,
   },
   btn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 9,
     backgroundColor: '#27272A',
     borderColor: '#52525B',
     borderWidth: 1,
@@ -100,7 +107,7 @@ const styles = StyleSheet.create({
   },
   btnText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
 });

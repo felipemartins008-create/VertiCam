@@ -846,14 +846,17 @@ const HeroVslPlayer: React.FC<{
         {/* Overlay estilo VTurb antes de ativar o som (com Retomada Inteligente se já assistiu >15s) */}
         {!activated ? (
           <View
+            // Botão de som na parte de baixo e sem escurecer o vídeo: o gancho dos primeiros
+            // segundos fica visível. Tocar em qualquer ponto do vídeo também liga o som.
+            pointerEvents="box-none"
             style={[
               StyleSheet.absoluteFill,
               {
-                justifyContent: 'center',
+                justifyContent: 'flex-end',
                 alignItems: 'center',
-                backgroundColor: 'rgba(7, 7, 10, 0.42)',
-                paddingHorizontal: 16,
-                gap: 10,
+                paddingHorizontal: 12,
+                paddingBottom: 6,
+                gap: 8,
               },
             ]}
           >
@@ -915,44 +918,46 @@ const HeroVslPlayer: React.FC<{
                 activeOpacity={0.94}
                 onPress={() => handleActivate(0)}
                 style={{
-                  backgroundColor: 'rgba(230, 30, 42, 0.94)',
-                  paddingHorizontal: 22,
-                  paddingVertical: 18,
-                  borderRadius: 20,
+                  backgroundColor: 'rgba(230, 30, 42, 0.95)',
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: 14,
+                  flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 8,
+                  gap: 10,
                   borderWidth: 2,
                   borderColor: 'rgba(255,255,255,0.42)',
+                  maxWidth: '100%',
                   ...(Platform.OS === 'web'
                     ? ({ animation: 'vcVturbPulse 1.8s ease-in-out infinite' } as any)
                     : null),
                 }}
               >
-                <Text
-                  style={{
-                    color: 'rgba(255,255,255,0.95)',
-                    fontSize: 12.5,
-                    fontWeight: '700',
-                    letterSpacing: 0.3,
-                    textAlign: 'center',
-                    fontFamily: Fonts.body,
-                  }}
-                >
-                  {cfg.startedLabel}
-                </Text>
-                <Volume2 size={34} color="#FFFFFF" strokeWidth={2.5} />
-                <Text
-                  style={{
-                    color: '#FFFFFF',
-                    fontSize: 15,
-                    fontWeight: '900',
-                    letterSpacing: 0.8,
-                    textAlign: 'center',
-                    fontFamily: Fonts.body,
-                  }}
-                >
-                  {cfg.cta}
-                </Text>
+                <Volume2 size={22} color="#FFFFFF" strokeWidth={2.5} />
+                <View style={{ flexShrink: 1, minWidth: 0 }}>
+                  <Text
+                    style={{
+                      color: 'rgba(255,255,255,0.92)',
+                      fontSize: 11,
+                      fontWeight: '700',
+                      letterSpacing: 0.2,
+                      fontFamily: Fonts.body,
+                    }}
+                  >
+                    {cfg.startedLabel}
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: 14,
+                      fontWeight: '900',
+                      letterSpacing: 0.6,
+                      fontFamily: Fonts.body,
+                    }}
+                  >
+                    {cfg.cta}
+                  </Text>
+                </View>
               </TouchableOpacity>
             )}
           </View>
