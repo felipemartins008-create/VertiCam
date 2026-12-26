@@ -1380,6 +1380,14 @@ export const LandingScreen: React.FC = () => {
     if (shouldShow !== showSticky) setShowSticky(shouldShow);
   };
 
+  // VSL Fechada: os planos aparecem abaixo do vídeo no destravamento → conta como "viu os planos"
+  useEffect(() => {
+    if (!isVslGateRoute || vslLocked || offerTracked.current) return;
+    offerTracked.current = true;
+    trackOfferView({ sport: 'volleyball', currency: pricing.currency, value: planValue('3_months') });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVslGateRoute, vslLocked]);
+
   const startCheckout = () => {
     if (VSL_BY_LANG[lang]) sendVslTrack('cta_click', lang, 0, lang === 'it' ? 401 : 377);
     trackInitiateCheckout({ planId: selectedPlan, value: planValue(selectedPlan), currency: pricing.currency, sport: 'volleyball' });
@@ -1565,7 +1573,25 @@ export const LandingScreen: React.FC = () => {
                     </View>
                   </TouchableOpacity>
 
-                  {!vslLocked ? (
+                  {!vslLocked && isVslGateRoute ? (
+                    // VSL Fechada: assim que o narrador fala o preço, os planos aparecem logo
+                    // abaixo do vídeo (sem precisar rolar até a seção de planos).
+                    <View style={{ width: '100%', maxWidth: 520, gap: 10, marginTop: 6 }}>
+                      <Text style={[styles.vslPlansTitle]}>{t.pricing.title}</Text>
+                      <View style={[styles.plans, { marginTop: 0 }]}>
+                        {(['1_month', '3_months', '6_months'] as PlanId[]).map(planCard)}
+                      </View>
+                      <PrimaryButton label={t.pricing.cta} onPress={startCheckout} full />
+                      <Text style={[styles.renews, { textAlign: 'center' }]}>{t.pricing.renews}</Text>
+                      <View style={[styles.secureRow, { justifyContent: 'center' }]}>
+                        <Lock size={13} color={Colors.textSecondary} />
+                        <Text style={styles.secureText}>{t.pricing.secure}</Text>
+                      </View>
+                      <TouchableOpacity activeOpacity={0.8} onPress={() => scrollTo(howY.current)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+                        <Text style={styles.heroScienceLinkText}>{t.hero.secondary}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : !vslLocked ? (
                     <View style={{ width: '100%', gap: 12, marginTop: 8 }}>
                       <Text style={[styles.heroSubtitle, { textAlign: 'center', fontSize: 15, lineHeight: 22 }]}>
                         {vslCfg.subtitle}
@@ -2503,6 +2529,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     textDecorationLine: 'underline',
+    fontFamily: Fonts.body,
+  },
+  vslPlansTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    lineHeight: 23,
+    fontWeight: '800',
+    textAlign: 'center',
     fontFamily: Fonts.body,
   },
   heroScienceLinkRow: {
