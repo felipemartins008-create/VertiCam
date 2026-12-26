@@ -855,7 +855,7 @@ const HeroVslPlayer: React.FC<{
                 justifyContent: 'flex-end',
                 alignItems: 'center',
                 paddingHorizontal: 12,
-                paddingBottom: 16,
+                paddingBottom: 6,
                 gap: 8,
               },
             ]}
@@ -919,9 +919,9 @@ const HeroVslPlayer: React.FC<{
                 onPress={() => handleActivate(0)}
                 style={{
                   backgroundColor: 'rgba(230, 30, 42, 0.95)',
-                  paddingHorizontal: 16,
-                  paddingVertical: 11,
-                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: 14,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 10,
@@ -933,7 +933,7 @@ const HeroVslPlayer: React.FC<{
                     : null),
                 }}
               >
-                <Volume2 size={26} color="#FFFFFF" strokeWidth={2.5} />
+                <Volume2 size={22} color="#FFFFFF" strokeWidth={2.5} />
                 <View style={{ flexShrink: 1, minWidth: 0 }}>
                   <Text
                     style={{
